@@ -43,13 +43,14 @@ fun SectionCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(22.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         colors = CardDefaults.cardColors(containerColor = container),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(18.dp)) {
             if (title != null) {
-                Text(title.uppercase(), style = MaterialTheme.typography.labelSmall, color = JantriGold)
+                Text(title, style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(10.dp))
             }
             if (subtitle != null) {

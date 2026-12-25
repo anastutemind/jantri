@@ -6,74 +6,85 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
+import com.anaskhan.jantri.R
 
-// Palette borrowed from a printed jantri: deep green ink, gold rule lines, warm paper.
-val JantriGreen = Color(0xFF0B3D2E)
-val JantriGreenMid = Color(0xFF14563F)
 val JantriGold = Color(0xFFC9A227)
-val JantriGoldLight = Color(0xFFE8C558)
-val JantriPaper = Color(0xFFFBF7EC)
-val JantriInk = Color(0xFF13251D)
-val JantriMuted = Color(0xFF6B7A72)
+val JantriGoldLight = Color(0xFFEBC873)
 
+// Light: morning paper, deep green ink. Dark: a clear night, warm lamplight.
 private val LightColors = lightColorScheme(
-    primary = JantriGreen,
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFDCE9E2),
-    onPrimaryContainer = JantriGreen,
-    secondary = JantriGold,
-    onSecondary = Color(0xFF241C00),
-    secondaryContainer = Color(0xFFF6E9BE),
-    onSecondaryContainer = Color(0xFF3E3000),
-    background = JantriPaper,
-    onBackground = JantriInk,
-    surface = Color.White,
-    onSurface = JantriInk,
-    surfaceVariant = Color(0xFFEEEAE0),
-    onSurfaceVariant = JantriMuted,
-    outline = Color(0xFFC9C4B4),
-    error = Color(0xFFB3261E),
+    primary = Color(0xFF0E5A47), onPrimary = Color.White,
+    primaryContainer = Color(0xFFD7EBE2), onPrimaryContainer = Color(0xFF0A4334),
+    secondary = Color(0xFF8A5F00), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFFBEBC4), onSecondaryContainer = Color(0xFF4A3400),
+    background = Color(0xFFF5F6F3), onBackground = Color(0xFF14211C),
+    surface = Color.White, onSurface = Color(0xFF14211C),
+    surfaceVariant = Color(0xFFEBEEEA), onSurfaceVariant = Color(0xFF55635C),
+    outline = Color(0xFFB9C2BC), outlineVariant = Color(0xFFE1E5E0), error = Color(0xFFB3352B),
 )
 
 private val DarkColors = darkColorScheme(
-    primary = JantriGoldLight,
-    onPrimary = Color(0xFF1A1A00),
-    primaryContainer = JantriGreenMid,
-    onPrimaryContainer = Color(0xFFDCEDE4),
-    secondary = JantriGold,
-    onSecondary = Color(0xFF241C00),
-    secondaryContainer = Color(0xFF3E3000),
-    onSecondaryContainer = Color(0xFFF6E9BE),
-    background = Color(0xFF0E1512),
-    onBackground = Color(0xFFE6E9E5),
-    surface = Color(0xFF152019),
-    onSurface = Color(0xFFE6E9E5),
-    surfaceVariant = Color(0xFF22302A),
-    onSurfaceVariant = Color(0xFFAFBAB4),
-    outline = Color(0xFF44524B),
+    primary = JantriGoldLight, onPrimary = Color(0xFF2B2000),
+    primaryContainer = Color(0xFF1F3B34), onPrimaryContainer = Color(0xFFCDEBDD),
+    secondary = Color(0xFF8FD3BC), onSecondary = Color(0xFF05261C),
+    secondaryContainer = Color(0xFF3A301A), onSecondaryContainer = Color(0xFFF6E3B4),
+    background = Color(0xFF0A0F15), onBackground = Color(0xFFE9EDF1),
+    surface = Color(0xFF131A23), onSurface = Color(0xFFE9EDF1),
+    surfaceVariant = Color(0xFF1E2732), onSurfaceVariant = Color(0xFFA5B1BF),
+    outline = Color(0xFF465362), outlineVariant = Color(0xFF222C38), error = Color(0xFFFF8F80),
+)
+
+/** Colours for the pictures of the sky, which follow the theme like everything else. */
+class Scene(
+    val dark: Boolean, val top: Color, val mid: Color, val low: Color, val card: Color, val chip: Color, val chipOn: Color,
+    val ink: Color, val soft: Color, val accent: Color, val moonRing: Color, val sunRing: Color,
+)
+
+private val NightScene = Scene(
+    true, Color(0xFF04070F), Color(0xFF0A1428), Color(0xFF101D33), Color(0xFF101823), Color(0xFF1A2533), Color(0xFF28384D),
+    Color(0xFFF4F6FA), Color(0xFFB3BFCE), JantriGoldLight, Color(0xFFBCD0F0), Color(0xFFF0C666),
+)
+private val DayScene = Scene(
+    false, Color(0xFFCFE0F5), Color(0xFFE3ECF8), Color(0xFFF8F1E4), Color.White, Color(0xFFF1F4F6), Color(0xFFE1ECE7),
+    Color(0xFF14233A), Color(0xFF4D5D74), Color(0xFF8A5F00), Color(0xFF5B7198), Color(0xFFC08400),
+)
+
+val LocalScene = staticCompositionLocalOf { NightScene }
+
+private val Figtree = FontFamily(
+    Font(R.font.figtree_regular, FontWeight.Normal), Font(R.font.figtree_medium, FontWeight.Medium),
+    Font(R.font.figtree_semibold, FontWeight.SemiBold), Font(R.font.figtree_bold, FontWeight.Bold),
+)
+
+private fun type(size: Int, line: Int, weight: FontWeight, spacing: TextUnit = 0.sp) = TextStyle(
+    fontFamily = Figtree, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight, letterSpacing = spacing, fontFeatureSettings = "tnum",
 )
 
 private val JantriTypography = Typography(
-    displaySmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 34.sp, letterSpacing = (-0.5).sp),
-    headlineMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 26.sp),
-    titleLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 20.sp),
-    titleMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium, fontSize = 16.sp),
-    bodyLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 16.sp, lineHeight = 24.sp),
-    bodyMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 14.sp, lineHeight = 21.sp),
-    labelLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium, fontSize = 14.sp, letterSpacing = 0.4.sp),
-    labelSmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium, fontSize = 11.sp, letterSpacing = 0.8.sp),
+    displaySmall = type(34, 40, FontWeight.Bold, (-0.6).sp),
+    headlineMedium = type(26, 32, FontWeight.Bold, (-0.4).sp),
+    titleLarge = type(20, 26, FontWeight.SemiBold, (-0.2).sp),
+    titleMedium = type(16, 22, FontWeight.SemiBold),
+    bodyLarge = type(16, 24, FontWeight.Normal),
+    bodyMedium = type(14, 20, FontWeight.Normal),
+    bodySmall = type(12, 17, FontWeight.Normal),
+    labelLarge = type(14, 18, FontWeight.SemiBold),
+    labelMedium = type(12, 16, FontWeight.SemiBold),
+    labelSmall = type(11, 15, FontWeight.SemiBold),
 )
 
 @Composable
 fun JantriTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = if (dark) DarkColors else LightColors,
-        typography = JantriTypography,
-        content = content,
-    )
+    CompositionLocalProvider(LocalScene provides if (dark) NightScene else DayScene) {
+        MaterialTheme(colorScheme = if (dark) DarkColors else LightColors, typography = JantriTypography, content = content)
+    }
 }

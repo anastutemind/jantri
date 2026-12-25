@@ -103,9 +103,10 @@ private val midDay = pattern("EEE, d MMM yyyy")
 private val shortDay = pattern("EEE d MMM")
 private val tinyDay = pattern("d MMM yyyy")
 
-private val Night = Color(0xFF070D1A)
-private val NightSoft = Color(0xFF101B30)
-private val Mist = Color(0xFFAEBBCB)
+/** The band colours are chosen for a dark map; as lettering on a white card they need more depth. */
+@Composable
+private fun bandInk(zone: Crescent.Zone): Color =
+    if (!zone.withAid) LocalScene.current.soft else bandColor(zone).let { if (LocalScene.current.dark) it else androidx.compose.ui.graphics.lerp(it, Color.Black, 0.5f) }
 
 internal fun bandColor(zone: Crescent.Zone): Color = when (zone) {
     Crescent.Zone.A -> Color(MoonRender.EYE)
@@ -135,7 +136,7 @@ fun MoonScreen(
     }
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     val list = months ?: run {
-        Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(24.dp)).background(Night).height(420.dp))
+        Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(24.dp)).background(LocalScene.current.card).height(420.dp))
         return
     }
     val running = list.first()
@@ -197,13 +198,13 @@ private fun MonthHero(s: Settings, m: IslamicMonth, today: LocalDate, disc: Bitm
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
-            .background(Brush.verticalGradient(listOf(Night, NightSoft, Color(0xFF16273C))))
+            .background(Brush.verticalGradient(LocalScene.current.let { listOf(it.top, it.mid, it.low) }))
             .padding(20.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("${day.hijriDay} ${m.name} ${m.year} AH, month ${m.month} of 12", style = MaterialTheme.typography.bodyMedium, color = Mist)
-                Text(day.title, style = MaterialTheme.typography.displaySmall, color = Color.White)
+                Text("${day.hijriDay} ${m.name} ${m.year} AH, month ${m.month} of 12", style = MaterialTheme.typography.bodyMedium, color = LocalScene.current.soft)
+                Text(day.title, style = MaterialTheme.typography.displaySmall, color = LocalScene.current.ink)
                 Spacer(Modifier.height(4.dp))
                 Text(
                     when {
@@ -212,7 +213,7 @@ private fun MonthHero(s: Settings, m: IslamicMonth, today: LocalDate, disc: Bitm
                         away == 0L -> "today"
                         else -> "${-away} days ago"
                     },
-                    style = MaterialTheme.typography.titleMedium, color = JantriGoldLight,
+                    style = MaterialTheme.typography.titleMedium, color = LocalScene.current.accent,
                 )
             }
             Box(Modifier.size(112.dp)) {
@@ -222,10 +223,10 @@ private fun MonthHero(s: Settings, m: IslamicMonth, today: LocalDate, disc: Bitm
             }
         }
         Spacer(Modifier.height(18.dp))
-        Text(day.date.format(longDay), style = MaterialTheme.typography.titleLarge, color = Color.White)
+        Text(day.date.format(longDay), style = MaterialTheme.typography.titleLarge, color = LocalScene.current.ink)
         Text(
             if (m.shift == 0) "Expected, until your local committee announces it" else "Set by you, ${dayCount(m.shift)} from the calculation",
-            style = MaterialTheme.typography.bodyMedium, color = Mist,
+            style = MaterialTheme.typography.bodyMedium, color = LocalScene.current.soft,
         )
         Spacer(Modifier.height(16.dp))
         val steps = m.steps(s)
@@ -234,7 +235,7 @@ private fun MonthHero(s: Settings, m: IslamicMonth, today: LocalDate, disc: Bitm
         }
         if (m.shift == 0) certainty(m, s)?.let {
             Spacer(Modifier.height(12.dp))
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = Color.White)
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = LocalScene.current.ink)
         }
     }
 }
@@ -242,20 +243,21 @@ private fun MonthHero(s: Settings, m: IslamicMonth, today: LocalDate, disc: Bitm
 /** One stop on the way from new moon to the day itself, joined to its neighbours by a line. */
 @Composable
 private fun StepLine(step: MonthStep, s: Settings, first: Boolean, last: Boolean, past: Boolean) {
+    val scene = LocalScene.current
     Row(
         Modifier.fillMaxWidth().drawBehind {
             val x = 5.dp.toPx(); val y = size.height / 2
-            val line = Color.White.copy(alpha = 0.25f)
+            val line = scene.ink.copy(alpha = 0.25f)
             if (!first) drawLine(line, Offset(x, 0f), Offset(x, y - x), 1.5.dp.toPx())
             if (!last) drawLine(line, Offset(x, y + x), Offset(x, size.height), 1.5.dp.toPx())
-            drawCircle(if (past) Mist.copy(alpha = 0.5f) else JantriGoldLight, 4.dp.toPx(), Offset(x, y))
+            drawCircle(if (past) scene.soft.copy(alpha = 0.5f) else scene.accent, 4.dp.toPx(), Offset(x, y))
         }.padding(start = 22.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(step.label, style = MaterialTheme.typography.bodyMedium, color = Mist, modifier = Modifier.weight(1f))
+        Text(step.label, style = MaterialTheme.typography.bodyMedium, color = LocalScene.current.soft, modifier = Modifier.weight(1f))
         Text(
             step.at.format(shortDay) + if (step.timed) ", ${clock(step.at, s)}" else "",
-            style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Color.White,
+            style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = LocalScene.current.ink,
         )
     }
 }
@@ -358,10 +360,10 @@ private fun MapCard(
     var spot by remember { mutableStateOf<Offset?>(null) }
     val map = maps.getOrNull(picked)
 
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Night)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(LocalScene.current.card).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))) {
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 14.dp)) {
-            Text("Where the moon can be seen", style = MaterialTheme.typography.titleLarge, color = Color.White)
-            Text("Three evenings around the new moon, at each place's own sunset", style = MaterialTheme.typography.bodyMedium, color = Mist)
+            Text("Where the moon can be seen", style = MaterialTheme.typography.titleLarge, color = LocalScene.current.ink)
+            Text("Three evenings around the new moon, at each place's own sunset", style = MaterialTheme.typography.bodyMedium, color = LocalScene.current.soft)
         }
         WorldMap(
             earth = earth, bands = map?.bands,
@@ -391,12 +393,12 @@ private fun MapCard(
                         else "$where: ${bandName(p.zone).lowercase()}" +
                             if (p.lagHours > 0 && p.ageHours > 0) ", moon sets ${Math.round(p.lagHours * 60)} min after the sun" else ""
                     },
-                    style = MaterialTheme.typography.bodyMedium, color = Color.White,
+                    style = MaterialTheme.typography.bodyMedium, color = LocalScene.current.ink,
                 )
             }
             Text(
                 "Calculated from the positions of the sun and moon with the Odeh criterion. Cloud, dust and haze can still hide it.",
-                style = MaterialTheme.typography.bodySmall, color = Mist, modifier = Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.bodySmall, color = LocalScene.current.soft, modifier = Modifier.padding(top = 8.dp),
             )
             TextButton(
                 enabled = earth != null && map != null,
@@ -407,7 +409,7 @@ private fun MapCard(
                     }
                 },
                 modifier = Modifier.padding(vertical = 4.dp),
-            ) { Text("Share this map", color = JantriGoldLight) }
+            ) { Text("Share this map", color = LocalScene.current.accent) }
         }
     }
 }
@@ -420,8 +422,8 @@ private fun EveningTab(
     Column(
         modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(if (selected) Color(0xFF22334E) else NightSoft)
-            .border(1.5.dp, if (selected) JantriGoldLight else Color.Transparent, RoundedCornerShape(14.dp))
+            .background(if (selected) LocalScene.current.chipOn else LocalScene.current.chip)
+            .border(1.5.dp, if (selected) LocalScene.current.accent else Color.Transparent, RoundedCornerShape(14.dp))
             .clickable(role = Role.Tab, onClick = onClick)
             .semantics { this.selected = selected },
     ) {
@@ -431,11 +433,11 @@ private fun EveningTab(
             }
         }
         Column(Modifier.padding(10.dp)) {
-            Text("Evening ${index + 1}", style = MaterialTheme.typography.labelSmall, color = Mist)
-            Text(date.format(shortDay), style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1)
+            Text("Evening ${index + 1}", style = MaterialTheme.typography.labelSmall, color = LocalScene.current.soft)
+            Text(date.format(shortDay), style = MaterialTheme.typography.titleMedium, color = LocalScene.current.ink, maxLines = 1)
             if (local != null) Text(
                 bandName(local.zone), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
-                color = if (local.zone.withAid) bandColor(local.zone) else Mist, minLines = 2,
+                color = bandInk(local.zone), minLines = 2,
             )
         }
     }
@@ -447,18 +449,18 @@ private fun LegendRow(zone: Crescent.Zone, title: String, detail: String, shares
         Box(
             Modifier.size(16.dp).clip(RoundedCornerShape(5.dp))
                 .background(if (zone == Crescent.Zone.D) Color(0xFF1B2538) else bandColor(zone))
-                .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(5.dp)),
+                .border(1.dp, LocalScene.current.soft.copy(alpha = 0.5f), RoundedCornerShape(5.dp)),
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, color = Color.White)
-            Text(detail, style = MaterialTheme.typography.bodySmall, color = Mist)
+            Text(title, style = MaterialTheme.typography.bodyMedium, color = LocalScene.current.ink)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = LocalScene.current.soft)
         }
         if (shares != null) {
             val pct = shares[zone] ?: 0.0
             Text(
                 if (pct > 0 && pct < 1) "<1%" else "${Math.round(pct)}%",
-                style = MaterialTheme.typography.titleMedium, color = Color.White,
+                style = MaterialTheme.typography.titleMedium, color = LocalScene.current.ink,
             )
         }
     }
@@ -488,6 +490,7 @@ private fun SkyCard(s: Settings, e: Crescent.Evening, disc: Bitmap?) {
 
 @Composable
 private fun SkyView(e: Crescent.Evening, disc: Bitmap?) {
+    val scene = LocalScene.current
     val measurer = rememberTextMeasurer()
     val top = max(20.0, e.moonAltitude + 7)
     val span = max(36.0, abs(turn(e.sunAzimuth, e.moonAzimuth)) + 24)
@@ -503,8 +506,8 @@ private fun SkyView(e: Crescent.Evening, disc: Bitmap?) {
         fun y(alt: Double) = (ground * (1 - alt / top)).toFloat()
         drawRect(
             Brush.verticalGradient(
-                0f to Color(0xFF14264A), 0.45f to Color(0xFF3F5A86), 0.72f to Color(0xFFB08A83),
-                0.90f to Color(0xFFE9A765), 1f to Color(0xFFF6C37A), endY = ground,
+                *(if (scene.dark) arrayOf(0f to Color(0xFF14264A), 0.45f to Color(0xFF3F5A86), 0.72f to Color(0xFFB08A83), 0.90f to Color(0xFFE9A765), 1f to Color(0xFFF6C37A))
+                else arrayOf(0f to Color(0xFFAFC6EC), 0.45f to Color(0xFFD3D6EC), 0.72f to Color(0xFFF6D3C4), 0.90f to Color(0xFFFFD09B), 1f to Color(0xFFFFDFA8))), endY = ground,
             ),
             size = Size(size.width, ground),
         )
@@ -515,15 +518,15 @@ private fun SkyView(e: Crescent.Evening, disc: Bitmap?) {
                 size.width * 0.42f, sun,
             )
         }
-        val style = TextStyle(color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
+        val style = TextStyle(color = scene.ink.copy(alpha = 0.85f), fontSize = 11.sp)
         var alt = 5.0
         while (alt < top - 1) {
-            drawLine(Color.White.copy(alpha = 0.16f), Offset(0f, y(alt)), Offset(size.width, y(alt)), 1.dp.toPx())
+            drawLine(scene.ink.copy(alpha = 0.16f), Offset(0f, y(alt)), Offset(size.width, y(alt)), 1.dp.toPx())
             drawText(measurer.measure("${alt.toInt()}°", style), topLeft = Offset(8.dp.toPx(), y(alt) - 16.sp.toPx()))
             alt += if (top > 40) 10.0 else 5.0
         }
         drawRect(
-            Brush.verticalGradient(listOf(Color(0xFF2A2224), Color(0xFF120F14)), ground, size.height),
+            Brush.verticalGradient(if (scene.dark) listOf(Color(0xFF2A2224), Color(0xFF120F14)) else listOf(Color(0xFFB9C6B4), Color(0xFFD3DDCE)), ground, size.height),
             Offset(0f, ground), Size(size.width, size.height - ground),
         )
         for (az in listOf(225.0, 247.5, 270.0, 292.5, 315.0)) {
@@ -534,6 +537,7 @@ private fun SkyView(e: Crescent.Evening, disc: Bitmap?) {
         if (image != null) {
             val r = 25.dp.toPx()
             val c = Offset(x(e.moonAzimuth), y(e.moonAltitude))
+            if (!scene.dark) drawCircle(Color(0xFF22304E), r, c)
             drawImage(
                 image, dstOffset = IntOffset((c.x - r).toInt(), (c.y - r).toInt()),
                 dstSize = IntSize((2 * r).toInt(), (2 * r).toInt()),

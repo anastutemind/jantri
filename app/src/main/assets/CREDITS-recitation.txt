@@ -1,0 +1,4 @@
+Recitation by Muhammad Jumah for OpenDua (https://opendua.org), audio v0.0.3.
+Licensed CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+Based on the collection Hisn al-Muslim by Sa'id ibn Ali ibn Wahf al-Qahtani.
+OpenDua does not endorse this app. The files are unchanged apart from their names.

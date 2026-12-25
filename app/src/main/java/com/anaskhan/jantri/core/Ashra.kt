@@ -6,12 +6,12 @@ data class Deed(val text: String, val source: String)
 /** One of the three tens of Ramadan. */
 data class Ashra(
     val number: Int, val name: String, val meaning: String, val days: IntRange,
-    val why: String, val whySource: String, val deeds: List<Deed>, val duas: List<String>, val printed: String?,
+    val why: String, val whySource: String, val deeds: List<Deed>, val duas: List<String>,
 )
 
 object Ashras {
-    const val HONEST = "The names Mercy, Forgiveness and Freedom from the Fire come from a narration in Sahih Ibn Khuzaymah (1887) " +
-        "that many hadith scholars grade weak. No sahih hadith sets a separate dua for each ten days. The duas here are sound ones that suit the theme."
+    const val HONEST = "Mercy, Forgiveness and Freedom from the Fire are the names people traditionally give the three tens. " +
+        "They do not come from a sahih hadith, and none sets a separate dua for each ten. The duas here are sound ones that suit the theme."
 
     val all = listOf(
         Ashra(
@@ -23,7 +23,7 @@ object Ashras {
                 Deed("Eat sehri, even a little. There is blessing in it.", "Sahih al-Bukhari 1923"),
                 Deed("Read Quran every day and give freely. The Prophet ﷺ went over the Quran with Jibril each night of Ramadan, and was at his most generous then.", "Sahih al-Bukhari 1902"),
             ),
-            listOf("mercy"), null,
+            listOf("mercy", "praise"),
         ),
         Ashra(
             2, "Forgiveness", "Maghfirah", 11..20,
@@ -34,7 +34,7 @@ object Ashras {
                 Deed("Guard your tongue. If someone picks a quarrel, say that you are fasting.", "Sahih al-Bukhari 1904"),
                 Deed("Ask forgiveness morning and evening with the words the Prophet ﷺ called the best for it.", "Sahih al-Bukhari 6306"),
             ),
-            listOf("istighfar"), "secondprinted",
+            listOf("istighfar"),
         ),
         Ashra(
             3, "Freedom from the Fire", "Najat", 21..30,
@@ -45,7 +45,7 @@ object Ashras {
                 Deed("Stand in prayer on that night with faith. Past sins are forgiven.", "Sahih al-Bukhari 1901"),
                 Deed("Stay in the masjid for i'tikaf if you can. The Prophet ﷺ did so in the last ten every year.", "Sahih al-Bukhari 2026"),
             ),
-            listOf("qadr", "good"), "thirdprinted",
+            listOf("qadr", "good"),
         ),
     )
 

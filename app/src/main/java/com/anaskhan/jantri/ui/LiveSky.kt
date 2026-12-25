@@ -4,16 +4,24 @@ import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,7 +36,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -38,6 +49,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -47,9 +59,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
@@ -58,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.anaskhan.jantri.core.Crescent
 import com.anaskhan.jantri.core.DomePoint
+import com.anaskhan.jantri.core.Orbit
 import com.anaskhan.jantri.core.PrayerComputer
 import com.anaskhan.jantri.core.Settings
 import com.anaskhan.jantri.core.SkyDay
@@ -71,7 +82,6 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -80,10 +90,11 @@ import kotlin.math.sin
 
 private val longDate = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH)
 
-/** Room above the dome for the date, and below the horizon for the countdown. */
-private val HEADER = 88.dp
-private val GROUND = 196.dp
-private val SIDE = 24.dp
+/** Height of the picture, the room its heading takes, and where the horizon runs across it. */
+internal val SCENE = 384.dp
+private val HORIZON = 244.dp
+/** From the horizon to straight overhead, and the same again down to the point under your feet. */
+private val OVERHEAD = 134.dp
 
 /** What the sky looks like when the sun is at [sun] degrees: overhead, halfway and at the horizon. */
 private class Light(val sun: Float, val top: Color, val mid: Color, val low: Color, val land: Color)
@@ -98,7 +109,18 @@ private val lights = listOf(
     Light(45f, Color(0xFF1A549C), Color(0xFF3C82C2), Color(0xFF93C0DE), Color(0xFF22392D)),
 )
 
-private fun lightAt(sun: Double): Light {
+/** The same hours in the light theme: every sky is pale enough for dark lettering. */
+private val paleLights = listOf(
+    Light(-18f, Color(0xFFB4C1E3), Color(0xFFC9D3EC), Color(0xFFDFE5F3), Color(0xFFA9B8CF)),
+    Light(-12f, Color(0xFFB6C4E8), Color(0xFFCFD6EE), Color(0xFFE8E0EC), Color(0xFFA9B9CC)),
+    Light(-6f, Color(0xFFB9CAEC), Color(0xFFDCD8EC), Color(0xFFF7D9CB), Color(0xFFABBBC4)),
+    Light(-1f, Color(0xFFBCD2F2), Color(0xFFE6E0EA), Color(0xFFFFD2AC), Color(0xFFACBDB8)),
+    Light(5f, Color(0xFFB4D3F4), Color(0xFFD8E6F3), Color(0xFFFFE4BE), Color(0xFFABC4B4)),
+    Light(15f, Color(0xFFA6CFF5), Color(0xFFCBE3F7), Color(0xFFEAF3F6), Color(0xFFA8C8B2)),
+    Light(45f, Color(0xFF9CCAF5), Color(0xFFC2E0F9), Color(0xFFE4F2FB), Color(0xFFA6CAB0)),
+)
+
+private fun lightAt(sun: Double, lights: List<Light>): Light {
     val a = sun.toFloat().coerceIn(lights.first().sun, lights.last().sun)
     val i = lights.indexOfLast { it.sun <= a }.coerceAtMost(lights.size - 2)
     val x = lights[i]; val y = lights[i + 1]; val t = (a - x.sun) / (y.sun - x.sun)
@@ -106,10 +128,10 @@ private fun lightAt(sun: Double): Light {
 }
 
 /**
- * The top of the Today screen: the real sky over this place, seen from the side. East and
- * west are the two ends of the horizon and height is height, so the sun and moon sit where
- * they truly are and the light follows the sun. Dragging sideways runs the day. With
- * [fromSpace] the same hour is shown on the whole Earth instead.
+ * The top of the Today screen: the real sky over this place, unrolled so that a whole turn
+ * fits across it. South stands in the middle, height is height, and the part under the
+ * horizon is drawn too, so a body that has set can still be found. Dragging sideways runs
+ * the day. With [fromSpace] the same hour is shown on the whole Earth instead.
  */
 @Composable
 internal fun LiveSky(
@@ -158,64 +180,94 @@ internal fun LiveSky(
         "The sky now. ${place("Sun", sun)}. ${place("Moon", moon)}."
     } ?: "The sky now"
 
-    androidx.compose.foundation.layout.BoxWithConstraints(
-        Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(28.dp)),
+    val scene = LocalScene.current
+    fun clockAt(minute: Double): String = (ready?.start ?: now.toInstant()).plusSeconds((minute * 60).toLong()).atZone(s.zone)
+        .let { PrayerComputer.fmt(it.hour * 60 + it.minute, s.use24Hour) }
+    val tags: (Double) -> Pair<Tag, Tag> = { at ->
+        fun next(c: Pair<Double, Boolean>?) = if (c == null) "" else (if (c.second) "rises " else "sets ") + clockAt(c.first)
+        Tag("Sun", next(ready?.nextSunCrossing(at))) to Tag("Moon", next(ready?.nextMoonCrossing(at)))
+    }
+    Surface(
+        shape = RoundedCornerShape(28.dp), color = scene.card, contentColor = scene.ink,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
     ) {
-        val reach = ((maxWidth - SIDE * 2) / 2).coerceAtMost(210.dp)
-        val horizon = if (fromSpace) SPACE else HEADER + reach
-        val gestures = Modifier.matchParentSize().semantics { contentDescription = spoken }.pointerInput(ready, fromSpace) {
-                if (ready == null) return@pointerInput
-                val minutesPerPx = 900f / size.width
-                fun letGo() { held = false; scope.launch { away.animateTo(0f, tween(900, easing = FastOutSlowInEasing)) } }
-                detectHorizontalDragGestures(
-                    onDragStart = { held = true }, onDragEnd = ::letGo, onDragCancel = ::letGo,
-                ) { change, dx ->
-                    change.consume()
-                    val to = (away.value + dx * minutesPerPx * if (s.lat < 0 || fromSpace) -1 else 1)
-                        .coerceIn(-current.toFloat(), (1439 - current).toFloat())
-                    scope.launch { away.snapTo(to) }
+        Column {
+            Box(Modifier.fillMaxWidth().height(SCENE).clipToBounds()) {
+                val gestures = Modifier.matchParentSize().semantics { contentDescription = spoken }.pointerInput(ready, fromSpace) {
+                    if (ready == null) return@pointerInput
+                    // Across the sky a day is exactly one width, so the sun stays under the finger.
+                    val minutesPerPx = (if (fromSpace) 900f else 1440f) / size.width
+                    fun letGo() { held = false; scope.launch { away.animateTo(0f, tween(900, easing = FastOutSlowInEasing)) } }
+                    detectHorizontalDragGestures(
+                        onDragStart = { held = true }, onDragEnd = ::letGo, onDragCancel = ::letGo,
+                    ) { change, dx ->
+                        change.consume()
+                        val to = (away.value + dx * minutesPerPx * if (s.lat < 0 || fromSpace) -1 else 1)
+                            .coerceIn(-current.toFloat(), (1439 - current).toFloat())
+                        scope.launch { away.snapTo(to) }
+                    }
+                }
+                if (fromSpace) GlobeCanvas(ready, { shown }, texture, s.lat, s.lng, s.placeName.substringBefore(',').substringBefore(" ("), tags, gestures)
+                else SkyCanvas(ready, { shown }, disc, sehri, iftar, s.lat, s.lng, tags, ::clockAt, gestures)
+                Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(hijri, style = MaterialTheme.typography.titleLarge)
+                        Text(now.format(longDate), style = MaterialTheme.typography.bodyMedium)
+                        Text(s.placeName, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    if (ready != null) MoonNote(ready) { shown }
                 }
             }
-        if (fromSpace) GlobeCanvas(ready, { shown }, texture, s.lat, s.lng, s.placeName.substringBefore(',').substringBefore(" ("), gestures)
-        else SkyCanvas(ready, { shown }, disc, sehri, iftar, s.lat < 0, s.lat, s.lng, gestures)
-        Column(Modifier.fillMaxWidth()) {
-            Row(Modifier.height(horizon).padding(horizontal = 22.dp, vertical = 18.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text(hijri, style = MaterialTheme.typography.titleLarge, color = Color.White)
-                    Text(now.format(longDate), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f))
-                    Text(s.placeName, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f))
-                }
-                if (ready != null) MoonNote(ready, { shown }, s)
-            }
-            Column(
-                Modifier.fillMaxWidth().height(GROUND).padding(start = 22.dp, end = 22.dp, top = 30.dp, bottom = 18.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Middle(
                     if (previewing && ready != null) (if (fromSpace) "The Earth at" else "The sky at") else label,
                     if (previewing && ready != null) null else String.format(Locale.ENGLISH, "%d:%02d:%02d", left / 3600, left % 3600 / 60, left % 60),
                     { shown.toInt() }, s.use24Hour,
                 )
-                Spacer(Modifier.weight(1f))
-                val ends: @Composable (Boolean, Boolean) -> Unit = { morning, atStart ->
-                    Column(horizontalAlignment = if (atStart) Alignment.Start else Alignment.End) {
-                        Text(if (morning) "Sehri ends" else "Iftar", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
-                        Text(
-                            PrayerComputer.fmt(if (morning) sehri else iftar, s.use24Hour),
-                            fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
-                        )
-                    }
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Meal("Sehri ends", PrayerComputer.fmt(sehri, s.use24Hour), Modifier.weight(1f))
+                    if (day != null) Text(
+                        "Ramadan\nday $day", Modifier.padding(horizontal = 12.dp), textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.titleMedium, color = scene.accent,
+                    ) else Spacer(Modifier.width(10.dp))
+                    Meal("Iftar", PrayerComputer.fmt(iftar, s.use24Hour), Modifier.weight(1f))
                 }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                    // South of the equator the sun crosses from right to left.
-                    ends(s.lat >= 0 || fromSpace, true)
-                    Text(
-                        if (day != null) "Ramadan\nday $day" else "", modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.titleMedium, color = JantriGoldLight,
-                    )
-                    ends(s.lat < 0 && !fromSpace, false)
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    fun hour(all: List<Pair<Double, Boolean>>?, rising: Boolean): String {
+                        val m = all?.firstOrNull { it.second == rising }?.first ?: return "–"
+                        return clockAt(m) + if (m >= 1440) " +1" else ""
+                    }
+                    RiseSet("Sun", scene.sunRing, hour(ready?.sunCrossings, true), hour(ready?.sunCrossings, false), Modifier.weight(1f))
+                    RiseSet("Moon", scene.moonRing, hour(ready?.moonCrossings, true), hour(ready?.moonCrossings, false), Modifier.weight(1f))
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun Meal(name: String, time: String, modifier: Modifier) {
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(LocalScene.current.chipOn).padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(name, style = MaterialTheme.typography.labelMedium, color = LocalScene.current.soft)
+        Text(time, style = MaterialTheme.typography.titleLarge)
+    }
+}
+
+/** When a body comes up and goes down today. "+1" marks one that falls after midnight. */
+@Composable
+private fun RiseSet(name: String, colour: Color, rise: String, set: String, modifier: Modifier) {
+    val scene = LocalScene.current
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(scene.chip).padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(9.dp).clip(CircleShape).background(colour))
+            Spacer(Modifier.width(6.dp))
+            Text(name, style = MaterialTheme.typography.labelLarge)
+        }
+        for ((word, time) in listOf("Rises" to rise, "Sets" to set)) Row(Modifier.fillMaxWidth().padding(top = 3.dp)) {
+            Text(word, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = scene.soft)
+            Text(time, style = MaterialTheme.typography.labelLarge)
         }
     }
 }
@@ -223,11 +275,10 @@ internal fun LiveSky(
 /** The countdown, or the hour being looked at. Only this redraws while the sky is dragged. */
 @Composable
 private fun Middle(label: String, countdown: String?, minute: () -> Int, use24Hour: Boolean) {
-    Text(label, style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.85f))
+    Text(label, style = MaterialTheme.typography.titleMedium, color = LocalScene.current.soft)
     Text(
         countdown ?: PrayerComputer.fmt(minute(), use24Hour),
-        fontSize = 46.sp, lineHeight = 50.sp, fontWeight = FontWeight.Light, color = Color.White,
-        style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
+        style = MaterialTheme.typography.displaySmall.copy(fontSize = 44.sp, lineHeight = 50.sp),
     )
 }
 
@@ -237,178 +288,221 @@ private fun place(name: String, p: DomePoint) =
 private fun side(p: DomePoint): String =
     listOf("north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest")[((p.azimuth + 22.5) / 45).toInt() % 8]
 
-/** Where the moon is, since on many evenings it has not come up yet. */
+/** How much of the moon is lit, and which way to look for it. */
 @Composable
-private fun MoonNote(sky: SkyDay, at: () -> Double, s: Settings) {
+private fun MoonNote(sky: SkyDay, at: () -> Double) {
     val whole by remember(sky) { derivedStateOf { (at() / 5).toInt() * 5 } }
-    val lines = remember(sky, whole, s.use24Hour) {
-        val minute = whole.toDouble()
+    val lines = remember(sky, whole) {
         val phase = Crescent.phaseDegrees(sky.start.plusSeconds(whole * 60L))
-        val lit = ((1 - cos(Math.toRadians(phase))) * 50).roundToInt()
-        val up = sky.moonAt(minute).altitude > -0.833
-        val next = sky.nextMoonCrossing(minute)?.let { (at, rising) ->
-            val t = sky.start.plusSeconds((at * 60).toLong()).atZone(s.zone)
-            (if (rising) "Rises " else "Sets ") + PrayerComputer.fmt(t.hour * 60 + t.minute, s.use24Hour)
-        }
-        Triple("Moon $lit%", if (up) "Up in the ${side(sky.moonAt(minute))}" else "Below horizon", next.orEmpty())
+        val moon = sky.moonAt(whole.toDouble())
+        "Moon ${((1 - cos(Math.toRadians(phase))) * 50).roundToInt()}%" to if (moon.altitude > -0.833) "Up in the ${side(moon)}" else "Below horizon"
     }
     Column(horizontalAlignment = Alignment.End) {
-        Text(lines.first, style = MaterialTheme.typography.titleMedium, color = Color.White)
-        Text(lines.second, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f))
-        Text(lines.third, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f))
+        Text(lines.first, style = MaterialTheme.typography.titleMedium)
+        Text(lines.second, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
 @Composable
 private fun SkyCanvas(
-    sky: SkyDay?, minute: () -> Double, disc: ImageBitmap?, sehri: Int, iftar: Int,
-    south: Boolean, lat: Double, lng: Double, modifier: Modifier,
+    sky: SkyDay?, minute: () -> Double, disc: ImageBitmap?, sehri: Int, iftar: Int, lat: Double, lng: Double,
+    tags: (Double) -> Pair<Tag, Tag>, clockAt: (Double) -> String, modifier: Modifier,
 ) {
-    val measurer = rememberTextMeasurer()
+    val scene = LocalScene.current
+    val font = MaterialTheme.typography.labelSmall
+    val measurer = rememberTextMeasurer(48)
+    val south = lat < 0
+    val orbit = remember(lat, lng) { Orbit(lat, lng) }
     var ridges by remember { mutableStateOf<Ridges?>(null) }
     Canvas(modifier) {
-        val ground = size.height - GROUND.toPx()
+        val ground = HORIZON.toPx(); val overhead = OVERHEAD.toPx()
         val hills = ridges?.takeIf { it.size == size } ?: Ridges(size, ground, density).also { ridges = it }
-        val reach = ground - HEADER.toPx()
         val mid = size.width / 2
         val flip = if (south) 1f else -1f
-        fun spot(p: DomePoint) = Offset(mid + flip * (p.east * reach).toFloat(), ground - (p.up * reach).toFloat())
+        /** Across: how far round its daily turn a body is. Up: how far it stands above the plane of the ground. */
+        fun spot(p: DomePoint) = Offset(mid + flip * (orbit.hourAngle(p) / 180).toFloat() * mid, ground - p.up.toFloat() * overhead)
 
         val at = minute()
         val sun = sky?.sunAt(at)
         val height = sun?.altitude ?: -18.0
-        val light = lightAt(height)
+        val light = lightAt(height, if (scene.dark) lights else paleLights)
         drawRect(
-            Brush.verticalGradient(0f to light.top, 0.55f to light.mid, 1f to light.low, endY = ground),
+            Brush.verticalGradient(0f to light.top, 0.6f to light.mid, 1f to light.low, endY = ground),
             size = Size(size.width, ground + 1),
         )
         if (sky == null || sun == null) {
-            land(hills, light, ground, 0f, mid)
+            land(hills, light, ground, 0f, mid, scene.dark)
             return@Canvas
         }
-        val sunAt = spot(sun)
+        val sunAt = spot(sun); val moon = sky.moonAt(at); val moonAt = spot(moon)
+        val dark = ((-height - 5) / 10).coerceIn(0.0, 1.0).toFloat()
         clipRect(bottom = ground) {
-            val dark = ((-height - 5) / 10).coerceIn(0.0, 1.0).toFloat()
-            if (dark > 0f) stars(sky.start.plusMillis((at * 60_000).toLong()), lat, lng, dark, south, ::spot)
-            glow(sunAt, height, reach, ground)
+            if (dark > 0f) stars(sky.start.plusMillis((at * 60_000).toLong()), lat, lng, dark, if (scene.dark) Color.White else Color(0xFF5A6A94), ::spot)
+            glow(sunAt, height, mid, ground, scene.dark)
         }
-        land(hills, light, ground, sunGlowOnLand(height), sunAt.x)
+        land(hills, light, ground, sunGlowOnLand(height), sunAt.x, scene.dark)
 
-        // The moon's way across, faint, then the sun's: gold for the part of the fast already done.
-        track(sky::moonAt, at - 720, at + 720, ::spot, Color.White.copy(alpha = 0.16f), dashed = true)
-        track(sky::sunAt, sehri.toDouble(), iftar.toDouble(), ::spot, Color.White.copy(alpha = 0.34f))
-        if (at > sehri) track(sky::sunAt, sehri.toDouble(), min(at, iftar.toDouble()), ::spot, JantriGoldLight, 3.dp.toPx())
-        for (m in listOf(sehri, iftar)) {
-            val p = spot(sky.sunAt(m.toDouble()))
-            if ((p - sunAt).getDistance() < 12.dp.toPx()) continue // the sun itself is there
-            drawCircle(light.land, 6.dp.toPx(), p)
-            drawCircle(if (at >= m) JantriGoldLight else Color.White.copy(alpha = 0.8f), 4.dp.toPx(), p)
-        }
-        val words = TextStyle(color = Color.White.copy(alpha = 0.6f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-        for ((text, x) in listOf("E" to mid + flip * reach * 0.86f, (if (south) "N" else "S") to mid, "W" to mid - flip * reach * 0.86f)) {
-            val t = measurer.measure(text, words)
-            drawText(t, topLeft = Offset(x - t.size.width / 2f, ground + 6.dp.toPx()))
-        }
+        // Each body has its own path. The part above the ground is solid, the part below it faint.
+        val from = sky.moonTurns.lastOrNull { it <= at } ?: (at - 745); val to = sky.moonTurns.firstOrNull { it > at } ?: (from + 1490)
+        track(sky::moonAt, from, to - 1, ::spot, scene.moonRing, 1.4.dp.toPx(), 0.75f, ground)
+        track(sky::sunAt, 0.0, 1440.0, ::spot, scene.sunRing, 1.6.dp.toPx(), 0.75f, ground)
+        if (at > sehri) track(sky::sunAt, sehri.toDouble(), min(at, iftar.toDouble()), ::spot, scene.sunRing, 3.6.dp.toPx(), 1f, ground)
+        drawLine(scene.ink.copy(alpha = 0.35f), Offset(0f, ground), Offset(size.width, ground), 1.dp.toPx())
 
-        val moon = sky.moonAt(at)
-        if (disc != null && moon.altitude > -4) clipRect(bottom = ground) {
-            val c = spot(moon); val r = 19.dp.toPx()
+        fun words(text: String, colour: Color = scene.ink) = measurer.measure(text, font.copy(color = colour, textAlign = TextAlign.Center))
+        for ((text, x) in listOf((if (south) "W" else "E") to size.width * 0.25f, (if (south) "N" else "S") to mid, (if (south) "E" else "W") to size.width * 0.75f)) {
+            val t = words(text, scene.ink.copy(alpha = 0.6f))
+            drawText(t, topLeft = Offset(x - t.size.width / 2f, size.height - t.size.height - 8.dp.toPx()))
+        }
+        // Where each one crosses the horizon, with the hour: the sun's above the line, the moon's below.
+        fun marks(all: List<Pair<Double, Boolean>>, path: (Double) -> DomePoint, colour: Color, above: Boolean) = all.take(2).forEach { (m, rising) ->
+            val p = Offset(spot(path(m)).x, ground)
+            drawCircle(light.land, 5.5.dp.toPx(), p); drawCircle(colour, 3.8.dp.toPx(), p)
+            val t = words((if (rising) "↑ " else "↓ ") + clockAt(m))
+            val left = p.x < mid
+            val x = if (above) (if (left) p.x - t.size.width - 7.dp.toPx() else p.x + 7.dp.toPx()) else p.x - t.size.width / 2f
+            val y = if (above) ground - t.size.height - 5.dp.toPx() else ground + 9.dp.toPx()
+            drawText(t, topLeft = Offset(x.coerceIn(6.dp.toPx(), size.width - t.size.width - 6.dp.toPx()), y))
+        }
+        marks(sky.sunCrossings, sky::sunAt, scene.sunRing, true)
+        marks(sky.moonHorizon.filter { it.first in from..to }, sky::moonAt, scene.moonRing, false)
+
+        if (disc != null) {
+            val r = 16.dp.toPx(); val up = moon.altitude > -0.833
             val night = ((-height + 2) / 8).coerceIn(0.0, 1.0).toFloat()
-            if (night > 0f) drawCircle(
-                Brush.radialGradient(listOf(Color(0xFFDDE6F5).copy(alpha = 0.22f * night), Color.Transparent), c, r * 3.4f), r * 3.4f, c,
+            if (up && night > 0f && scene.dark) drawCircle(
+                Brush.radialGradient(listOf(Color(0xFFDDE6F5).copy(alpha = 0.24f * night), Color.Transparent), moonAt, r * 3.6f), r * 3.6f, moonAt,
             )
+            // On a pale sky the moon needs a little night of its own to show its shape.
+            if (!scene.dark || !up) drawCircle(Color(0xFF18233C).copy(alpha = if (up) 0.92f else 0.55f), r + 1.dp.toPx(), moonAt)
             drawImage(
-                disc, dstOffset = IntOffset((c.x - r).roundToInt(), (c.y - r).roundToInt()),
-                dstSize = IntSize((2 * r).roundToInt(), (2 * r).roundToInt()), alpha = 0.72f + 0.28f * night,
+                disc, dstOffset = IntOffset((moonAt.x - r).roundToInt(), (moonAt.y - r).roundToInt()),
+                dstSize = IntSize((2 * r).roundToInt(), (2 * r).roundToInt()), alpha = if (up) 1f else 0.55f,
             )
+            if (!up) drawCircle(scene.moonRing, r + 1.dp.toPx(), moonAt, style = Stroke(1.2.dp.toPx(), pathEffect = dash()))
         }
-        sunDisc(sunAt, height, ground)
+        sunDisc(sunAt, height, scene)
+
+        val (sunTag, moonTag) = tags(at)
+        val close = (sunAt - moonAt).getDistance() < 60.dp.toPx()
+        fun tag(t: Tag, p: Offset, above: Boolean, avoid: Rect? = null, again: Boolean = true): Rect {
+            val laid = words("${t.name}\n${t.next}")
+            val pad = 5.dp.toPx(); val gap = 19.dp.toPx()
+            val x = (p.x - laid.size.width / 2f).coerceIn(pad * 2, size.width - laid.size.width - pad * 2)
+            var y = if (above) p.y - gap - laid.size.height else p.y + gap
+            // Clear of the hours written along the horizon.
+            if (above && p.y <= ground + 1) y = min(y, ground - 26.dp.toPx() - laid.size.height)
+            if (!above && p.y > ground) y = max(y, ground + 28.dp.toPx())
+            y = y.coerceIn(84.dp.toPx(), size.height - laid.size.height - pad)
+            val box = Rect(x - pad, y - pad / 3, x + laid.size.width + pad, y + laid.size.height + pad / 3)
+            if (avoid != null && again && box.overlaps(avoid)) return tag(t, p, !above, avoid, false)
+            drawRoundRect(scene.card.copy(alpha = 0.72f), Offset(x - pad, y - pad / 3), Size(laid.size.width + pad * 2, laid.size.height + pad * 2 / 3), CornerRadius(8.dp.toPx()))
+            drawText(laid, topLeft = Offset(x, y))
+            return box
+        }
+        // Kept off the horizon, where the hours are written.
+        fun free(p: Offset) = if (p.y < ground) p.y > ground - 62.dp.toPx() else p.y > ground + 62.dp.toPx()
+        val sunAbove = if (close) sunAt.y <= moonAt.y else free(sunAt)
+        val taken = tag(sunTag, sunAt, sunAbove)
+        tag(moonTag, moonAt, if (close) !sunAbove else free(moonAt), taken)
     }
 }
+
+private fun DrawScope.dash() = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))
 
 private fun sunGlowOnLand(height: Double) = (1 - abs(height - 2) / 10).coerceIn(0.0, 1.0).toFloat()
 
 private fun DrawScope.track(
-    path: (Double) -> DomePoint, from: Double, to: Double, spot: (DomePoint) -> Offset,
-    color: Color, width: Float = 1.5.dp.toPx(), dashed: Boolean = false,
+    path: (Double) -> DomePoint, from: Double, to: Double, spot: (DomePoint) -> Offset, color: Color, width: Float, strength: Float, ground: Float,
 ) {
-    val above = Path(); val below = Path()
-    var last: Offset? = null; var wasUp = false
-    var m = max(from, 0.0)
+    val line = Path()
+    var last: Offset? = null
+    var m = from
     while (true) {
-        val p = path(m); val c = spot(p); val up = p.up >= 0
-        val q = last
-        if (q != null) (if (up) above else below).let {
-            if (up != wasUp || it.isEmpty) it.moveTo(q.x, q.y)
-            it.lineTo(c.x, c.y)
-        }
+        val c = spot(path(m)); val q = last
+        // Due north the path leaves one edge and comes in at the other.
+        if (q == null || abs(q.x - c.x) > size.width / 2) line.moveTo(c.x, c.y) else line.lineTo(c.x, c.y)
         if (m >= to) break
-        last = c; wasUp = up
-        m = min(m + 8, to)
+        last = c; m = min(m + 8, to)
     }
-    val stroke = Stroke(width, cap = StrokeCap.Round, pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 8.dp.toPx())) else null)
-    drawPath(above, color, style = stroke)
-    // Under the horizon the line is only a hint of where the light is going.
-    if (!dashed) drawPath(below, color.copy(alpha = color.alpha * 0.55f), style = stroke)
+    val stroke = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    clipRect(bottom = ground) { drawPath(line, color.copy(alpha = strength), style = stroke) }
+    clipRect(top = ground) { drawPath(line, color.copy(alpha = strength * 0.45f), style = stroke) }
 }
 
 /** Warm light pooled round the sun: wide and orange when it is low, small and white when it is high. */
-private fun DrawScope.glow(c: Offset, height: Double, reach: Float, ground: Float) {
+private fun DrawScope.glow(c: Offset, height: Double, reach: Float, ground: Float, strong: Boolean) {
     if (height < -16) return
+    val k = if (strong) 1f else 0.8f
     val low = (1 - abs(height + 1) / 15).coerceIn(0.0, 1.0).toFloat()
     val tint = lerp(Color(0xFFFFF4D6), Color(0xFFFF9A4A), low)
     val at = Offset(c.x, min(c.y, ground))
     if (low > 0f) {
         val r = reach * 1.5f
-        drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = 0.55f * low), tint.copy(alpha = 0.16f * low), Color.Transparent), at, r), r, at)
+        drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = 0.55f * low * k), tint.copy(alpha = 0.16f * low), Color.Transparent), at, r), r, at)
     }
     if (height > -1) {
         val r = reach * 0.62f
         drawCircle(
             Brush.radialGradient(0f to tint.copy(alpha = 0.75f), 0.18f to tint.copy(alpha = 0.32f), 1f to Color.Transparent, center = at, radius = r),
-            r, at, blendMode = BlendMode.Screen,
+            r, at, blendMode = if (strong) BlendMode.Screen else BlendMode.SrcOver,
         )
     }
 }
 
-private fun DrawScope.sunDisc(c: Offset, height: Double, ground: Float) {
-    val r = 11.dp.toPx()
+private fun DrawScope.sunDisc(c: Offset, height: Double, scene: Scene) {
+    val r = 13.dp.toPx()
+    if (height < -0.833) {
+        // Set, but still in its place on the path.
+        drawCircle(scene.sunRing.copy(alpha = 0.28f), r, c)
+        drawCircle(scene.sunRing, r, c, style = Stroke(1.4.dp.toPx(), pathEffect = dash()))
+        return
+    }
     val low = (1 - height / 14).coerceIn(0.0, 1.0).toFloat()
-    val body = lerp(Color(0xFFFFFBEB), Color(0xFFFFC46B), low)
-    clipRect(bottom = ground) {
-        drawCircle(Brush.radialGradient(0f to Color.White, 0.6f to body, 1f to lerp(body, Color(0xFFFF9D4D), low * 0.6f), center = c, radius = r), r, c)
-    }
-    // Before dawn and after dusk an outline keeps its place under the ground.
-    if (height > -20 && c.y + r > ground) clipRect(top = ground) {
-        val a = ((height + 20) / 6).coerceIn(0.0, 1.0).toFloat()
-        drawCircle(JantriGoldLight.copy(alpha = 0.20f * a), r, c)
-        drawCircle(JantriGoldLight.copy(alpha = 0.75f * a), r, c, style = Stroke(1.2.dp.toPx()))
-    }
+    val body = lerp(Color(0xFFFFF3C4), Color(0xFFFFC46B), low)
+    drawCircle(Brush.radialGradient(0f to Color.White, 0.55f to body, 1f to lerp(Color(0xFFFFCF57), Color(0xFFFF8A3D), low), center = c, radius = r), r, c)
 }
 
-/** Two low ridges, the far one hazier, catching the colour of a low sun. */
+/** Three ridges, each nearer one darker, and a small masjid standing on the horizon. */
 private class Ridges(val size: Size, ground: Float, density: Float) {
-    val far = ridge(ground + 3 * density, 15 * density, 1.7)
-    val near = ridge(ground + 4 * density, 7 * density, 4.1)
+    val layers = listOf(ridge(ground, 26 * density, 1.7), ridge(ground + density, 15 * density, 4.1), ridge(ground + 2 * density, 6 * density, 2.6))
+    val masjid = Path().apply { masjid(size.width * 0.5f, ground + 1, 15 * density) }
 
     private fun ridge(base: Float, rise: Float, seed: Double): Path = Path().apply {
         moveTo(0f, size.height)
-        for (i in 0..90) {
-            val u = i / 90.0 * 2 * PI
-            val h = 0.5 + 0.26 * sin(u * 1.3 + seed) + 0.15 * sin(u * 3.1 + seed * 2) + 0.06 * sin(u * 7.7 + seed * 3) + 0.02 * sin(u * 19 + seed)
-            lineTo(size.width * i / 90f, base - (h * rise).toFloat())
+        for (i in 0..120) {
+            val u = i / 120.0 * 2 * PI
+            val h = 0.5 + 0.26 * sin(u * 1.3 + seed) + 0.15 * sin(u * 3.1 + seed * 2) + 0.06 * sin(u * 7.7 + seed * 3) + 0.03 * sin(u * 19 + seed)
+            lineTo(size.width * i / 120f, base - (h * rise).toFloat())
         }
         lineTo(size.width, size.height); close()
     }
 }
 
-private fun DrawScope.land(hills: Ridges, light: Light, ground: Float, warm: Float, sunX: Float) {
-    val near = hills.near
-    drawPath(hills.far, lerp(light.land, light.low, 0.34f))
-    drawPath(near, Brush.verticalGradient(listOf(lerp(light.land, light.low, 0.10f), light.land, lerp(light.land, Color.Black, 0.35f)), ground, size.height))
+/** A dome between two minarets, [u] high, standing on [y] and centred on [x]. */
+internal fun Path.masjid(x: Float, y: Float, u: Float) {
+    fun box(l: Float, t: Float, r: Float, b: Float) = addRect(Rect(x + l * u, y - t * u, x + r * u, y - b * u))
+    box(-0.62f, 0.5f, 0.62f, 0f)
+    // Drawn the same way round as the boxes, or the overlap would be cut out.
+    moveTo(x + 0.44f * u, y - 0.46f * u)
+    cubicTo(x + 0.62f * u, y - 0.92f * u, x + 0.12f * u, y - 1.02f * u, x, y - 1.28f * u)
+    cubicTo(x - 0.12f * u, y - 1.02f * u, x - 0.62f * u, y - 0.92f * u, x - 0.44f * u, y - 0.46f * u)
+    close()
+    for (side in listOf(-1f, 1f)) {
+        box(side * 0.86f - 0.075f, 1.32f, side * 0.86f + 0.075f, 0f)
+        box(side * 0.86f - 0.12f, 1.05f, side * 0.86f + 0.12f, 0.98f)
+        moveTo(x + (side * 0.86f + 0.1f) * u, y - 1.3f * u); lineTo(x + side * 0.86f * u, y - 1.62f * u); lineTo(x + (side * 0.86f - 0.1f) * u, y - 1.3f * u); close()
+    }
+}
+
+private fun DrawScope.land(hills: Ridges, light: Light, ground: Float, warm: Float, sunX: Float, night: Boolean) {
+    drawPath(hills.layers[0], lerp(light.land, light.low, 0.55f))
+    drawPath(hills.layers[1], lerp(light.land, light.low, 0.28f))
+    drawPath(hills.masjid, lerp(light.land, if (night) Color.Black else Color(0xFF51677A), 0.35f))
+    drawPath(hills.layers[2], Brush.verticalGradient(listOf(light.land, lerp(light.land, if (night) Color.Black else Color.White, 0.35f)), ground, size.height))
     if (warm > 0f) {
         val r = size.width * 0.5f
-        drawPath(near, Brush.radialGradient(listOf(Color(0xFFFFA25A).copy(alpha = 0.24f * warm), Color.Transparent), Offset(sunX, ground), r))
+        drawPath(hills.layers[2], Brush.radialGradient(listOf(Color(0xFFFFA25A).copy(alpha = 0.28f * warm), Color.Transparent), Offset(sunX, ground), r))
     }
 }
 
@@ -423,39 +517,35 @@ private val bright = floatArrayOf(
     12.257f, 57.03f, 3.3f, 12.900f, 55.96f, 1.8f, 13.399f, 54.93f, 2.2f, 13.792f, 49.31f, 1.9f, 2.530f, 89.26f, 2f,
 )
 
-/** Fainter ones only fill the dark. They are scattered evenly, not charted, but turn with the rest. */
-private val faint: FloatArray = java.util.Random(29).let { r ->
-    FloatArray(420 * 3) { i ->
-        when (i % 3) {
-            0 -> r.nextFloat() * 24
-            1 -> Math.toDegrees(asin(r.nextDouble() * 2 - 1)).toFloat()
-            else -> 3.2f + r.nextFloat() * 2.2f
-        }
-    }
-}
+/** Fainter ones only fill the dark. They are scattered, not charted. */
+private val faint = java.util.Random(29).let { r -> List(170) { Triple(r.nextFloat(), r.nextFloat(), r.nextFloat()) } }
 
-private fun DrawScope.stars(at: Instant, lat: Double, lng: Double, strength: Float, south: Boolean, spot: (DomePoint) -> Offset) {
+private fun DrawScope.stars(at: Instant, lat: Double, lng: Double, strength: Float, colour: Color, spot: (DomePoint) -> Offset) {
     val days = at.toEpochMilli() / 86_400_000.0 - 10957.5
     val turn = 280.46061837 + 360.98564736629 * days + lng
     val sl = sin(Math.toRadians(lat)); val cl = cos(Math.toRadians(lat))
     // Points of one size and brightness are drawn together, a dozen calls instead of hundreds.
     val groups = HashMap<Int, MutableList<Offset>>()
-    for (list in listOf(bright, faint)) for (i in list.indices step 3) {
+    val list = bright
+    for (i in list.indices step 3) {
         val h = Math.toRadians(turn - list[i] * 15.0); val d = Math.toRadians(list[i + 1].toDouble())
         val up = sl * sin(d) + cl * cos(d) * cos(h)
         if (up < 0.02) continue
         val north = cl * sin(d) - sl * cos(d) * cos(h)
-        // Only the half of the sky being faced, or two skies would lie on top of each other.
-        if ((north > 0) != south) continue
         val size = (5.6f - list[i + 2]).coerceIn(0.5f, 6f)
         val haze = (up * 4).coerceAtMost(1.0).toFloat()
         val key = (size * 2).roundToInt() * 10 + (haze * 4).roundToInt()
         groups.getOrPut(key) { ArrayList() } += spot(DomePoint(-cos(d) * sin(h), up, north))
     }
+    val ground = HORIZON.toPx()
+    faint.groupBy { (it.third * 3).toInt() }.forEach { (k, some) ->
+        // Thinner towards the horizon, where the air dims them.
+        drawPoints(some.map { Offset(it.first * size.width, it.second * it.second.coerceAtLeast(0.4f) * ground * 0.95f) }, PointMode.Points, colour.copy(alpha = strength * (0.18f + 0.14f * k)), (0.9f + 0.35f * k).dp.toPx(), StrokeCap.Round)
+    }
     for ((key, points) in groups) {
         val size = key / 10 / 2f; val haze = key % 10 / 4f
         drawPoints(
-            points, PointMode.Points, Color.White.copy(alpha = (strength * haze * (0.28f + size * 0.13f)).coerceAtMost(1f)),
+            points, PointMode.Points, colour.copy(alpha = (strength * haze * (0.28f + size * 0.13f)).coerceAtMost(1f)),
             (0.7f + size * 0.4f).dp.toPx(), StrokeCap.Round,
         )
     }

@@ -8,7 +8,6 @@ import android.os.Looper
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -59,7 +58,7 @@ class ScreenshotTest {
             scenario.onActivity { activity ->
                 activity.setContent {
                     JantriTheme(dark = dark) {
-                        Box(Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.background).padding(horizontal = 16.dp)) { content() }
+                        androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = androidx.compose.material3.MaterialTheme.colorScheme.background) { Box(Modifier.padding(horizontal = 16.dp)) { content() } }
                     }
                 }
                 // The moon screen draws off the main thread; give it time to land.
@@ -132,7 +131,7 @@ class ScreenshotTest {
     fun moonWhole() = shoot("06-moon-whole") { MoonScreen(settings, eve) }
 
     @Test
-    @Config(qualifiers = "w411dp-h2000dp-xhdpi")
+    @Config(qualifiers = "w411dp-h2500dp-xhdpi")
     fun homeWhole() = shoot("07-home-whole") {
         HomeScreen(settings, {}, {}, clock = { LocalDateTime.of(2026, 12, 25, 21, 10) }, ticking = false)
     }
@@ -170,4 +169,17 @@ class ScreenshotTest {
     @Test fun skyDusk() = sky("12-sky-dusk", LocalDateTime.of(2027, 2, 9, 18, 24))
     @Test fun skyNight() = sky("13-sky-night", LocalDateTime.of(2026, 12, 25, 21, 40))
     @Test fun skySouth() = sky("14-sky-south", LocalDateTime.of(2026, 12, 21, 9, 0), Settings(lat = -33.87, lng = 151.21, zoneId = "Australia/Sydney", placeName = "Sydney", skyFromGround = true))
+
+    // Every screen again in the other theme, so nothing stays dark in light or light in dark.
+    @Test @Config(qualifiers = "w411dp-h2500dp-xhdpi")
+    fun homeWholeDark() = shoot("30-home-dark", dark = true) { HomeScreen(settings, {}, {}, clock = { LocalDateTime.of(2026, 12, 25, 17, 24) }, ticking = false) }
+    @Test @Config(qualifiers = "w411dp-h4300dp-xhdpi")
+    fun moonWholeDark() = shoot("31-moon-dark", dark = true) { MoonScreen(settings, eve) }
+    @Test @Config(qualifiers = "w411dp-h1500dp-xhdpi")
+    fun waitLight() = shoot("32-wait-light") { TableScreen(Settings(), {}, eve) }
+    @Test @Config(qualifiers = "w411dp-h1500dp-xhdpi")
+    fun waitDark() = shoot("33-wait-dark", dark = true) { TableScreen(Settings(), {}, eve) }
+    @Test fun spaceLight() = shoot("34-space-light") { HomeScreen(settings, {}, {}, clock = { LocalDateTime.of(2026, 12, 25, 10, 30) }, ticking = false) }
+    @Test fun skyDarkNight() = shoot("35-sky-dark", dark = true) { HomeScreen(settings.copy(skyFromGround = true), {}, {}, clock = { LocalDateTime.of(2026, 12, 25, 21, 40) }, ticking = false) }
+    @Test fun skyDarkDusk() = shoot("36-sky-dark-dusk", dark = true) { HomeScreen(settings.copy(skyFromGround = true), {}, {}, clock = { LocalDateTime.of(2027, 2, 9, 17, 50) }, ticking = false) }
 }
