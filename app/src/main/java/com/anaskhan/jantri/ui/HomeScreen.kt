@@ -1,5 +1,6 @@
 package com.anaskhan.jantri.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,6 +9,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,8 +29,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.anaskhan.jantri.core.AsrJuristic
+import com.anaskhan.jantri.core.AvoidTimes
+import com.anaskhan.jantri.core.DayTimes
+import com.anaskhan.jantri.core.Grade
+import com.anaskhan.jantri.core.Look
 import com.anaskhan.jantri.core.HijriCalendar
 import com.anaskhan.jantri.core.KeyDay
 import com.anaskhan.jantri.core.PrayerComputer
@@ -45,6 +59,7 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onOpenTable: () -> Unit,
     onOpenMoon: () -> Unit = {},
+    onChange: (Settings) -> Unit = {},
     clock: () -> LocalDateTime = { LocalDateTime.now(settings.zone) },
     ticking: Boolean = true,
 ) {
@@ -77,7 +92,14 @@ fun HomeScreen(
     }
 
     Column(Modifier.fillMaxWidth()) {
-        LiveSky(settings, now, hijri, day, sehri, iftar, label, next, animate = ticking)
+        ViewBar(settings, onChange)
+        LiveSky(settings, now, hijri, day, sehri, iftar, label, next, animate = ticking, fromSpace = !settings.skyFromGround)
+        Text(
+            if (settings.skyFromGround) "The sun and moon where they stand in your sky. Drag to see other hours."
+            else "Day and night on the Earth now, with the directions of the sun and moon. Sizes and distances are not to scale. Drag to see other hours.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+        )
         Spacer(Modifier.height(8.dp))
         NextDays(settings, today, onOpenMoon)
 
@@ -101,12 +123,71 @@ fun HomeScreen(
                 TextButton(onClick = onOpenSettings) { Text("Adjust times") }
             }
         }
+        AvoidCard(settings, times, now.hour * 60 + now.minute)
         LightCard(settings, today)
         Spacer(Modifier.height(16.dp))
     }
 }
 
 private fun Double.short(): String = if (this % 1.0 == 0.0) toInt().toString() else toString()
+
+/** Earth or sky, and light or dark, one tap each. */
+@Composable
+private fun ViewBar(s: Settings, onChange: (Settings) -> Unit) {
+    val dark = isDark()
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Choice(listOf("Earth", "Sky"), if (s.skyFromGround) 1 else 0, Modifier.width(176.dp)) { onChange(s.copy(skyFromGround = it == 1)) }
+        Spacer(Modifier.weight(1f))
+        IconButton(onClick = { onChange(s.copy(look = if (dark) Look.LIGHT else Look.DARK)) }) {
+            Icon(
+                if (dark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                if (dark) "Switch to light theme" else "Switch to dark theme", tint = MaterialTheme.colorScheme.onBackground,
+            )
+        }
+    }
+}
+
+/** The three times prayer is held back, and which of them is running. */
+@Composable
+private fun AvoidCard(s: Settings, t: DayTimes, minute: Int) {
+    val times = remember(t, s) { AvoidTimes.of(t, s) }
+    val scheme = MaterialTheme.colorScheme
+    SectionCard(title = "Times to avoid prayer") {
+        times.forEach { a ->
+            val on = a.holds(minute)
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                    .background(if (on) scheme.error.copy(alpha = 0.12f) else Color.Transparent)
+                    .padding(horizontal = if (on) 10.dp else 0.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(if (on) "${a.title}, now" else a.title, style = MaterialTheme.typography.bodyLarge, color = if (on) scheme.error else scheme.onSurface)
+                    Text(a.detail, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                }
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    "${PrayerComputer.fmt(a.from, s.use24Hour)}\nto ${PrayerComputer.fmt(a.to, s.use24Hour)}",
+                    style = MaterialTheme.typography.titleMedium, textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                    color = if (on) scheme.error else scheme.onSurface,
+                )
+            }
+        }
+        SourceLine("Sahih Muslim 831", Grade.SAHIH)
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "Voluntary prayer is also held back after you pray Fajr until sunrise, and after you pray Asr until sunset. If you have not prayed Asr yet, still pray it before the sun sets.",
+            style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(6.dp))
+        SourceLine("Sahih al-Bukhari 581, 579", Grade.SAHIH)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Mosque sheets allow 10 to 20 minutes at sunrise and sunset. Change yours in Settings. Schools differ on some details, so follow your own.",
+            style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
+        )
+    }
+}
 
 @Composable
 private fun PrayerLine(label: String, minutes: Int, settings: Settings, quiet: Boolean = false) {

@@ -103,6 +103,9 @@ class Store(context: Context) {
         put("prayerAlerts", JSONArray(s.prayerAlerts.map { it.name }))
         put("ringAsAlarm", s.ringAsAlarm)
         put("use24Hour", s.use24Hour)
+        put("sunMarginMin", s.sunMarginMin)
+        put("look", s.look.name)
+        put("skyFromGround", s.skyFromGround)
     }
 
     internal fun decode(o: JSONObject): Settings {
@@ -148,6 +151,9 @@ class Store(context: Context) {
             } ?: emptySet(),
             ringAsAlarm = flag("ringAsAlarm", d.ringAsAlarm),
             use24Hour = flag("use24Hour", d.use24Hour),
+            sunMarginMin = num("sunMarginMin", d.sunMarginMin),
+            look = Look.entries.firstOrNull { it.name == str("look") } ?: d.look,
+            skyFromGround = flag("skyFromGround", d.skyFromGround),
         )
     }
 

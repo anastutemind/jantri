@@ -108,12 +108,13 @@ private fun lightAt(sun: Double): Light {
 /**
  * The top of the Today screen: the real sky over this place, seen from the side. East and
  * west are the two ends of the horizon and height is height, so the sun and moon sit where
- * they truly are and the light follows the sun. Dragging sideways runs the day.
+ * they truly are and the light follows the sun. Dragging sideways runs the day. With
+ * [fromSpace] the same hour is shown on the whole Earth instead.
  */
 @Composable
 internal fun LiveSky(
     s: Settings, now: ZonedDateTime, hijri: String, day: Int?,
-    sehri: Int, iftar: Int, label: String, next: ZonedDateTime, animate: Boolean,
+    sehri: Int, iftar: Int, label: String, next: ZonedDateTime, animate: Boolean, fromSpace: Boolean = false,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -161,10 +162,8 @@ internal fun LiveSky(
         Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(28.dp)),
     ) {
         val reach = ((maxWidth - SIDE * 2) / 2).coerceAtMost(210.dp)
-        val horizon = HEADER + reach
-        SkyCanvas(
-            ready, { shown }, disc, sehri, iftar, s.lat < 0, s.lat, s.lng,
-            Modifier.matchParentSize().semantics { contentDescription = spoken }.pointerInput(ready) {
+        val horizon = if (fromSpace) SPACE else HEADER + reach
+        val gestures = Modifier.matchParentSize().semantics { contentDescription = spoken }.pointerInput(ready, fromSpace) {
                 if (ready == null) return@pointerInput
                 val minutesPerPx = 900f / size.width
                 fun letGo() { held = false; scope.launch { away.animateTo(0f, tween(900, easing = FastOutSlowInEasing)) } }
@@ -172,12 +171,13 @@ internal fun LiveSky(
                     onDragStart = { held = true }, onDragEnd = ::letGo, onDragCancel = ::letGo,
                 ) { change, dx ->
                     change.consume()
-                    val to = (away.value + dx * minutesPerPx * if (s.lat < 0) -1 else 1)
+                    val to = (away.value + dx * minutesPerPx * if (s.lat < 0 || fromSpace) -1 else 1)
                         .coerceIn(-current.toFloat(), (1439 - current).toFloat())
                     scope.launch { away.snapTo(to) }
                 }
-            },
-        )
+            }
+        if (fromSpace) GlobeCanvas(ready, { shown }, texture, s.lat, s.lng, s.placeName.substringBefore(',').substringBefore(" ("), gestures)
+        else SkyCanvas(ready, { shown }, disc, sehri, iftar, s.lat < 0, s.lat, s.lng, gestures)
         Column(Modifier.fillMaxWidth()) {
             Row(Modifier.height(horizon).padding(horizontal = 22.dp, vertical = 18.dp)) {
                 Column(Modifier.weight(1f)) {
@@ -192,7 +192,7 @@ internal fun LiveSky(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Middle(
-                    if (previewing && ready != null) "The sky at" else label,
+                    if (previewing && ready != null) (if (fromSpace) "The Earth at" else "The sky at") else label,
                     if (previewing && ready != null) null else String.format(Locale.ENGLISH, "%d:%02d:%02d", left / 3600, left % 3600 / 60, left % 60),
                     { shown.toInt() }, s.use24Hour,
                 )
@@ -208,12 +208,12 @@ internal fun LiveSky(
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                     // South of the equator the sun crosses from right to left.
-                    ends(s.lat >= 0, true)
+                    ends(s.lat >= 0 || fromSpace, true)
                     Text(
                         if (day != null) "Ramadan\nday $day" else "", modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.titleMedium, color = JantriGoldLight,
                     )
-                    ends(s.lat < 0, false)
+                    ends(s.lat < 0 && !fromSpace, false)
                 }
             }
         }

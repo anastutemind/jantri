@@ -61,12 +61,20 @@ data class Settings(
     val ringAsAlarm: Boolean = false,
 
     val use24Hour: Boolean = false,
+
+    /** How long after sunrise and before sunset prayer is held back. Sheets print 10 to 20. */
+    val sunMarginMin: Int = 15,
+    val look: Look = Look.SYSTEM,
+    /** Today's panel shows the sky from the ground instead of the Earth from space. */
+    val skyFromGround: Boolean = false,
 ) {
     val method: Method get() = Methods.byId(methodId)
     val fajrAngle: Double get() = customFajrAngle ?: method.fajrAngle
     val ishaAngle: Double? get() = customIshaAngle ?: method.ishaAngle
     val zone: ZoneId get() = runCatching { ZoneId.of(zoneId) }.getOrDefault(ZoneId.of("Asia/Kolkata"))
 }
+
+enum class Look(val label: String) { SYSTEM("Phone's setting"), LIGHT("Light"), DARK("Dark") }
 
 enum class PrayerAlert(val label: String, val detail: String) {
     TAHAJJUD("Tahajjud", "When the last third of the night begins"),

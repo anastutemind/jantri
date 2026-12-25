@@ -32,6 +32,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -129,29 +134,20 @@ fun MoonScreen(
         value = withContext(Dispatchers.Default) { HijriCalendar.upcoming(settings, today) }
     }
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
-    var browsing by rememberSaveable { mutableStateOf(false) }
     val list = months ?: run {
         Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(24.dp)).background(Night).height(420.dp))
         return
     }
-    val waited = list.filter { it.month in setOf(9, 10, 12) && !it.headline.date.isBefore(today) }
-        .distinctBy { it.month }
-    val month = list.firstOrNull { "${it.year}-${it.month}" == chosen } ?: waited.firstOrNull() ?: list.first()
+    val running = list.first()
+    var shownYear by rememberSaveable { mutableIntStateOf(running.year) }
+    val year by produceState(emptyList<IslamicMonth>(), settings, shownYear) {
+        value = withContext(Dispatchers.Default) { HijriCalendar.year(shownYear, settings) }
+    }
+    val month = (year + list).firstOrNull { "${it.year}-${it.month}" == chosen }
+        ?: list.firstOrNull { it.month in setOf(9, 10, 12) && !it.headline.date.isBefore(today) } ?: running
 
     Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Pill(if (browsing) "Close" else "All 12 months", browsing) { browsing = !browsing }
-            waited.forEach { m ->
-                Pill(m.headline.title, m == month) { chosen = "${m.year}-${m.month}" }
-            }
-            if (month !in waited) Pill(month.name, true) {}
-        }
-        AnimatedVisibility(browsing) {
-            MonthGrid(list.distinctBy { it.month }, month) { chosen = "${it.year}-${it.month}"; browsing = false }
-        }
+        YearCard(shownYear, year, month, running, { shownYear = it }) { chosen = "${it.year}-${it.month}" }
 
         val evenings = month.evenings
         var picked by remember(month.year, month.month) {
@@ -186,24 +182,9 @@ fun MoonScreen(
         }
         if (evening != null) SkyCard(settings, evening, duskDisc)
         AdjustCard(settings, month, onChange)
-        MonthsCard(settings, list, month, today) { chosen = "${it.year}-${it.month}" }
+        MonthsCard(settings, year, month, today) { chosen = "${it.year}-${it.month}" }
         RulesCard(settings, onChange)
         Spacer(Modifier.height(24.dp))
-    }
-}
-
-@Composable
-private fun Pill(text: String, selected: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Box(
-        Modifier
-            .clip(CircleShape)
-            .background(if (selected) scheme.primary else scheme.surface)
-            .clickable(role = Role.Tab, onClick = onClick)
-            .semantics { this.selected = selected }
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-    ) {
-        Text(text, style = MaterialTheme.typography.labelLarge, color = if (selected) scheme.onPrimary else scheme.onSurface)
     }
 }
 
@@ -221,7 +202,7 @@ private fun MonthHero(s: Settings, m: IslamicMonth, today: LocalDate, disc: Bitm
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("${day.hijriDay} ${m.name} ${m.year}", style = MaterialTheme.typography.bodyMedium, color = Mist)
+                Text("${day.hijriDay} ${m.name} ${m.year} AH, month ${m.month} of 12", style = MaterialTheme.typography.bodyMedium, color = Mist)
                 Text(day.title, style = MaterialTheme.typography.displaySmall, color = Color.White)
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -279,35 +260,59 @@ private fun StepLine(step: MonthStep, s: Settings, first: Boolean, last: Boolean
     }
 }
 
-/** Every month at once, so none is hidden off the edge of a scrolling row. */
+/** The whole Islamic year at once, in order, with the month that is running marked. */
 @Composable
-private fun MonthGrid(list: List<IslamicMonth>, selected: IslamicMonth, onPick: (IslamicMonth) -> Unit) {
+private fun YearCard(
+    year: Int, months: List<IslamicMonth>, selected: IslamicMonth, running: IslamicMonth,
+    onYear: (Int) -> Unit, onPick: (IslamicMonth) -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
-    Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        list.chunked(3).forEach { row ->
+    Column(Modifier.padding(top = 10.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Islamic year $year AH", style = MaterialTheme.typography.titleLarge)
+                val ready = months.takeIf { it.size == 12 && it.first().year == year }
+                Text(
+                    if (ready == null) " " else "${ready.first().start.format(tinyDay)} to ${ready.last().let { it.start.plusDays(it.days - 1L) }.format(tinyDay)}",
+                    style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
+                )
+            }
+            IconButton(enabled = year > running.year - 1, onClick = { onYear(year - 1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Year ${year - 1}") }
+            IconButton(enabled = year < running.year + 5, onClick = { onYear(year + 1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Year ${year + 1}") }
+        }
+        // Twelve blank places hold the height while a year is worked out.
+        (0 until 12).chunked(3).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { m ->
-                    val on = m.month == selected.month && m.year == selected.year
+                row.forEach { i ->
+                    val m = months.getOrNull(i)
+                    val on = m != null && m.month == selected.month && m.year == selected.year
+                    val now = m != null && m.month == running.month && m.year == running.year
+                    val text = if (on) scheme.onPrimary else scheme.onSurface
                     Column(
                         Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
                             .background(if (on) scheme.primary else scheme.surface)
-                            .clickable(role = Role.Button) { onPick(m) }
+                            .border(1.5.dp, if (now) JantriGold else Color.Transparent, RoundedCornerShape(14.dp))
+                            .clickable(enabled = m != null, role = Role.Button) { m?.let(onPick) }
                             .semantics { this.selected = on }
-                            .padding(horizontal = 9.dp, vertical = 10.dp),
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
                     ) {
+                        Row {
+                            Text("${i + 1}", style = MaterialTheme.typography.bodySmall, color = text.copy(alpha = 0.7f), modifier = Modifier.weight(1f))
+                            if (now) Text("Now", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = if (on) scheme.onPrimary else scheme.primary)
+                        }
                         Text(
-                            m.name, style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp, letterSpacing = 0.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            color = if (on) scheme.onPrimary else scheme.onSurface,
+                            HijriCalendar.names[i], maxLines = 1, overflow = TextOverflow.Ellipsis, color = text,
+                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp, letterSpacing = 0.sp),
                         )
-                        Text(
-                            m.start.format(tinyDay), style = MaterialTheme.typography.bodySmall, maxLines = 1,
-                            color = if (on) scheme.onPrimary.copy(alpha = 0.8f) else scheme.onSurfaceVariant,
-                        )
+                        Text(m?.start?.format(tinyDay) ?: " ", style = MaterialTheme.typography.bodySmall, maxLines = 1, color = text.copy(alpha = 0.75f))
                     }
                 }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+        Text(
+            "Muharram is the 1st month and Dhul Hijjah the 12th. Dates are each month's first day. Tap one for its moon.",
+            style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -560,7 +565,7 @@ private fun AdjustCard(s: Settings, m: IslamicMonth, onChange: (Settings) -> Uni
 @Composable
 private fun MonthsCard(s: Settings, list: List<IslamicMonth>, selected: IslamicMonth, today: LocalDate, onPick: (IslamicMonth) -> Unit) {
     SectionCard(
-        title = "Every Islamic month",
+        title = "Every month of ${list.firstOrNull()?.year ?: ""} AH",
         subtitle = "Each one begins at maghrib on the evening its moon is seen. Tap a month to see its map.",
     ) {
         list.forEachIndexed { i, m ->
@@ -574,11 +579,11 @@ private fun MonthsCard(s: Settings, list: List<IslamicMonth>, selected: IslamicM
                     .padding(horizontal = 6.dp, vertical = 12.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("${m.name} ${m.year}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${m.month}. ${m.name}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(m.start.format(midDay), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                 }
                 Text(
-                    (if (m.start.isAfter(today)) "Moon on ${m.lookOn.format(shortDay)}, begins ${PrayerComputer.fmt(m.opensAt, s.use24Hour)}" else "This month") +
+                    (if (m.start.isAfter(today)) "Moon on ${m.lookOn.format(shortDay)}, begins ${PrayerComputer.fmt(m.opensAt, s.use24Hour)}" else if (m.start.plusDays(m.days.toLong()).isAfter(today)) "This month" else "Past") +
                         " · ${m.days} days" + if (m.shift != 0) " · moved ${dayCount(m.shift)}" else "",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

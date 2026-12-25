@@ -28,6 +28,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
@@ -159,5 +162,24 @@ fun Chip(
             .padding(horizontal = 12.dp, vertical = 5.dp),
     ) {
         Text(text, style = MaterialTheme.typography.labelSmall, color = textColor)
+    }
+}
+
+/** A few options side by side, one of them on. */
+@Composable
+fun Choice(options: List<String>, selected: Int, modifier: Modifier = Modifier, onPick: (Int) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(modifier.clip(RoundedCornerShape(50)).background(scheme.surfaceVariant).padding(3.dp)) {
+        options.forEachIndexed { i, text ->
+            val on = i == selected
+            Box(
+                Modifier.weight(1f).clip(RoundedCornerShape(50))
+                    .background(if (on) scheme.primary else Color.Transparent)
+                    .clickable(role = Role.RadioButton) { onPick(i) }
+                    .semantics { this.selected = on }
+                    .padding(vertical = 9.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(text, style = MaterialTheme.typography.labelLarge, color = if (on) scheme.onPrimary else scheme.onSurfaceVariant, maxLines = 1) }
+        }
     }
 }

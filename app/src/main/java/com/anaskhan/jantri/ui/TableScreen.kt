@@ -1,6 +1,21 @@
 package com.anaskhan.jantri.ui
 
 import android.content.Intent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.anaskhan.jantri.core.Ashra
+import com.anaskhan.jantri.core.Ashras
+import com.anaskhan.jantri.core.Duas
+import com.anaskhan.jantri.core.Grade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +28,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,6 +47,7 @@ import com.anaskhan.jantri.core.Settings
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
+private val nightDate = DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.ENGLISH)
 private val rowDate = DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ENGLISH)
 
 /** The printed sheet, rebuilt for the real sighting date and for this exact location. */
@@ -47,55 +62,73 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
     } }
     val todayDay = Ramadan.dayOf(today, month.start)
 
-    Column(Modifier.fillMaxWidth()) {
-        SectionCard(
-            title = "Ramadan ${month.year} AH",
-            subtitle = "Day 1: ${month.start.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", java.util.Locale.ENGLISH))} · ${settings.placeName}",
-        ) {
+    val speaker = rememberSpeaker()
+    val nowIn = todayDay?.let { Ashras.of(it) }
+    var open by rememberSaveable(month.year) { mutableIntStateOf(nowIn?.number ?: 1) }
+    val full = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", java.util.Locale.ENGLISH)
+
+    LazyColumn(Modifier.fillMaxWidth()) {
+        item(key = "top") {
+            SectionCard(
+                title = "Ramadan ${month.year} AH",
+                subtitle = "Day 1: ${month.start.format(full)} · ${settings.placeName}",
+            ) {
+                if (todayDay != null) {
+                    val t = days[todayDay - 1].third
+                    Text("Day $todayDay, ${nowIn!!.number}${nth(nowIn.number)} ashra", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        "Sehri ends ${PrayerComputer.fmt(PrayerComputer.sehriEnd(t, settings), settings.use24Hour)}, iftar ${PrayerComputer.fmt(PrayerComputer.iftar(t, settings), settings.use24Hour)}",
+                        style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    val wait = java.time.temporal.ChronoUnit.DAYS.between(today, month.start)
+                    if (wait > 0) Text(if (wait == 1L) "Begins tomorrow" else "Begins in $wait days", style = MaterialTheme.typography.titleLarge)
+                }
+                Spacer(Modifier.height(4.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = onOpenSettings) { Text("Change start date") }
-                TextButton(onClick = {
-                    val text = buildString {
-                        appendLine("RAMADAN ${month.year} AH · ${settings.placeName}")
-                        appendLine("Day 1: ${month.start}")
-                        appendLine("Day | Date | Sehri ends | Iftar")
-                        days.forEach { (d, date, t) ->
-                            appendLine(
-                                "$d | ${date.format(rowDate)} | " +
-                                    PrayerComputer.fmt(PrayerComputer.sehriEnd(t, settings), settings.use24Hour) + " | " +
-                                    PrayerComputer.fmt(PrayerComputer.iftar(t, settings), settings.use24Hour)
-                            )
+                    TextButton(onClick = onOpenSettings) { Text("Change start date") }
+                    TextButton(onClick = {
+                        val text = buildString {
+                            appendLine("RAMADAN ${month.year} AH · ${settings.placeName}")
+                            appendLine("Day 1: ${month.start}")
+                            appendLine("Day | Date | Sehri ends | Iftar")
+                            days.forEach { (d, date, t) ->
+                                appendLine(
+                                    "$d | ${date.format(rowDate)} | " +
+                                        PrayerComputer.fmt(PrayerComputer.sehriEnd(t, settings), settings.use24Hour) + " | " +
+                                        PrayerComputer.fmt(PrayerComputer.iftar(t, settings), settings.use24Hour)
+                                )
+                            }
+                            appendLine("Calculated on-device with Jantri (Fajr ${settings.fajrAngle}°, " +
+                                "Isha ${settings.ishaAngle?.let { "$it°" } ?: "${settings.method.ishaMinutes ?: 90} min after maghrib"}). Moon sighting may shift the start by a day.")
                         }
-                        appendLine("Calculated on-device with Jantri (Fajr ${settings.fajrAngle}°, " +
-                            "Isha ${settings.ishaAngle?.let { "$it°" } ?: "${settings.method.ishaMinutes ?: 90} min after maghrib"}). Moon sighting may shift the start by a day.")
-                    }
-                    val send = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_SUBJECT, "Ramadan timetable · ${settings.placeName}")
-                        putExtra(Intent.EXTRA_TEXT, text)
-                    }
-                    context.startActivity(Intent.createChooser(send, "Share timetable"))
-                }) { Text("Share") }
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, "Ramadan timetable · ${settings.placeName}")
+                            putExtra(Intent.EXTRA_TEXT, text)
+                        }
+                        context.startActivity(Intent.createChooser(send, "Share timetable"))
+                    }) { Text("Share") }
+                }
             }
         }
-
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-        ) {
-            HeaderCell("DAY", 0.9f)
-            HeaderCell("DATE", 1.2f)
-            HeaderCell("SEHRI ENDS", 1f)
-            HeaderCell("IFTAR", 1f)
-        }
-        Spacer(Modifier.height(4.dp))
-
-        val list = rememberLazyListState(initialFirstVisibleItemIndex = ((todayDay ?: 1) - 3).coerceAtLeast(0))
-        LazyColumn(Modifier.fillMaxWidth(), state = list) {
-            items(days) { (dayNo, date, times) ->
+        Ashras.all.forEach { ashra ->
+            item(key = "ashra${ashra.number}") {
+                AshraCard(ashra, month.start, open == ashra.number, nowIn == ashra, speaker) { open = if (open == ashra.number) 0 else ashra.number }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                ) {
+                    HeaderCell("DAY", 0.6f)
+                    HeaderCell("DATE", 1.5f)
+                    HeaderCell("SEHRI ENDS", 1f)
+                    HeaderCell("IFTAR", 0.9f)
+                }
+            }
+            items(days.filter { it.first in ashra.days }, key = { it.first }) { (dayNo, date, times) ->
                 val isToday = todayDay == dayNo
                 Row(
                     Modifier
@@ -112,7 +145,7 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
                         .padding(horizontal = 12.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.weight(0.9f)) {
+                    Box(Modifier.weight(0.6f)) {
                         Text(
                             dayNo.toString(),
                             style = MaterialTheme.typography.titleMedium,
@@ -120,7 +153,7 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
-                    Box(Modifier.weight(1.2f)) {
+                    Box(Modifier.weight(1.5f)) {
                         Column {
                             Text(
                                 date.format(rowDate),
@@ -131,6 +164,10 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
                                 date.dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (Ashras.oddNight(dayNo + 1)) Text(
+                                "Tonight: ${dayNo + 1}${nth(dayNo + 1)} night", style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary,
                             )
                         }
                     }
@@ -150,7 +187,72 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
                     }
                 }
             }
-            item { Spacer(Modifier.height(20.dp)) }
+        }
+        item(key = "note") {
+            SectionCard(title = "About the three ashras") {
+                Text(Ashras.HONEST, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.height(20.dp))
+        }
+    }
+}
+
+private fun nth(n: Int) = when { n % 100 in 11..13 -> "th"; n % 10 == 1 -> "st"; n % 10 == 2 -> "nd"; n % 10 == 3 -> "rd"; else -> "th" }
+
+/** What these ten days are for: why they matter, what to do and what to say. */
+@Composable
+private fun AshraCard(a: Ashra, start: LocalDate, open: Boolean, now: Boolean, speaker: Speaker, onToggle: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    SectionCard(container = if (now) scheme.primaryContainer else scheme.surface) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClick = onToggle)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "${a.number}${nth(a.number)} ashra, days ${a.days.first} to ${a.days.last}" + if (now) ", now" else "",
+                        style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
+                    )
+                    Text(a.name, style = MaterialTheme.typography.headlineMedium, color = scheme.onSurface)
+                    Text(
+                        "${a.meaning}, ${start.plusDays(a.days.first - 1L).format(rowDate)} to ${start.plusDays(a.days.last - 1L).format(rowDate)}",
+                        style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
+                    )
+                }
+                Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, if (open) "Show less" else "Show what to do")
+            }
+        }
+        AnimatedVisibility(open) {
+            Column {
+                Spacer(Modifier.height(14.dp))
+                Text(a.why, style = MaterialTheme.typography.bodyLarge)
+                Spacer(Modifier.height(6.dp))
+                SourceLine(a.whySource, Grade.SAHIH)
+                Spacer(Modifier.height(18.dp))
+                Text("What to do", style = MaterialTheme.typography.titleLarge)
+                a.deeds.forEach {
+                    Spacer(Modifier.height(10.dp))
+                    Text(it.text, style = MaterialTheme.typography.bodyLarge)
+                    Text(it.source, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                }
+                if (a.number == 3) {
+                    Spacer(Modifier.height(18.dp))
+                    Text("The odd nights", style = MaterialTheme.typography.titleLarge)
+                    a.days.filter(Ashras::oddNight).forEach { n ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                            Text("$n${nth(n)} night", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                            Text("after maghrib, ${start.plusDays(n - 2L).format(nightDate)}", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(18.dp))
+                Text("What to say", style = MaterialTheme.typography.titleLarge)
+                a.duas.forEach { Spacer(Modifier.height(12.dp)); DuaBody(Duas.of(it), speaker) }
+                a.printed?.let {
+                    Spacer(Modifier.height(18.dp))
+                    HorizontalDivider(color = scheme.outline.copy(alpha = 0.4f))
+                    Spacer(Modifier.height(12.dp))
+                    DuaBody(Duas.of(it), speaker)
+                }
+            }
         }
     }
 }
