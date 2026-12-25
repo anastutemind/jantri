@@ -58,7 +58,7 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
                     val text = buildString {
                         appendLine("RAMADAN ${month.year} AH · ${settings.placeName}")
                         appendLine("Day 1: ${month.start}")
-                        appendLine("Day | Date | Sehri | Iftar")
+                        appendLine("Day | Date | Sehri ends | Iftar")
                         days.forEach { (d, date, t) ->
                             appendLine(
                                 "$d | ${date.format(rowDate)} | " +
@@ -88,7 +88,7 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
         ) {
             HeaderCell("DAY", 0.9f)
             HeaderCell("DATE", 1.2f)
-            HeaderCell("SEHRI", 1f)
+            HeaderCell("SEHRI ENDS", 1f)
             HeaderCell("IFTAR", 1f)
         }
         Spacer(Modifier.height(4.dp))

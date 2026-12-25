@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -47,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -73,9 +75,11 @@ import com.anaskhan.jantri.core.EveningSky
 import com.anaskhan.jantri.core.HijriCalendar
 import com.anaskhan.jantri.core.IslamicMonth
 import com.anaskhan.jantri.core.MonthRule
+import com.anaskhan.jantri.core.MonthStep
 import com.anaskhan.jantri.core.PrayerComputer
 import com.anaskhan.jantri.core.Settings
 import com.anaskhan.jantri.core.shares
+import com.anaskhan.jantri.core.steps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -92,6 +96,7 @@ private fun pattern(p: String) = DateTimeFormatter.ofPattern(p, Locale.ENGLISH)
 private val longDay = pattern("EEEE, d MMMM yyyy")
 private val midDay = pattern("EEE, d MMM yyyy")
 private val shortDay = pattern("EEE d MMM")
+private val tinyDay = pattern("d MMM yyyy")
 
 private val Night = Color(0xFF070D1A)
 private val NightSoft = Color(0xFF101B30)
@@ -124,6 +129,7 @@ fun MoonScreen(
         value = withContext(Dispatchers.Default) { HijriCalendar.upcoming(settings, today) }
     }
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+    var browsing by rememberSaveable { mutableStateOf(false) }
     val list = months ?: run {
         Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(24.dp)).background(Night).height(420.dp))
         return
@@ -137,10 +143,14 @@ fun MoonScreen(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            Pill(if (browsing) "Close" else "All 12 months", browsing) { browsing = !browsing }
             waited.forEach { m ->
                 Pill(m.headline.title, m == month) { chosen = "${m.year}-${m.month}" }
             }
             if (month !in waited) Pill(month.name, true) {}
+        }
+        AnimatedVisibility(browsing) {
+            MonthGrid(list.distinctBy { it.month }, month) { chosen = "${it.year}-${it.month}"; browsing = false }
         }
 
         val evenings = month.evenings
@@ -237,10 +247,10 @@ private fun MonthHero(s: Settings, m: IslamicMonth, today: LocalDate, disc: Bitm
             style = MaterialTheme.typography.bodyMedium, color = Mist,
         )
         Spacer(Modifier.height(16.dp))
-        HeroLine("Look for the moon", m.lookOn.format(midDay))
-        HeroLine("${m.name} begins", "${m.lookOn.format(shortDay)}, ${PrayerComputer.fmt(m.opensAt, s.use24Hour)}")
-        HeroLine("First day", m.start.format(midDay))
-        HeroLine("New moon", m.conjunction.atZone(s.zone).let { "${it.format(shortDay)}, ${clock(it, s)}" })
+        val steps = m.steps(s)
+        steps.forEachIndexed { i, step ->
+            StepLine(step, s, first = i == 0, last = i == steps.lastIndex, past = step.at.toLocalDate().isBefore(today))
+        }
         if (m.shift == 0) certainty(m, s)?.let {
             Spacer(Modifier.height(12.dp))
             Text(it, style = MaterialTheme.typography.bodyMedium, color = Color.White)
@@ -248,11 +258,56 @@ private fun MonthHero(s: Settings, m: IslamicMonth, today: LocalDate, disc: Bitm
     }
 }
 
+/** One stop on the way from new moon to the day itself, joined to its neighbours by a line. */
 @Composable
-private fun HeroLine(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = Mist, modifier = Modifier.weight(1f))
-        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Color.White)
+private fun StepLine(step: MonthStep, s: Settings, first: Boolean, last: Boolean, past: Boolean) {
+    Row(
+        Modifier.fillMaxWidth().drawBehind {
+            val x = 5.dp.toPx(); val y = size.height / 2
+            val line = Color.White.copy(alpha = 0.25f)
+            if (!first) drawLine(line, Offset(x, 0f), Offset(x, y - x), 1.5.dp.toPx())
+            if (!last) drawLine(line, Offset(x, y + x), Offset(x, size.height), 1.5.dp.toPx())
+            drawCircle(if (past) Mist.copy(alpha = 0.5f) else JantriGoldLight, 4.dp.toPx(), Offset(x, y))
+        }.padding(start = 22.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(step.label, style = MaterialTheme.typography.bodyMedium, color = Mist, modifier = Modifier.weight(1f))
+        Text(
+            step.at.format(shortDay) + if (step.timed) ", ${clock(step.at, s)}" else "",
+            style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Color.White,
+        )
+    }
+}
+
+/** Every month at once, so none is hidden off the edge of a scrolling row. */
+@Composable
+private fun MonthGrid(list: List<IslamicMonth>, selected: IslamicMonth, onPick: (IslamicMonth) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        list.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { m ->
+                    val on = m.month == selected.month && m.year == selected.year
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                            .background(if (on) scheme.primary else scheme.surface)
+                            .clickable(role = Role.Button) { onPick(m) }
+                            .semantics { this.selected = on }
+                            .padding(horizontal = 9.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            m.name, style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp, letterSpacing = 0.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            color = if (on) scheme.onPrimary else scheme.onSurface,
+                        )
+                        Text(
+                            m.start.format(tinyDay), style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                            color = if (on) scheme.onPrimary.copy(alpha = 0.8f) else scheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
     }
 }
 

@@ -223,6 +223,23 @@ object Crescent {
         )
     }
 
+    /** Where the sun and moon stand in this place's sky at one moment, without refraction. */
+    fun sunAndMoon(instant: Instant, lat: Double, lng: Double): Pair<HorizonPoint, HorizonPoint> {
+        val t = timeOf(instant); val o = Observer(lat, lng, 0.0)
+        fun at(b: Body) = place(b, t, o).let { HorizonPoint(it.altitude, it.azimuth) }
+        return at(Body.Sun) to at(Body.Moon)
+    }
+
+    /** How the moon's face is turned: distance from the sun, then the tilt of its north and of its lit edge. */
+    fun face(instant: Instant, lat: Double, lng: Double): Triple<Double, Double, Double> {
+        val (sun, moon) = sunAndMoon(instant, lat, lng)
+        return Triple(
+            separation(sun.azimuth, sun.altitude, moon.azimuth, moon.altitude),
+            bearing(moon.altitude, moon.azimuth, lat, 0.0),
+            bearing(moon.altitude, moon.azimuth, sun.altitude, sun.azimuth),
+        )
+    }
+
     private fun place(body: Body, time: Time, observer: Observer): Topocentric {
         val eq = equator(body, time, observer, EquatorEpoch.OfDate, Aberration.Corrected)
         return horizon(time, observer, eq.ra, eq.dec, Refraction.None)

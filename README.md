@@ -51,7 +51,11 @@ The defaults are not guesses. They are the margins a real sheet uses: with 18°/
 
 ## The sighting
 
-Ramadan day 1 defaults to the Umm al-Qura date from the Hijri calendar shipped with Android (`java.time.chrono.HijrahDate`), which for 1447 is 18 February 2026, one day before India actually began. The Timing screen shifts day 1 by up to three days in either direction, so the month number, the date column and the alerts all follow what your masjid announced rather than what a printed sheet had to assume.
+Ramadan day 1 defaults to the date the new crescent should first be visible to the eye from your own place. The printed Saudi Umm al-Qura calendar is there as a choice, but it can run a day ahead of India: for 1447 it says 18 February 2026, one day before India actually began. Any month can be moved by up to two days either way, so the day number, the date column and the alerts all follow what your masjid announced rather than what a printed sheet had to assume.
+
+## The sky on Today
+
+The top of the Today tab is the sky over your place right now: the sun and moon at their calculated positions, the moon's real phase, and light that follows the sun's height. The gold line fills from the end of sehri to iftar. Drag it sideways to see any other hour of the day.
 
 ## The Moon tab
 

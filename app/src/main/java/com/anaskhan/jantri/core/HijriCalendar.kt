@@ -2,6 +2,7 @@ package com.anaskhan.jantri.core
 
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZonedDateTime
 import java.time.chrono.HijrahDate
 import java.time.temporal.ChronoField
 import java.time.temporal.ChronoUnit
@@ -51,6 +52,22 @@ data class IslamicMonth(
     val headline: KeyDay
         get() = keyDays.firstOrNull { it.title.startsWith("Eid") } ?: KeyDay(name, 1, start, false)
     val ummAlQura: LocalDate? get() = HijriCalendar.ummAlQura(year, month)
+}
+
+/** A moment on the way into a month. [timed] is false where only the date matters. */
+data class MonthStep(val label: String, val at: ZonedDateTime, val timed: Boolean)
+
+/** New moon, sighting, first day and any feast, in the order they happen. */
+fun IslamicMonth.steps(s: Settings): List<MonthStep> {
+    val maghrib = PrayerComputer.at(lookOn, opensAt, s.zone)
+    val dawn = { d: LocalDate -> d.atTime(4, 0).atZone(s.zone) }
+    return listOfNotNull(
+        MonthStep("New moon", conjunction.atZone(s.zone), true),
+        MonthStep("Look for the moon", maghrib, true),
+        MonthStep("$name begins", maghrib, true),
+        MonthStep(headline.title.takeIf { it.startsWith("Eid") && month == 10 } ?: if (month == 9) "First fast" else "First day", dawn(start), false),
+        headline.takeIf { it.hijriDay > 1 }?.let { MonthStep(it.title, dawn(it.date), false) },
+    ).sortedBy { it.at.toInstant() }
 }
 
 object HijriCalendar {

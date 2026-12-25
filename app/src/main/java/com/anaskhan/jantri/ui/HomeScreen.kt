@@ -1,21 +1,13 @@
 package com.anaskhan.jantri.ui
 
-import android.graphics.Bitmap
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,20 +21,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.anaskhan.jantri.core.AsrJuristic
-import com.anaskhan.jantri.core.Crescent
 import com.anaskhan.jantri.core.HijriCalendar
 import com.anaskhan.jantri.core.KeyDay
 import com.anaskhan.jantri.core.PrayerComputer
@@ -53,12 +33,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
-private val dayName = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH)
 private val shortName = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)
 
 @Composable
@@ -99,7 +77,7 @@ fun HomeScreen(
     }
 
     Column(Modifier.fillMaxWidth()) {
-        Hero(settings, today, now, hijri, day, sehri, iftar, times.sunrise, label, next)
+        LiveSky(settings, now, hijri, day, sehri, iftar, label, next, animate = ticking)
         Spacer(Modifier.height(8.dp))
         NextDays(settings, today, onOpenMoon)
 
@@ -141,97 +119,6 @@ private fun PrayerLine(label: String, minutes: Int, settings: Settings, quiet: B
             PrayerComputer.fmt(minutes, settings.use24Hour), style = MaterialTheme.typography.titleMedium,
             color = if (quiet) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
         )
-    }
-}
-
-/** Sky colours for how high the sun is, so the card feels like the hour outside. */
-private fun skyFor(minute: Int, sunrise: Int, sunset: Int): List<Color> = when {
-    minute < sunrise - 80 || minute > sunset + 80 -> listOf(Color(0xFF060B18), Color(0xFF0E1A30), Color(0xFF17294A))
-    minute < sunrise + 25 -> listOf(Color(0xFF142347), Color(0xFF44507A), Color(0xFFA8735F))
-    minute < sunset - 45 -> listOf(Color(0xFF0F4C6B), Color(0xFF1F6D85), Color(0xFF35838C))
-    else -> listOf(Color(0xFF16244A), Color(0xFF584A73), Color(0xFFB06A4C))
-}
-
-@Composable
-private fun Hero(
-    s: Settings, today: LocalDate, now: ZonedDateTime, hijri: String, day: Int?,
-    sehri: Int, iftar: Int, sunrise: Int, label: String, next: ZonedDateTime,
-) {
-    val context = LocalContext.current
-    val minute = now.hour * 60 + now.minute
-    val disc by produceState<Bitmap?>(null, today, s.lat < 0) {
-        value = withContext(Dispatchers.Default) {
-            val phase = Crescent.phaseDegrees(today.atTime(20, 0).atZone(s.zone).toInstant())
-            val waxing = phase < 180
-            val south = s.lat < 0
-            MoonRender.disc(
-                MoonRender.moonTexture(context.resources), 260, if (waxing) phase else 360 - phase,
-                if (south) 180.0 else 0.0, if (waxing != south) 90.0 else 270.0,
-            )
-        }
-    }
-    val left = ChronoUnit.SECONDS.between(now, next).coerceAtLeast(0)
-    val countdown = String.format(Locale.ENGLISH, "%d:%02d:%02d", left / 3600, left % 3600 / 60, left % 60)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp)
-            .clip(RoundedCornerShape(28.dp))
-            .background(Brush.verticalGradient(skyFor(minute, sunrise, iftar)))
-            .padding(22.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(hijri, style = MaterialTheme.typography.titleLarge, color = Color.White)
-                Text(today.format(dayName), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
-                Text(s.placeName, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
-            }
-            Box(Modifier.size(64.dp)) {
-                disc?.let { b -> Image(remember(b) { b.asImageBitmap() }, "Tonight's moon", Modifier.size(64.dp)) }
-            }
-        }
-        Spacer(Modifier.height(22.dp))
-        Text(label, style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.85f))
-        Text(
-            countdown, fontSize = 52.sp, lineHeight = 58.sp, fontWeight = FontWeight.Light, color = Color.White,
-            style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
-        )
-        if (day != null) Text("Ramadan, day $day", style = MaterialTheme.typography.titleMedium, color = JantriGoldLight)
-        Spacer(Modifier.height(10.dp))
-        FastArc(minute, sehri, iftar)
-        Row(Modifier.fillMaxWidth()) {
-            Column(Modifier.weight(1f)) {
-                Text("Sehri ends", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
-                Text(PrayerComputer.fmt(sehri, s.use24Hour), fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text("Iftar", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
-                Text(PrayerComputer.fmt(iftar, s.use24Hour), fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-            }
-        }
-    }
-}
-
-/** The fast as the sun's path from one end to the other. */
-@Composable
-private fun FastArc(minute: Int, from: Int, to: Int) {
-    val f = ((minute - from).toFloat() / (to - from).coerceAtLeast(1)).coerceIn(0f, 1f)
-    Canvas(Modifier.fillMaxWidth().height(64.dp).padding(vertical = 6.dp)) {
-        val stroke = Stroke(3.dp.toPx(), cap = StrokeCap.Round)
-        val inset = 8.dp.toPx()
-        val box = Size(size.width - 2 * inset, (size.height - inset) * 2)
-        val at = Offset(inset, inset)
-        drawArc(Color.White.copy(alpha = 0.25f), 180f, 180f, false, at, box, style = stroke)
-        if (f > 0f) drawArc(JantriGoldLight, 180f, 180f * f, false, at, box, style = stroke)
-        if (f > 0f && f < 1f) {
-            val a = Math.toRadians(180.0 + 180.0 * f)
-            val c = Offset(
-                (at.x + box.width / 2 * (1 + kotlin.math.cos(a))).toFloat(),
-                (at.y + box.height / 2 * (1 + kotlin.math.sin(a))).toFloat(),
-            )
-            drawCircle(JantriGoldLight.copy(alpha = 0.3f), 9.dp.toPx(), c)
-            drawCircle(Color(0xFFFFF1C4), 5.dp.toPx(), c)
-        }
     }
 }
 
