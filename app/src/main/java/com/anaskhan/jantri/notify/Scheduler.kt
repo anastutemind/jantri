@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import com.anaskhan.jantri.MainActivity
 import com.anaskhan.jantri.core.PrayerAlert
 import com.anaskhan.jantri.core.PrayerComputer
 import com.anaskhan.jantri.core.Ramadan
@@ -12,6 +13,8 @@ import com.anaskhan.jantri.core.Settings
 import com.anaskhan.jantri.core.Store
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Arms the sehri and iftar alerts.
@@ -31,6 +34,10 @@ object Scheduler {
     const val KIND_SEHRI_END = "sehri_end"
     const val KIND_IFTAR_LEAD = "iftar_lead"
     const val KIND_IFTAR = "iftar"
+    const val KIND_TEST = "test"
+
+    const val SNOOZE_MINUTES = 5
+    private const val SNOOZE_CODE = 2_000_000
 
     fun canScheduleExact(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
@@ -79,6 +86,19 @@ object Scheduler {
         return out
     }
 
+    private val worker = Executors.newSingleThreadExecutor()
+    private val latest = AtomicInteger()
+
+    /**
+     * [scheduleNext] away from the screen's own thread, since it sets a few hundred alarms.
+     * When several changes come at once only the newest is worked through.
+     */
+    fun refresh(context: Context, settings: Settings) {
+        val app = context.applicationContext; val turn = latest.incrementAndGet()
+        worker.execute { if (turn == latest.get()) scheduleNext(app, settings) }
+    }
+
+    @Synchronized
     fun scheduleNext(context: Context, settings: Settings) {
         Notifications.ensureChannels(context)
         TodayWidget.refresh(context, settings)
@@ -102,7 +122,10 @@ object Scheduler {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
             runCatching {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
+                // A true alarm: Android neither delays nor batches these, and shows the next one by the clock.
+                if (settings.ringAsAlarm && canScheduleExact(context)) {
+                    am.setAlarmClock(AlarmManager.AlarmClockInfo(millis, openApp(context)), pi)
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
                     am.setWindow(AlarmManager.RTC_WAKEUP, millis, 10 * 60 * 1000L, pi)
                 } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                     am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pi)
@@ -111,6 +134,25 @@ object Scheduler {
                 }
             }
             armed++
+        }
+    }
+
+    private fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(
+        context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    /** One alert a little later: a snooze, or a test. */
+    fun ringIn(context: Context, kind: String, delayMs: Long) {
+        val am = context.getSystemService(AlarmManager::class.java) ?: return
+        val pi = PendingIntent.getBroadcast(
+            context, SNOOZE_CODE, Intent(context, AlarmReceiver::class.java).putExtra(EXTRA_KIND, kind),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val at = System.currentTimeMillis() + delayMs
+        runCatching {
+            if (canScheduleExact(context)) am.setAlarmClock(AlarmManager.AlarmClockInfo(at, openApp(context)), pi)
+            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
         }
     }
 

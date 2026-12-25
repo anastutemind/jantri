@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -148,7 +150,10 @@ fun MoonScreen(
         ?: list.firstOrNull { it.month in setOf(9, 10, 12) && !it.headline.date.isBefore(today) } ?: running
 
     Column(Modifier.fillMaxWidth()) {
-        YearCard(shownYear, year, month, running, { shownYear = it }) { chosen = "${it.year}-${it.month}" }
+        YearCard(
+            shownYear, year, month, running, { shownYear = it },
+            onToday = { shownYear = running.year; chosen = "${running.year}-${running.month}" },
+        ) { chosen = "${it.year}-${it.month}" }
 
         val evenings = month.evenings
         var picked by remember(month.year, month.month) {
@@ -266,7 +271,7 @@ private fun StepLine(step: MonthStep, s: Settings, first: Boolean, last: Boolean
 @Composable
 private fun YearCard(
     year: Int, months: List<IslamicMonth>, selected: IslamicMonth, running: IslamicMonth,
-    onYear: (Int) -> Unit, onPick: (IslamicMonth) -> Unit,
+    onYear: (Int) -> Unit, onToday: () -> Unit, onPick: (IslamicMonth) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.padding(top = 10.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -279,6 +284,8 @@ private fun YearCard(
                     style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
                 )
             }
+            val away = year != running.year || selected.month != running.month || selected.year != running.year
+            FilledTonalButton(onClick = onToday, enabled = away, contentPadding = PaddingValues(horizontal = 16.dp)) { Text("Today") }
             IconButton(enabled = year > running.year - 1, onClick = { onYear(year - 1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Year ${year - 1}") }
             IconButton(enabled = year < running.year + 5, onClick = { onYear(year + 1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Year ${year + 1}") }
         }

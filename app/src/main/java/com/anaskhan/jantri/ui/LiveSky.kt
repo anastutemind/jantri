@@ -142,7 +142,7 @@ internal fun LiveSky(
     val scope = rememberCoroutineScope()
     val today = now.toLocalDate()
     val sky by produceState<SkyDay?>(null, today, s.lat, s.lng, s.zoneId) {
-        value = withContext(Dispatchers.Default) { SkyDay(today, s.zone, s.lat, s.lng) }
+        value = withContext(Dispatchers.Default) { SkyDay.of(today, s.zone, s.lat, s.lng) }
     }
     val ready = sky?.takeIf { it.date == today }
     val live = ChronoUnit.MINUTES.between(today.atStartOfDay(s.zone), now).toDouble()

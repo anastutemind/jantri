@@ -96,8 +96,18 @@ class ScreenshotTest {
     fun appOpens() {
         ActivityScenario.launch(MainActivity::class.java).use {
             it.onActivity { a -> check(a.window.decorView.isAttachedToWindow) }
+            // Closing it mid-calculation would leave the shared test dispatcher waiting for ever.
+            it.onActivity { repeat(80) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50)); Thread.sleep(25) } }
         }
     }
+
+    private fun alarm(name: String, kind: String, at: LocalDateTime) = shoot(name, dark = true) {
+        com.anaskhan.jantri.ui.AlarmScreen(kind, settings, at, {}, {})
+    }
+
+    @Test fun alarmSehri() = alarm("40-alarm-sehri", "sehri_lead", LocalDateTime.of(2026, 3, 4, 5, 8))
+    @Test fun alarmIftar() = alarm("41-alarm-iftar", "iftar", LocalDateTime.of(2026, 3, 4, 18, 26))
+    @Test fun alarmDhuhr() = alarm("42-alarm-dhuhr", "DHUHR", LocalDateTime.of(2026, 3, 4, 12, 35))
 
     @Test
     fun home() = shoot("01-today") {

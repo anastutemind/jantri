@@ -9,6 +9,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import com.anaskhan.jantri.core.Look
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,6 +43,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -85,6 +87,9 @@ class MainActivity : ComponentActivity() {
             }
             JantriTheme(dark) {
                 var tab by rememberSaveable { mutableIntStateOf(0) }
+                // Each tab keeps its place on the page, and Back leads to Today before it leaves the app.
+                val places = rememberSaveableStateHolder()
+                BackHandler(enabled = tab != 0) { tab = 0 }
 
                 val notifLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestPermission()
@@ -94,19 +99,18 @@ class MainActivity : ComponentActivity() {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
-                    Scheduler.scheduleNext(this@MainActivity, settings)
                 }
 
                 val current by rememberUpdatedState(settings)
                 LifecycleResumeEffect(Unit) {
-                    Scheduler.scheduleNext(this@MainActivity, current)
+                    Scheduler.refresh(this@MainActivity, current)
                     onPauseOrDispose { }
                 }
 
                 fun update(newSettings: Settings) {
                     settings = newSettings
                     store.save(newSettings)
-                    Scheduler.scheduleNext(this@MainActivity, newSettings)
+                    Scheduler.refresh(this@MainActivity, newSettings)
                 }
 
                 Scaffold(
@@ -130,7 +134,7 @@ class MainActivity : ComponentActivity() {
                     },
                 ) { inner ->
                     Box(Modifier.fillMaxSize().padding(inner)) {
-                        Crossfade(tab, animationSpec = tween(220), label = "tab") { shown -> when (shown) {
+                        Crossfade(tab, animationSpec = tween(220), label = "tab") { shown -> places.SaveableStateProvider(shown) { when (shown) {
                             0 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                                 HomeScreen(
                                     settings = settings,
@@ -163,7 +167,7 @@ class MainActivity : ComponentActivity() {
                                     },
                                 )
                             }
-                        } }
+                        } } }
                     }
                 }
             }

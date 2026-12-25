@@ -102,6 +102,8 @@ class Store(context: Context) {
         put("notifyOutsideRamadan", s.notifyOutsideRamadan)
         put("prayerAlerts", JSONArray(s.prayerAlerts.map { it.name }))
         put("ringAsAlarm", s.ringAsAlarm)
+        put("alarmSound", s.alarmSound)
+        put("alarmSoundName", s.alarmSoundName)
         put("use24Hour", s.use24Hour)
         put("sunMarginMin", s.sunMarginMin)
         put("look", s.look.name)
@@ -150,6 +152,8 @@ class Store(context: Context) {
                 (0 until a.length()).mapNotNull { i -> PrayerAlert.entries.firstOrNull { it.name == a.optString(i) } }.toSet()
             } ?: emptySet(),
             ringAsAlarm = flag("ringAsAlarm", d.ringAsAlarm),
+            alarmSound = o.optString("alarmSound", d.alarmSound),
+            alarmSoundName = o.optString("alarmSoundName", d.alarmSoundName),
             use24Hour = flag("use24Hour", d.use24Hour),
             sunMarginMin = num("sunMarginMin", d.sunMarginMin),
             look = Look.entries.firstOrNull { it.name == str("look") } ?: d.look,

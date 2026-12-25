@@ -59,6 +59,10 @@ data class Settings(
     val prayerAlerts: Set<PrayerAlert> = emptySet(),
     /** Ring until dismissed, on the phone's alarm volume, instead of a single chime. */
     val ringAsAlarm: Boolean = false,
+    /** What the alarm plays: "" for the azaan at iftar and prayers with a chime for the rest, "chime" for the chime always,
+     *  "phone" for the phone's alarm, or the address of a sound on the phone. */
+    val alarmSound: String = "",
+    val alarmSoundName: String = "",
 
     val use24Hour: Boolean = false,
 
