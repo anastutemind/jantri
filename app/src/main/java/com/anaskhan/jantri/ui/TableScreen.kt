@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -246,12 +245,6 @@ private fun AshraCard(a: Ashra, start: LocalDate, open: Boolean, now: Boolean, s
                 Spacer(Modifier.height(18.dp))
                 Text("What to say", style = MaterialTheme.typography.titleLarge)
                 a.duas.forEach { Spacer(Modifier.height(12.dp)); DuaBody(Duas.of(it), speaker) }
-                a.printed?.let {
-                    Spacer(Modifier.height(18.dp))
-                    HorizontalDivider(color = scheme.outline.copy(alpha = 0.4f))
-                    Spacer(Modifier.height(12.dp))
-                    DuaBody(Duas.of(it), speaker)
-                }
             }
         }
     }

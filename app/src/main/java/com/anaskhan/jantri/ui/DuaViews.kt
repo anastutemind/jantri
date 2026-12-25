@@ -1,11 +1,7 @@
 package com.anaskhan.jantri.ui
 
 import android.content.Context
-import android.content.Intent
-import android.os.Handler
-import android.os.Looper
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
+import android.media.MediaPlayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,7 +23,6 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -55,7 +50,6 @@ import com.anaskhan.jantri.core.Dua
 import com.anaskhan.jantri.core.Grade
 import com.anaskhan.jantri.core.Tajweed
 import com.anaskhan.jantri.core.TajweedRule
-import java.util.Locale
 
 private val IndoPak = FontFamily(Font(R.font.indopak))
 
@@ -102,60 +96,30 @@ internal fun TajweedKey() {
     }
 }
 
-/** Reads a dua aloud with the phone's own Arabic voice. Nothing is started until the first press. */
+/** Plays the recording of a dua. One at a time, and nothing is opened until the first press. */
 internal class Speaker(private val context: Context) {
     var speaking by mutableStateOf<String?>(null); private set
-    /** The dua that was asked for when no Arabic voice was found, so the help shows there alone. */
-    var noVoice by mutableStateOf<String?>(null); private set
-    private var engine: TextToSpeech? = null
-    private val main = Handler(Looper.getMainLooper())
+    private var player: MediaPlayer? = null
 
     fun toggle(d: Dua) {
-        if (speaking == d.id) return stop()
-        speaking = d.id
-        val ready = engine
-        if (ready != null) say(ready, d)
-        else engine = TextToSpeech(context.applicationContext) { status ->
-            main.post {
-                val e = engine
-                if (e == null || status != TextToSpeech.SUCCESS) missing() else { listen(e); if (speaking == d.id) say(e, d) }
-            }
+        val again = speaking == d.id
+        stop()
+        if (again) return
+        player = MediaPlayer.create(context.applicationContext, d.recitation ?: return)?.apply {
+            setOnCompletionListener { stop() }
+            start()
+            speaking = d.id
         }
     }
 
-    private fun say(e: TextToSpeech, d: Dua) {
-        if (e.setLanguage(Locale("ar")) < TextToSpeech.LANG_AVAILABLE) return missing()
-        // A voice that lives on the phone, so the words are not sent anywhere.
-        val offline = runCatching { e.voices.orEmpty().filter { it.locale.language == "ar" && !it.isNetworkConnectionRequired && "notInstalled" !in it.features } }.getOrDefault(emptyList())
-        if (offline.isEmpty()) return missing()
-        if (e.voice?.isNetworkConnectionRequired != false) e.voice = offline.maxBy { it.quality }
-        noVoice = null
-        e.setSpeechRate(0.75f)
-        if (e.speak(d.arabic, TextToSpeech.QUEUE_FLUSH, null, d.id) != TextToSpeech.SUCCESS) missing()
-    }
-
-    private fun listen(e: TextToSpeech) = e.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-        override fun onStart(id: String?) {}
-        override fun onDone(id: String?) = over(id)
-        @Deprecated("Deprecated in Java") override fun onError(id: String?) = over(id)
-        private fun over(id: String?) { main.post { if (speaking == id) speaking = null } }
-    })
-
-    private fun missing() {
-        noVoice = speaking; speaking = null
-        // Start afresh next time, in case a voice has been installed since.
-        engine?.shutdown(); engine = null
-    }
-
-    fun stop() { engine?.stop(); speaking = null }
-    fun close() { engine?.shutdown(); engine = null; speaking = null }
+    fun stop() { player?.release(); player = null; speaking = null }
 }
 
 @Composable
 internal fun rememberSpeaker(): Speaker {
     val context = LocalContext.current
     val speaker = remember { Speaker(context) }
-    DisposableEffect(Unit) { onDispose { speaker.close() } }
+    DisposableEffect(Unit) { onDispose { speaker.stop() } }
     return speaker
 }
 
@@ -168,7 +132,7 @@ internal fun DuaBody(d: Dua, speaker: Speaker, showTitle: Boolean = true) {
             Text(d.whenToSay, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
         }
         val on = speaker.speaking == d.id
-        FilledTonalIconButton(onClick = { speaker.toggle(d) }) {
+        if (d.recitation != null) FilledTonalIconButton(onClick = { speaker.toggle(d) }) {
             Icon(if (on) Icons.Filled.Stop else Icons.Filled.PlayArrow, if (on) "Stop" else "Hear ${d.title}")
         }
     }
@@ -184,17 +148,13 @@ internal fun DuaBody(d: Dua, speaker: Speaker, showTitle: Boolean = true) {
         Spacer(Modifier.height(4.dp))
         Text(it, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
     }
-    if (speaker.noVoice == d.id) VoiceHelp()
 }
 
 /** Where it comes from, and how strong that is, in words as well as colour. */
 @Composable
 internal fun SourceLine(source: String, grade: Grade) {
     val dark = isDark()
-    val tint = when {
-        grade.sound -> if (dark) Color(0xFF8FD6B0) else Color(0xFF0B5D42)
-        else -> if (dark) Color(0xFFF0B27A) else Color(0xFF9A4A00)
-    }
+    val tint = if (dark) Color(0xFF8FD6B0) else Color(0xFF0B5D42)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             grade.label, color = tint, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
@@ -203,15 +163,4 @@ internal fun SourceLine(source: String, grade: Grade) {
         Spacer(Modifier.width(8.dp))
         Text(source, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-}
-
-@Composable
-private fun VoiceHelp() {
-    val context = LocalContext.current
-    Spacer(Modifier.height(8.dp))
-    Text("This phone has no Arabic voice yet.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-    TextButton(onClick = {
-        runCatching { context.startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            .onFailure { runCatching { context.startActivity(Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
-    }) { Text("Add an Arabic voice") }
 }

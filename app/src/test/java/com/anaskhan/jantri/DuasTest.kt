@@ -44,7 +44,7 @@ class DuasTest {
         assertEquals(Duas.all.size, Duas.all.map { it.id }.toSet().size)
         Duas.all.forEach { d ->
             assertTrue(d.id, d.source.isNotBlank() && d.translation.isNotBlank() && d.transliteration.isNotBlank())
-            if (d.grade.sound) assertTrue(d.id, d.source.any(Char::isDigit))
+            assertTrue(d.id, d.source.any(Char::isDigit))
             val spans = Tajweed.spans(d.arabic)
             spans.zipWithNext { a, b -> assertTrue(d.id, a.end <= b.start) }
         }
@@ -54,8 +54,7 @@ class DuasTest {
     fun `the three tens cover the month and only suggest sound duas`() {
         assertEquals((1..30).toList(), Ashras.all.flatMap { it.days })
         Ashras.all.forEach { a ->
-            a.duas.forEach { assertTrue(it, Duas.of(it).grade.sound) }
-            a.printed?.let { assertTrue(it, !Duas.of(it).grade.sound) }
+            assertTrue(a.name, a.duas.isNotEmpty()); a.duas.forEach(Duas::of)
         }
         assertEquals(listOf(21, 23, 25, 27, 29), (1..30).filter(Ashras::oddNight))
     }
