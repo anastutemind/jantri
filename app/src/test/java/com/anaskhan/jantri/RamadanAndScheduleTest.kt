@@ -1,5 +1,6 @@
 package com.anaskhan.jantri
 
+import com.anaskhan.jantri.core.MonthRule
 import com.anaskhan.jantri.core.Ramadan
 import com.anaskhan.jantri.core.Settings
 import com.anaskhan.jantri.notify.Scheduler
@@ -13,23 +14,15 @@ import java.time.LocalDateTime
 class RamadanAndScheduleTest {
 
     @Test
-    fun calculatedRamadanStartMatchesUmmAlQura() {
-        // Umm al-Qura puts 1 Ramadan 1447 on 18 February 2026.
-        assertEquals(LocalDate.of(2026, 2, 18), Ramadan.calculatedStart(1447))
-        assertEquals(LocalDate.of(2027, 2, 8), Ramadan.calculatedStart(1448))
-    }
-
-    @Test
-    fun sightingShiftOfOneDayIsHonoured() {
-        val settings = Settings()
+    fun ramadanFollowsTheLocalCrescentAndTheAnnouncementWins() {
         val today = LocalDate.of(2026, 2, 19)
-        // Calculated month starts a day before India actually began.
-        val calculated = Ramadan.monthOf(today, settings)
-        assertEquals(LocalDate.of(2026, 2, 18), calculated.start)
-        assertEquals(2, Ramadan.dayOf(today, calculated.start))
+        // India began on 19 February 2026, a day after the printed Saudi calendar.
+        assertEquals(today, Ramadan.monthOf(today, Settings()).start)
+        val saudi = Settings(monthRule = MonthRule.UMM_AL_QURA)
+        assertEquals(LocalDate.of(2026, 2, 18), Ramadan.monthOf(today, saudi).start)
 
-        val sighted = settings.copy(ramadanStartOverride = "2026-02-19")
-        val month = Ramadan.monthOf(today, sighted)
+        val announced = saudi.copy(ramadanStartOverride = "2026-02-19")
+        val month = Ramadan.monthOf(today, announced)
         assertEquals(1, Ramadan.dayOf(today, month.start))
         assertEquals(14, Ramadan.dayOf(LocalDate.of(2026, 3, 4), month.start))
     }
@@ -44,7 +37,7 @@ class RamadanAndScheduleTest {
 
     @Test
     fun planArmsFourAlertsADayInOrder() {
-        val settings = Settings(ramadanStartOverride = "2026-02-19")
+        val settings = Settings(ramadanStartOverride = "2026-02-19", notifyOutsideRamadan = true)
         val today = LocalDate.of(2026, 3, 1)
         val now = LocalDateTime.of(2026, 3, 1, 0, 1)
         val planned = Scheduler.plan(settings, today, now)

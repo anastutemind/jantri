@@ -54,7 +54,11 @@ class ScreenshotTest {
                         Box(Modifier.fillMaxSize().padding(horizontal = 16.dp)) { content() }
                     }
                 }
-                shadowOf(Looper.getMainLooper()).idle()
+                // The moon screen draws off the main thread; give it time to land.
+                repeat(60) {
+                    shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50))
+                    Thread.sleep(25)
+                }
                 val metrics = activity.resources.displayMetrics
                 val w = metrics.widthPixels
                 val h = metrics.heightPixels
@@ -99,26 +103,28 @@ class ScreenshotTest {
     @Test
     fun duas() = shoot("03-duas") { DuasScreen() }
 
+    private val eve = LocalDate.of(2026, 12, 25)
+
     @Test
     fun moon() = shoot("05-moon") {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState(420))) {
-            MoonScreen(
-                settings = settings,
-                today = LocalDate.of(2026, 11, 9),
-                onUseRamadanStart = {},
-            )
-        }
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { MoonScreen(settings, eve) }
+    }
+
+    /** The whole scrolling page in one picture, for looking over rather than for the store. */
+    @Test
+    @Config(qualifiers = "w411dp-h4300dp-xhdpi")
+    fun moonWhole() = shoot("06-moon-whole") { MoonScreen(settings, eve) }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2000dp-xhdpi")
+    fun homeWhole() = shoot("07-home-whole") {
+        HomeScreen(settings, {}, {}, clock = { LocalDateTime.of(2026, 12, 25, 21, 10) }, ticking = false)
     }
 
     @Test
-    fun moonVerdict() = shoot("06-moon-city") {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState(1780))) {
-            MoonScreen(
-                settings = settings,
-                today = LocalDate.of(2026, 11, 9),
-                onUseRamadanStart = {},
-            )
-        }
+    @Config(qualifiers = "w411dp-h3300dp-xhdpi")
+    fun settingsWhole() = shoot("08-settings-whole") {
+        SettingsScreen(settings = settings, onChange = {}, onRequestNotifications = {})
     }
 
     @Test

@@ -30,33 +30,38 @@ class CrescentTest {
         assertTrue("$what: expected $expected, was $actual", abs(expected - actual) <= tolerance)
     }
 
+    /*
+     * Heights are true ones, without the lift of the atmosphere, and seen from the ground:
+     * that is how Odeh defined his formula. Version 1.1 mixed refraction in, which made
+     * every crescent score about half a point too low.
+     */
     @Test
     fun hyderabadEveningBeforeRamadan1448() {
         val e = Crescent.evening(hyderabadLat, hyderabadLng, 0.0, LocalDate.of(2027, 2, 7), india)
         assertNotNull("sunset must resolve", e.sunset)
-        near(7.950, e.moonAltitude, 0.05, "moon altitude")
-        near(-0.218, e.sunAltitude, 0.05, "sun altitude")
-        near(8.168, e.arcv, 0.05, "ARCV")
-        near(9.603, e.elongation, 0.05, "elongation")
-        near(2.29, e.v, 0.10, "Odeh V")
+        near(7.838, e.moonAltitude, 0.05, "moon altitude")
+        near(-0.833, e.sunAltitude, 0.05, "sun altitude")
+        near(8.671, e.arcv, 0.05, "ARCV")
+        near(8.706, e.elongation, 0.05, "elongation")
+        near(2.717, e.v, 0.10, "Odeh V")
         assertEquals(Crescent.Zone.B, e.zone)
     }
 
     @Test
     fun madinahSameEvening() {
         val e = Crescent.evening(madinahLat, madinahLng, 0.0, LocalDate.of(2027, 2, 7), india)
-        near(9.128, e.moonAltitude, 0.05, "moon altitude")
-        near(9.346, e.arcv, 0.05, "ARCV")
-        near(10.764, e.elongation, 0.05, "elongation")
-        near(3.79, e.v, 0.10, "Odeh V")
+        near(9.029, e.moonAltitude, 0.05, "moon altitude")
+        near(9.862, e.arcv, 0.05, "ARCV")
+        near(9.866, e.elongation, 0.05, "elongation")
+        near(4.246, e.v, 0.10, "Odeh V")
         assertEquals(Crescent.Zone.B, e.zone)
     }
 
     @Test
     fun hyderabadOneDayLaterIsPlainlyVisible() {
         val e = Crescent.evening(hyderabadLat, hyderabadLng, 0.0, LocalDate.of(2027, 2, 8), india)
-        near(19.088, e.moonAltitude, 0.05, "moon altitude")
-        near(20.842, e.elongation, 0.05, "elongation")
+        near(19.042, e.moonAltitude, 0.05, "moon altitude")
+        near(19.982, e.elongation, 0.05, "elongation")
         assertEquals(Crescent.Zone.A, e.zone)
     }
 

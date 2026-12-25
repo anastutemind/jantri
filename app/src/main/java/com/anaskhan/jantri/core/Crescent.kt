@@ -7,9 +7,8 @@ import io.github.cosinekitty.astronomy.EquatorEpoch
 import io.github.cosinekitty.astronomy.Observer
 import io.github.cosinekitty.astronomy.Refraction
 import io.github.cosinekitty.astronomy.Time
+import io.github.cosinekitty.astronomy.Topocentric
 import io.github.cosinekitty.astronomy.equator
-import io.github.cosinekitty.astronomy.elongation
-import io.github.cosinekitty.astronomy.geoMoon
 import io.github.cosinekitty.astronomy.horizon
 import io.github.cosinekitty.astronomy.searchMoonPhase
 import io.github.cosinekitty.astronomy.searchRiseSet
@@ -33,8 +32,9 @@ import kotlin.math.pow
  *
  *   V = ARCV - (-0.1018 W^3 + 0.7319 W^2 - 6.3226 W + 7.1651)
  *
- * where ARCV is the arc of vision (moon altitude minus sun altitude at sunset) and W
- * is the crescent width in arcminutes. V compares tonight's geometry against the
+ * where ARCV is the arc of vision (moon altitude minus sun altitude, without refraction,
+ * at the best moment to look) and W is the crescent width in arcminutes, both as seen
+ * from the ground. V compares tonight's geometry against the
  * thinnest crescent that has actually been seen at that width, so the bands mean
  * something concrete:
  *
@@ -43,13 +43,9 @@ import kotlin.math.pow
  *   C -0.96 .. 2.00 binoculars or a telescope only
  *   D  below -0.96  not visible even with optical aid
  *
- * These are the same four bands the bundled world maps are drawn in, so the map and
- * the verdict for a city can never disagree. That is the whole reason this lives in
- * the app rather than in a web call: the app is offline by design, and a phone that
- * can compute the sun can compute the moon.
- *
- * All astronomy comes from Astronomy Engine (MIT, Don Cross), which the generator
- * that drew the bundled maps uses too, so the picture and the number share a source.
+ * [EveningSky] scores the world map with the same formula, and a test holds the two
+ * together, so the map and the verdict for a city cannot disagree. All astronomy comes
+ * from Astronomy Engine (MIT, Don Cross) and runs on the phone.
  */
 object Crescent {
 
@@ -80,6 +76,19 @@ object Crescent {
         val zone: Zone,
         val moonSetsFirst: Boolean = false,
         val conjunctionAfterSunset: Boolean = false,
+        /** Minutes the moon stays up after sunset. */
+        val lagMinutes: Double = 0.0,
+        val bestTime: ZonedDateTime? = null,
+        val moonAzimuth: Double = 0.0,
+        val sunAzimuth: Double = 0.0,
+        /** Lit share of the disc, 0..1. */
+        val illumination: Double = 0.0,
+        val ageHours: Double = 0.0,
+        /** Where lunar north and the lit edge point, in degrees clockwise from straight up. */
+        val northAngle: Double = 0.0,
+        val limbAngle: Double = 0.0,
+        /** Distance from the sun at the best time to look; [elongation] is at sunset. */
+        val skyElongation: Double = 0.0,
     ) {
         val crescentUp: Boolean get() = sunset != null && zone != Zone.NONE
     }
@@ -153,24 +162,33 @@ object Crescent {
         val moonsetTime = searchRiseSet(Body.Moon, observer, Direction.Set, dayStart, 1.0)
         val moonsetFirst = moonsetTime == null || instantOf(moonsetTime).isBefore(sunsetInstant)
 
-        val sunEq = equator(Body.Sun, sunsetTime, observer, EquatorEpoch.OfDate, Aberration.Corrected)
-        val sunHor = horizon(sunsetTime, observer, sunEq.ra, sunEq.dec, Refraction.Normal)
-        val moonEq = equator(Body.Moon, sunsetTime, observer, EquatorEpoch.OfDate, Aberration.Corrected)
-        val moonHor = horizon(sunsetTime, observer, moonEq.ra, moonEq.dec, Refraction.Normal)
+        // Odeh scored his observations at "best time", four ninths of the way from sunset
+        // to moonset, with refraction ignored and the moon seen from the ground.
+        val lagMinutes = if (moonsetFirst) 0.0
+        else Duration.between(sunsetInstant, instantOf(moonsetTime!!)).toMillis() / 60_000.0
+        val best = sunsetTime.addDays(lagMinutes * 4.0 / 9.0 / 1440.0)
+
+        // What a person reads off the sky is the height at sunset, so that is what is shown.
+        val moonAtSunset = place(Body.Moon, sunsetTime, observer)
+        val sunAtSunset = place(Body.Sun, sunsetTime, observer)
+
+        val sunEq = equator(Body.Sun, best, observer, EquatorEpoch.OfDate, Aberration.Corrected)
+        val sunHor = horizon(best, observer, sunEq.ra, sunEq.dec, Refraction.None)
+        val moonEq = equator(Body.Moon, best, observer, EquatorEpoch.OfDate, Aberration.Corrected)
+        val moonHor = horizon(best, observer, moonEq.ra, moonEq.dec, Refraction.None)
 
         val moonAlt = moonHor.altitude
         val sunAlt = sunHor.altitude
         val arcv = moonAlt - sunAlt
-        val elong = elongation(Body.Moon, sunsetTime).elongation
+        val elong = separation(sunEq.ra * 15.0, sunEq.dec, moonEq.ra * 15.0, moonEq.dec)
 
-        val distanceKm = geoMoon(sunsetTime).length() * AU_KM
-        val semiDiameterArcMin = Math.toDegrees(asin(MOON_RADIUS_KM / distanceKm)) * 60.0
+        val semiDiameterArcMin = Math.toDegrees(asin(MOON_RADIUS_KM / (moonEq.dist * AU_KM))) * 60.0
         // Crescent width is the illuminated sliver across the moon's disc: semi-diameter
         // times (1 - cos(arc of light)). At conjunction the sliver is zero, at full moon
         // it is the whole diameter, which is how Yallop and Odeh both define it.
         val width = semiDiameterArcMin * (1.0 - cos(Math.toRadians(elong)))
 
-        val conjunction = newestMoonBefore(sunsetInstant)
+        val conjunction = nearestNewMoon(sunsetInstant)
         val conjunctionAfterSunset = conjunction != null && conjunction.isAfter(sunsetInstant)
 
         val v = vValue(arcv, width)
@@ -182,30 +200,65 @@ object Crescent {
         return Evening(
             date = date,
             sunset = ZonedDateTime.ofInstant(sunsetInstant, zone),
-            moonAltitude = moonAlt,
-            sunAltitude = sunAlt,
-            arcv = arcv,
-            elongation = elong,
+            moonAltitude = moonAtSunset.altitude,
+            sunAltitude = sunAtSunset.altitude,
+            arcv = moonAtSunset.altitude - sunAtSunset.altitude,
+            elongation = separation(
+                sunAtSunset.azimuth, sunAtSunset.altitude, moonAtSunset.azimuth, moonAtSunset.altitude,
+            ),
             widthArcMin = width,
             v = v,
             zone = zoneScore,
             moonSetsFirst = moonsetFirst,
             conjunctionAfterSunset = conjunctionAfterSunset,
+            lagMinutes = lagMinutes,
+            bestTime = ZonedDateTime.ofInstant(instantOf(best), zone),
+            moonAzimuth = moonAtSunset.azimuth,
+            sunAzimuth = sunAtSunset.azimuth,
+            illumination = (1.0 - cos(Math.toRadians(elong))) / 2.0,
+            ageHours = conjunction?.let { Duration.between(it, sunsetInstant).toMinutes() / 60.0 } ?: 0.0,
+            northAngle = bearing(moonAlt, moonHor.azimuth, lat, 0.0),
+            limbAngle = bearing(moonAlt, moonHor.azimuth, sunAlt, sunHor.azimuth),
+            skyElongation = elong,
         )
     }
 
-    /** The most recent new moon at or before [instant], searched back three weeks. */
-    private fun newestMoonBefore(instant: Instant): Instant? {
-        var probe = instant
-        var guard = 0
-        while (guard++ < 4) {
-            val from = timeOf(probe.minus(Duration.ofDays(30)))
-            val found = searchMoonPhase(0.0, from, 30.0) ?: return null
-            val at = instantOf(found)
-            if (!at.isAfter(instant)) return at
-            probe = probe.minus(Duration.ofDays(31))
-        }
-        return null
+    private fun place(body: Body, time: Time, observer: Observer): Topocentric {
+        val eq = equator(body, time, observer, EquatorEpoch.OfDate, Aberration.Corrected)
+        return horizon(time, observer, eq.ra, eq.dec, Refraction.None)
+    }
+
+    /** The new moon this evening belongs to, whether it is just past or still to come. */
+    private fun nearestNewMoon(instant: Instant): Instant? =
+        searchMoonPhase(0.0, timeOf(instant.minus(Duration.ofDays(14))), 30.0)?.let(::instantOf)
+
+    /** Angle between two directions given as longitude and latitude, in degrees. */
+    private fun separation(ra1: Double, dec1: Double, ra2: Double, dec2: Double): Double {
+        val a = Math.toRadians(dec1); val b = Math.toRadians(dec2)
+        val c = kotlin.math.sin(a) * kotlin.math.sin(b) + cos(a) * cos(b) * cos(Math.toRadians(ra1 - ra2))
+        return Math.toDegrees(acos(c.coerceIn(-1.0, 1.0)))
+    }
+
+    /** Direction from one point of the sky to another, clockwise from the zenith. */
+    private fun bearing(alt1: Double, az1: Double, alt2: Double, az2: Double): Double {
+        val a = Math.toRadians(alt1); val b = Math.toRadians(alt2); val d = Math.toRadians(az2 - az1)
+        return Math.toDegrees(kotlin.math.atan2(
+            kotlin.math.sin(d) * cos(b),
+            cos(a) * kotlin.math.sin(b) - kotlin.math.sin(a) * cos(b) * cos(d),
+        ))
+    }
+
+    /** Tonight's disc from anywhere: lit share and whether it is growing. For the home screen. */
+    fun phaseDegrees(instant: Instant): Double =
+        io.github.cosinekitty.astronomy.moonPhase(timeOf(instant))
+
+    /**
+     * The three evenings that settle a month: the day of the new moon, when nothing can be
+     * seen almost anywhere, and the two after it.
+     */
+    fun decidingEvenings(conjunction: Instant): List<LocalDate> {
+        val first = conjunction.atZone(java.time.ZoneOffset.UTC).toLocalDate()
+        return listOf(first, first.plusDays(1), first.plusDays(2))
     }
 
     /** Next new moon after [instant]. */
@@ -245,9 +298,9 @@ object Crescent {
 
         val evenings = ArrayList<Evening>()
         var date = conjDate.minusDays(1)
-        while (date.isBefore(conjDate.plusDays(6))) {
+        while (date.isBefore(conjDate.plusDays(5))) {
             val e = evening(lat, lng, elevationMetres, date, zone)
-            if (e.sunset != null && !e.conjunctionAfterSunset) evenings.add(e)
+            if (e.sunset != null) evenings.add(e)
             date = date.plusDays(1)
         }
 
@@ -257,7 +310,7 @@ object Crescent {
         return Outlook(
             hijriYear = hijriYear,
             hijriMonth = hijriMonth,
-            code = monthCodes[hijriMonth] ?: "%02d".format(hijriMonth),
+            code = monthCodes[hijriMonth] ?: "%02d".format(java.util.Locale.ENGLISH, hijriMonth),
             title = monthTitles[hijriMonth] ?: "Month $hijriMonth",
             conjunction = conjunction,
             evenings = evenings,

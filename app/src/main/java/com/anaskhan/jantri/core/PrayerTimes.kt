@@ -3,6 +3,7 @@ package com.anaskhan.jantri.core
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.util.Locale
 
 /**
  * Everything the user can change. Defaults are tuned for India: Karachi angles (18/18,
@@ -36,8 +37,12 @@ data class Settings(
     /** Iftar is this many minutes AFTER sunset (ihtiyat). */
     val iftarSafetyMin: Int = 1,
 
-    /** Explicit Ramadan day 1. Null = computed from the Umm al-Qura Hijri calendar. */
+    /** Ramadan day 1 as announced locally. Null = follow [monthRule]. */
     val ramadanStartOverride: String? = null,
+    /** What decides the start of every Hijri month. */
+    val monthRule: MonthRule = MonthRule.LOCAL,
+    /** Announced starts for the other months, in days from the calculated one: "1448-10" to 1. */
+    val monthShifts: Map<String, Int> = emptyMap(),
 
     /** Notifications */
     val notifySehriLeadMinutes: Int = 15,
@@ -47,6 +52,13 @@ data class Settings(
     val notifyIftarLeadEnabled: Boolean = true,
     val notifyIftarEnabled: Boolean = true,
     val notifyAdhanEnabled: Boolean = false,
+    /** Fasting outside Ramadan (Shawwal, Mondays, qada). Off means alerts only ring in the month. */
+    val notifyOutsideRamadan: Boolean = false,
+
+    /** Daily alerts beyond the fast, any of [PrayerAlert]. */
+    val prayerAlerts: Set<PrayerAlert> = emptySet(),
+    /** Ring until dismissed, on the phone's alarm volume, instead of a single chime. */
+    val ringAsAlarm: Boolean = false,
 
     val use24Hour: Boolean = false,
 ) {
@@ -54,6 +66,15 @@ data class Settings(
     val fajrAngle: Double get() = customFajrAngle ?: method.fajrAngle
     val ishaAngle: Double? get() = customIshaAngle ?: method.ishaAngle
     val zone: ZoneId get() = runCatching { ZoneId.of(zoneId) }.getOrDefault(ZoneId.of("Asia/Kolkata"))
+}
+
+enum class PrayerAlert(val label: String, val detail: String) {
+    TAHAJJUD("Tahajjud", "When the last third of the night begins"),
+    FAJR("Fajr", "At dawn, by your calculation method"),
+    DHUHR("Dhuhr", "Just after noon"),
+    ASR("Asr", "By your Asr setting"),
+    MAGHRIB("Maghrib", "At sunset. Quiet on days the iftar alert rings"),
+    ISHA("Isha", "When twilight ends"),
 }
 
 /** Times for one calendar day, as minutes after local midnight. */
@@ -83,17 +104,8 @@ object PrayerComputer {
         val jd = Solar.julian(date.year, date.monthValue, date.dayOfMonth)
         val riseSetAngle = 0.833 + Solar.elevationAngle(s.elevationMetres.toDouble())
 
-        fun sunAngleTime(angle: Double, ccw: Boolean, guess: Double): Double? {
-            val jdGuess = jd - lng / (15.0 * 24.0) + (guess - offsetHours) / 24.0
-            val (decl, eqt) = Solar.sunPosition(jdGuess)
-            val noon = fixHour(12.0 - eqt)
-            val numerator = -sinDeg(angle) - sinDeg(decl) * sinDeg(lat)
-            val denominator = cosDeg(decl) * cosDeg(lat)
-            val x = numerator / denominator
-            if (x < -1.0 || x > 1.0) return null
-            val t = Math.toDegrees(kotlin.math.acos(x.toDouble())) / 15.0
-            return noon + if (ccw) -t else t
-        }
+        fun sunAngleTime(angle: Double, ccw: Boolean, guess: Double): Double? =
+            solarTime(jd, lat, lng, offsetHours, angle, ccw, guess)
 
         fun asrAngle(guess: Double): Double {
             val jdGuess = jd - lng / (15.0 * 24.0) + (guess - offsetHours) / 24.0
@@ -108,30 +120,30 @@ object PrayerComputer {
         val noonLocal = toLocal(fixHour(12.0 - eqtNoon))
 
         val sunriseRaw = sunAngleTime(riseSetAngle, true, 5.0)
-        val maghribRaw = sunAngleTime(riseSetAngle, false, 18.0)
+        val sunsetRaw = sunAngleTime(riseSetAngle, false, 18.0)
+        // Jafari and Tehran wait for the redness to leave the east, so maghrib is an angle
+        // below the horizon and not sunset itself.
+        val maghribRaw = s.method.maghribAngle?.let { sunAngleTime(it, false, 18.0) } ?: sunsetRaw
         var fajrRaw = sunAngleTime(s.fajrAngle, true, 5.0)
         var ishaRaw = s.ishaAngle?.let { sunAngleTime(it, false, 18.0) }
         val asrRaw = sunAngleTime(asrAngle(13.0), false, 13.0)
 
         // High latitude fallbacks, only relevant far from the equator.
-        val midnight = toLocal(fixHour(12.0 + 12.0))
-        if (sunriseRaw != null && maghribRaw != null) {
-            val sunriseL = toLocal(sunriseRaw)
-            val maghribL = toLocal(maghribRaw)
-            val nightLength = fixHour(sunriseL - maghribL)
+        // These stay in the same solar hours as the raw values; toLocal runs once, below.
+        if (sunriseRaw != null && sunsetRaw != null) {
+            val nightLength = fixHour(sunriseRaw - sunsetRaw)
             if (s.highLatitudeRule != HighLatitudeRule.NONE) {
                 val portion = when (s.highLatitudeRule) {
                     HighLatitudeRule.ONE_SEVENTH -> nightLength / 7.0
                     else -> nightLength / 2.0
                 }
-                if (fajrRaw == null) fajrRaw = sunriseL - portion
-                if (ishaRaw == null && s.ishaAngle != null) ishaRaw = maghribL + portion
+                if (fajrRaw == null) fajrRaw = sunriseRaw - portion
+                if (ishaRaw == null && s.ishaAngle != null) ishaRaw = sunsetRaw + portion
             }
             // Last resort so the app never shows a blank where a time belongs.
-            if (fajrRaw == null) fajrRaw = sunriseL - Math.min(nightLength / 7.0, 1.5)
-            if (ishaRaw == null && s.ishaAngle != null) ishaRaw = maghribL + Math.min(nightLength / 7.0, 1.5)
+            if (fajrRaw == null) fajrRaw = sunriseRaw - Math.min(nightLength / 7.0, 1.5)
+            if (ishaRaw == null && s.ishaAngle != null) ishaRaw = sunsetRaw + Math.min(nightLength / 7.0, 1.5)
         }
-        @Suppress("UNUSED_VARIABLE") val unusedMidnight = midnight
 
         val sunrise = toLocal(sunriseRaw ?: noonLocal)
         val maghrib = toLocal(maghribRaw ?: noonLocal)
@@ -139,7 +151,7 @@ object PrayerComputer {
         val asr = toLocal(asrRaw ?: noonLocal)
         val isha = when {
             s.ishaAngle != null -> toLocal(ishaRaw ?: maghrib)
-            else -> maghrib + (s.method.ishaMinutes ?: 90) / 60.0
+            else -> maghrib + ishaMinutesOn(date, s) / 60.0
         }
         val dhuhr = noonLocal
 
@@ -159,9 +171,42 @@ object PrayerComputer {
         )
     }
 
+    /** Solar hour at which the sun stands [angle] degrees below the horizon, or null if it never does. */
+    private fun solarTime(
+        jd: Double, lat: Double, lng: Double, offsetHours: Double, angle: Double, morning: Boolean, guess: Double,
+    ): Double? {
+        val (decl, eqt) = Solar.sunPosition(jd - lng / (15.0 * 24.0) + (guess - offsetHours) / 24.0)
+        val x = (-sinDeg(angle) - sinDeg(decl) * sinDeg(lat)) / (cosDeg(decl) * cosDeg(lat))
+        if (x < -1.0 || x > 1.0) return null
+        val t = Math.toDegrees(kotlin.math.acos(x)) / 15.0
+        return fixHour(12.0 - eqt) + if (morning) -t else t
+    }
+
+    /** Clock minutes when the sun is [angle] degrees below the horizon; negative means above it. */
+    fun sunAt(date: LocalDate, angle: Double, morning: Boolean, s: Settings): Int? {
+        val offset = s.zone.rules.getOffset(date.atTime(12, 0)).totalSeconds / 3600.0
+        val jd = Solar.julian(date.year, date.monthValue, date.dayOfMonth)
+        val t = solarTime(jd, s.lat, s.lng, offset, angle, morning, if (morning) 5.0 else 18.0) ?: return null
+        return Math.round(fixHour(t + offset - s.lng / 15.0) * 60.0).toInt()
+    }
+
+    /** The last third of the night, maghrib to fajr: the best time for tahajjud, on the morning of [date]. */
+    fun tahajjud(date: LocalDate, s: Settings): Int {
+        val fajr = compute(date, s).fajr
+        val night = fajr + 1440 - compute(date.minusDays(1), s).maghrib
+        return fajr - night / 3
+    }
+
     private fun sinDeg(x: Double) = kotlin.math.sin(Math.toRadians(x))
     private fun cosDeg(x: Double) = kotlin.math.cos(Math.toRadians(x))
     private fun tanDeg(x: Double) = kotlin.math.tan(Math.toRadians(x))
+
+    /** Fixed-interval Isha. Umm al-Qura stretches it from 90 to 120 minutes in Ramadan. */
+    fun ishaMinutesOn(date: LocalDate, s: Settings): Int {
+        val base = s.method.ishaMinutes ?: 90
+        val ramadan = s.method.ishaMinutesRamadan ?: return base
+        return if (Ramadan.dayOf(date, Ramadan.monthOf(date, s).start) != null) ramadan else base
+    }
 
     /** Sehri ends at Fajr minus the safety margin. */
     fun sehriEnd(t: DayTimes, s: Settings): Int = t.fajr - s.sehriSafetyMin
@@ -177,14 +222,14 @@ object PrayerComputer {
         val h = m / 60
         val min = m % 60
         return if (use24h) {
-            String.format("%02d:%02d", h, min)
+            String.format(Locale.ENGLISH, "%02d:%02d", h, min)
         } else {
             val h12 = when {
                 h == 0 -> 12
                 h > 12 -> h - 12
                 else -> h
             }
-            String.format("%d:%02d %s", h12, min, if (h < 12) "AM" else "PM")
+            String.format(Locale.ENGLISH, "%d:%02d %s", h12, min, if (h < 12) "AM" else "PM")
         }
     }
 }

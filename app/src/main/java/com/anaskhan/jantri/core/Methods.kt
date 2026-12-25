@@ -17,6 +17,7 @@ data class Method(
     val fajrAngle: Double,
     val ishaAngle: Double?,
     val ishaMinutes: Int? = null,
+    val ishaMinutesRamadan: Int? = null,
     val maghribAngle: Double? = null,
     val note: String = "",
 )
@@ -44,7 +45,7 @@ object Methods {
                 "conventions, so it gives the longest fast.",
         ),
         Method(
-            "makkah", "Umm al-Qura, Makkah", 18.5, null, ishaMinutes = 90,
+            "makkah", "Umm al-Qura, Makkah", 18.5, null, ishaMinutes = 90, ishaMinutesRamadan = 120,
             note = "Arabian Peninsula. Fajr 18.5 degrees, Isha fixed at 90 minutes after " +
                 "Maghrib (120 minutes in Ramadan).",
         ),
@@ -63,7 +64,7 @@ object Methods {
 
 /** What to do when the sun never reaches the twilight angle (high latitudes). */
 enum class HighLatitudeRule(val label: String) {
-    NONE("None (leave blank)"),
+    NONE("Automatic (up to 90 minutes)"),
     MIDDLE_OF_NIGHT("Middle of the night"),
     ONE_SEVENTH("One seventh of the night"),
 }

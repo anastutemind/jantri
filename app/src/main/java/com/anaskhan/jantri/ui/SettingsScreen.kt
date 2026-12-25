@@ -1,9 +1,12 @@
 package com.anaskhan.jantri.ui
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings as AndroidSettings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -33,16 +36,19 @@ import com.anaskhan.jantri.core.AsrJuristic
 import com.anaskhan.jantri.core.Cities
 import com.anaskhan.jantri.core.City
 import com.anaskhan.jantri.core.HighLatitudeRule
+import com.anaskhan.jantri.core.HijriCalendar
 import com.anaskhan.jantri.core.LocationHelper
 import com.anaskhan.jantri.core.Methods
+import com.anaskhan.jantri.core.PrayerAlert
 import com.anaskhan.jantri.core.Ramadan
 import com.anaskhan.jantri.core.Settings
 import com.anaskhan.jantri.notify.Notifications
 import com.anaskhan.jantri.notify.Scheduler
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-private val prettyDate = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy")
+private val prettyDate = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH)
 
 @Composable
 fun SettingsScreen(
@@ -69,24 +75,46 @@ fun SettingsScreen(
             )
             SettingRow(
                 title = "Coordinates",
-                description = "%.4f, %.4f".format(settings.lat, settings.lng),
+                description = "%.4f, %.4f".format(Locale.ENGLISH, settings.lat, settings.lng),
                 value = "Edit",
                 onClick = { editLatLng = true },
             )
-            TextButton(onClick = {
+            var locating by remember { mutableStateOf(false) }
+            var locationNote by remember { mutableStateOf<String?>(null) }
+            fun locate() {
+                locating = true
+                locationNote = null
                 LocationHelper.requestFix(context) { loc ->
+                    locating = false
+                    if (loc == null) locationNote = "No location found. Turn on location, or pick a city."
                     if (loc != null) {
                         onChange(
                             settings.copy(
                                 lat = loc.latitude,
                                 lng = loc.longitude,
-                                placeName = "My location (%.3f, %.3f)".format(loc.latitude, loc.longitude),
-                                zoneId = "Asia/Kolkata",
+                                placeName = "My location (%.3f, %.3f)".format(Locale.ENGLISH, loc.latitude, loc.longitude),
+                                elevationMetres = 0,
+                                zoneId = java.time.ZoneId.systemDefault().id,
                             )
                         )
                     }
                 }
-            }) { Text(if (LocationHelper.hasPermission(context)) "Use my current location" else "Use my current location (allow location first)") }
+            }
+            val askLocation = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestMultiplePermissions()
+            ) { granted ->
+                if (granted.values.any { it }) locate()
+                else locationNote = "Location is not allowed. You can still pick a city."
+            }
+            TextButton(enabled = !locating, onClick = {
+                if (LocationHelper.hasPermission(context)) locate()
+                else askLocation.launch(
+                    arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
+                )
+            }) { Text(if (locating) "Finding you…" else "Use my current location") }
+            locationNote?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            }
         }
 
         SectionCard(title = "Calculation method") {
@@ -129,34 +157,27 @@ fun SettingsScreen(
 
         SectionCard(
             title = "Ramadan start",
-            subtitle = "Sighting decides day 1. The calculated date can be a day out, so set what your masjid announced.",
+            subtitle = "Worked out from the crescent over ${settings.placeName}. If your masjid announces another day, move it here.",
         ) {
-            val calculated = Ramadan.startFor(LocalDate.now(settings.zone))
-            val current = settings.ramadanStartOverride?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: calculated
-            val offset = java.time.temporal.ChronoUnit.DAYS.between(calculated, current).toInt()
-            Text(current.format(prettyDate), style = MaterialTheme.typography.titleMedium)
+            val month = Ramadan.monthOf(LocalDate.now(settings.zone), settings)
+            val calculated = remember(settings, month.year) { HijriCalendar.calculated(month.year, 9, settings) }
+            val offset = java.time.temporal.ChronoUnit.DAYS.between(calculated, month.start).toInt()
+            Text(month.start.format(prettyDate), style = MaterialTheme.typography.titleMedium)
             Stepper(
-                "Shift from calculated date",
+                "Move by",
                 offset,
-                { newOffset ->
-                    val newDate = calculated.plusDays(newOffset.toLong())
-                    onChange(
-                        settings.copy(
-                            ramadanStartOverride = if (newOffset == 0) null else newDate.toString(),
-                        )
-                    )
-                },
-                range = -3..3,
-                suffix = "day",
+                { onChange(HijriCalendar.shifted(settings, month.year, 9, it)) },
+                range = -HijriCalendar.MAX_SHIFT..HijriCalendar.MAX_SHIFT,
+                suffix = if (offset == 1 || offset == -1) "day" else "days",
             )
             Text(
-                "Calculated (Umm al-Qura): ${calculated.format(prettyDate)}",
+                "Calculated: ${calculated.format(prettyDate)}. Every other month can be moved from the Moon tab.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
-        SectionCard(title = "Alerts") {
+        SectionCard(title = "Fasting alerts") {
             ToggleRow("Sehri warning", "Before sehri ends", settings.notifySehriLeadEnabled) {
                 onChange(settings.copy(notifySehriLeadEnabled = it))
             }
@@ -174,6 +195,23 @@ fun SettingsScreen(
             }
             ToggleRow("Iftar time", "At maghrib", settings.notifyIftarEnabled) {
                 onChange(settings.copy(notifyIftarEnabled = it))
+            }
+            ToggleRow("Alerts outside Ramadan", "For voluntary and make-up fasts", settings.notifyOutsideRamadan) {
+                onChange(settings.copy(notifyOutsideRamadan = it))
+            }
+        }
+
+        SectionCard(title = "Prayer alerts", subtitle = "These ring every day of the year.") {
+            PrayerAlert.entries.forEach { p ->
+                ToggleRow(p.label, p.detail, p in settings.prayerAlerts) { on ->
+                    onChange(settings.copy(prayerAlerts = if (on) settings.prayerAlerts + p else settings.prayerAlerts - p))
+                }
+            }
+        }
+
+        SectionCard(title = "How alerts sound") {
+            ToggleRow("Ring like an alarm", "Keeps ringing for up to 5 minutes, at your alarm volume", settings.ringAsAlarm) {
+                onChange(settings.copy(ringAsAlarm = it))
             }
             Spacer(Modifier.height(6.dp))
             SettingRow(
@@ -206,6 +244,7 @@ fun SettingsScreen(
                     context, 991, Notifications.CH_IFTAR,
                     "Test alert from Jantri",
                     "Alerts are working. This is how iftar and sehri reminders will look.",
+                    settings.ringAsAlarm,
                 )
             }) { Text("Send a test alert") }
         }
@@ -219,7 +258,7 @@ fun SettingsScreen(
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                "Data: city coordinates from GeoNames (CC BY 4.0).",
+                "City coordinates: GeoNames (CC BY 4.0). Earth and Moon photographs: NASA Earth Observatory Blue Marble and NASA's Scientific Visualization Studio (LRO). Moon positions: Astronomy Engine (MIT). NASA does not endorse this app.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -236,7 +275,7 @@ fun SettingsScreen(
                         placeName = city.label,
                         lat = city.lat,
                         lng = city.lng,
-                        elevationMetres = city.elevation,
+                        elevationMetres = 0,
                         zoneId = city.zone,
                     )
                 )
@@ -287,7 +326,7 @@ fun SettingsScreen(
             lng = settings.lng,
             onDismiss = { editLatLng = false },
             onSave = { lat, lng ->
-                onChange(settings.copy(lat = lat, lng = lng, placeName = "Custom (%.3f, %.3f)".format(lat, lng)))
+                onChange(settings.copy(lat = lat, lng = lng, placeName = "Custom (%.3f, %.3f)".format(Locale.ENGLISH, lat, lng)))
                 editLatLng = false
             },
         )

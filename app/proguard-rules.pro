@@ -1,2 +1,3 @@
-# Keep rules (minification is off for 1.0.0; kept for future shrinking).
--keep class com.anaskhan.jantri.core.** { *; }
+# Nothing here is reached by name at run time: settings are stored as plain JSON keys,
+# and enum names, which are stored, are kept by the Android default rules.
+-keepclassmembers enum com.anaskhan.jantri.core.** { *; }

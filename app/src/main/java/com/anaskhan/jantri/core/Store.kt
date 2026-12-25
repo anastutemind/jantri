@@ -70,7 +70,7 @@ class Store(context: Context) {
         prefs.edit().putString(KEY, encode(s).toString()).apply()
     }
 
-    private fun encode(s: Settings): JSONObject = JSONObject().apply {
+    internal fun encode(s: Settings): JSONObject = JSONObject().apply {
         put("placeName", s.placeName)
         put("lat", s.lat)
         put("lng", s.lng)
@@ -90,6 +90,8 @@ class Store(context: Context) {
         put("sehriSafetyMin", s.sehriSafetyMin)
         put("iftarSafetyMin", s.iftarSafetyMin)
         put("ramadanStartOverride", s.ramadanStartOverride ?: JSONObject.NULL)
+        put("monthRule", s.monthRule.name)
+        put("monthShifts", JSONObject(s.monthShifts))
         put("notifySehriLeadMinutes", s.notifySehriLeadMinutes)
         put("notifySehriLeadEnabled", s.notifySehriLeadEnabled)
         put("notifySehriEndEnabled", s.notifySehriEndEnabled)
@@ -97,10 +99,13 @@ class Store(context: Context) {
         put("notifyIftarLeadEnabled", s.notifyIftarLeadEnabled)
         put("notifyIftarEnabled", s.notifyIftarEnabled)
         put("notifyAdhanEnabled", s.notifyAdhanEnabled)
+        put("notifyOutsideRamadan", s.notifyOutsideRamadan)
+        put("prayerAlerts", JSONArray(s.prayerAlerts.map { it.name }))
+        put("ringAsAlarm", s.ringAsAlarm)
         put("use24Hour", s.use24Hour)
     }
 
-    private fun decode(o: JSONObject): Settings {
+    internal fun decode(o: JSONObject): Settings {
         val d = Settings()
         fun num(key: String, def: Int) = if (o.has(key)) o.getInt(key) else def
         fun flag(key: String, def: Boolean) = if (o.has(key)) o.getBoolean(key) else def
@@ -109,7 +114,9 @@ class Store(context: Context) {
             placeName = str("placeName") ?: d.placeName,
             lat = if (o.has("lat")) o.getDouble("lat") else d.lat,
             lng = if (o.has("lng")) o.getDouble("lng") else d.lng,
-            elevationMetres = num("elevationMetres", d.elevationMetres),
+            // No screen ever set this by hand; it came from the city list, where 21 of 2500
+            // rows carried height above the sea and pushed iftar minutes late.
+            elevationMetres = 0,
             zoneId = str("zoneId") ?: d.zoneId,
             methodId = str("methodId") ?: d.methodId,
             customFajrAngle = if (o.has("customFajrAngle") && !o.isNull("customFajrAngle")) o.getDouble("customFajrAngle") else null,
@@ -125,6 +132,8 @@ class Store(context: Context) {
             sehriSafetyMin = num("sehriSafetyMin", d.sehriSafetyMin),
             iftarSafetyMin = num("iftarSafetyMin", d.iftarSafetyMin),
             ramadanStartOverride = str("ramadanStartOverride"),
+            monthRule = runCatching { MonthRule.valueOf(str("monthRule") ?: d.monthRule.name) }.getOrDefault(d.monthRule),
+            monthShifts = o.optJSONObject("monthShifts")?.let { m -> m.keys().asSequence().associateWith { m.getInt(it) } } ?: emptyMap(),
             notifySehriLeadMinutes = num("notifySehriLeadMinutes", d.notifySehriLeadMinutes),
             notifySehriLeadEnabled = flag("notifySehriLeadEnabled", d.notifySehriLeadEnabled),
             notifySehriEndEnabled = flag("notifySehriEndEnabled", d.notifySehriEndEnabled),
@@ -132,6 +141,12 @@ class Store(context: Context) {
             notifyIftarLeadEnabled = flag("notifyIftarLeadEnabled", d.notifyIftarLeadEnabled),
             notifyIftarEnabled = flag("notifyIftarEnabled", d.notifyIftarEnabled),
             notifyAdhanEnabled = flag("notifyAdhanEnabled", d.notifyAdhanEnabled),
+            // Installs from before this switch had daily alerts, so keep them on for those.
+            notifyOutsideRamadan = flag("notifyOutsideRamadan", true),
+            prayerAlerts = o.optJSONArray("prayerAlerts")?.let { a ->
+                (0 until a.length()).mapNotNull { i -> PrayerAlert.entries.firstOrNull { it.name == a.optString(i) } }.toSet()
+            } ?: emptySet(),
+            ringAsAlarm = flag("ringAsAlarm", d.ringAsAlarm),
             use24Hour = flag("use24Hour", d.use24Hour),
         )
     }

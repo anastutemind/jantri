@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import com.anaskhan.jantri.core.PrayerAlert
 import com.anaskhan.jantri.core.PrayerComputer
 import com.anaskhan.jantri.core.Ramadan
 import com.anaskhan.jantri.core.Settings
@@ -46,20 +47,33 @@ object Scheduler {
         val out = ArrayList<Planned>()
         for (i in 0 until HORIZON_DAYS) {
             val date = today.plusDays(i.toLong())
+            val fasting = settings.notifyOutsideRamadan ||
+                Ramadan.dayOf(date, Ramadan.monthOf(date, settings).start) != null
             val t = PrayerComputer.compute(date, settings)
             val sehri = PrayerComputer.sehriEnd(t, settings)
             val iftar = PrayerComputer.iftar(t, settings)
-            val base = (date.toEpochDay() % 100000L).toInt() * 10
+            val base = baseCode(date)
 
             fun add(minute: Int, kind: String, minutes: Int, slot: Int) {
                 val at = PrayerComputer.at(date, minute, zone).toLocalDateTime()
                 if (!at.isAfter(now)) return
                 out.add(Planned(at, kind, minutes, base + slot))
             }
-            if (settings.notifySehriLeadEnabled) add(sehri - settings.notifySehriLeadMinutes, KIND_SEHRI_LEAD, settings.notifySehriLeadMinutes, 1)
-            if (settings.notifySehriEndEnabled) add(sehri, KIND_SEHRI_END, 0, 2)
-            if (settings.notifyIftarLeadEnabled) add(iftar - settings.notifyIftarLeadMinutes, KIND_IFTAR_LEAD, settings.notifyIftarLeadMinutes, 3)
-            if (settings.notifyIftarEnabled) add(iftar, KIND_IFTAR, 0, 4)
+            if (fasting && settings.notifySehriLeadEnabled) add(sehri - settings.notifySehriLeadMinutes, KIND_SEHRI_LEAD, settings.notifySehriLeadMinutes, 1)
+            if (fasting && settings.notifySehriEndEnabled) add(sehri, KIND_SEHRI_END, 0, 2)
+            if (fasting && settings.notifyIftarLeadEnabled) add(iftar - settings.notifyIftarLeadMinutes, KIND_IFTAR_LEAD, settings.notifyIftarLeadMinutes, 3)
+            if (fasting && settings.notifyIftarEnabled) add(iftar, KIND_IFTAR, 0, 4)
+            for (p in settings.prayerAlerts) {
+                val minute = when (p) {
+                    PrayerAlert.TAHAJJUD -> PrayerComputer.tahajjud(date, settings)
+                    PrayerAlert.FAJR -> t.fajr
+                    PrayerAlert.DHUHR -> t.dhuhr
+                    PrayerAlert.ASR -> t.asr
+                    PrayerAlert.MAGHRIB -> if (fasting && settings.notifyIftarEnabled) continue else t.maghrib
+                    PrayerAlert.ISHA -> t.isha
+                }
+                add(minute, p.name, 0, if (p == PrayerAlert.TAHAJJUD) 0 else 4 + p.ordinal)
+            }
         }
         out.sortBy { it.at }
         return out
@@ -67,11 +81,13 @@ object Scheduler {
 
     fun scheduleNext(context: Context, settings: Settings) {
         Notifications.ensureChannels(context)
+        TodayWidget.refresh(context, settings)
         val am = context.getSystemService(AlarmManager::class.java) ?: return
-        val now = LocalDateTime.now()
         val zone = settings.zone
+        val now = LocalDateTime.now(zone)
         val today = LocalDate.now(zone)
         val items = plan(settings, today, now)
+        cancelStale(context, am, today, items.mapTo(HashSet()) { it.requestCode })
         // Cap what we arm per run; the window rolls forward on every open and every fire.
         var armed = 0
         for (p in items) {
@@ -98,17 +114,26 @@ object Scheduler {
         }
     }
 
+    private fun baseCode(date: LocalDate): Int = (date.toEpochDay() % 100000L).toInt() * 10
+
+    /** Drop alarms armed under older settings, or a switched-off alert would still ring. */
+    private fun cancelStale(context: Context, am: AlarmManager, today: LocalDate, keep: Set<Int>) {
+        for (i in 0 until HORIZON_DAYS) {
+            val base = baseCode(today.plusDays(i.toLong()))
+            for (slot in 0..9) {
+                if (base + slot in keep) continue
+                val old = PendingIntent.getBroadcast(
+                    context, base + slot, Intent(context, AlarmReceiver::class.java),
+                    PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+                ) ?: continue
+                am.cancel(old)
+                old.cancel()
+            }
+        }
+    }
+
     fun rescheduleFromSettings(context: Context) {
         val s = Store(context).load()
         scheduleNext(context, s)
-    }
-
-    /** Day-of-Ramadan label for the notification body, when today is in the month. */
-    fun dayLabel(settings: Settings): String {
-        val zone = settings.zone
-        val today = LocalDate.now(zone)
-        val month = Ramadan.monthOf(today, settings)
-        val day = Ramadan.dayOf(today, month.start)
-        return if (day != null) "Ramadan day $day" else "Ramadan"
     }
 }
