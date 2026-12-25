@@ -155,6 +155,9 @@ object HijriCalendar {
         return List(count) { month(y, m, s).also { val n = next(y, m); y = n.first; m = n.second } }
     }
 
+    /** The whole year, Muharram to Dhul Hijjah. */
+    fun year(year: Int, s: Settings): List<IslamicMonth> = (1..12).map { month(year, it, s) }
+
     /** Year and month running on [today], by this place's own starts. */
     fun current(s: Settings, today: LocalDate): Pair<Int, Int> {
         val h = HijrahDate.from(today.plusDays(6))

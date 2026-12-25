@@ -8,6 +8,7 @@ import android.os.Looper
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -50,19 +51,19 @@ class ScreenshotTest {
     private val outDir = File(System.getenv("JANTRI_SHOTS") ?: "build/screenshots")
     private val settings = Settings(ramadanStartOverride = "2026-02-19")
 
-    private fun shoot(name: String, content: @Composable () -> Unit) {
+    private fun shoot(name: String, dark: Boolean = false, content: @Composable () -> Unit) {
         // A blank screen, so nothing of the app's own can end up in the picture.
         val app = ApplicationProvider.getApplicationContext<Application>()
         shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(app, ComponentActivity::class.java))
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 activity.setContent {
-                    JantriTheme(dark = false) {
-                        Box(Modifier.fillMaxSize().padding(horizontal = 16.dp)) { content() }
+                    JantriTheme(dark = dark) {
+                        Box(Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.background).padding(horizontal = 16.dp)) { content() }
                     }
                 }
                 // The moon screen draws off the main thread; give it time to land.
-                repeat(60) {
+                repeat(110) {
                     shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50))
                     Thread.sleep(25)
                 }
@@ -147,11 +148,26 @@ class ScreenshotTest {
         SettingsScreen(settings = settings, onChange = {}, onRequestNotifications = {})
     }
 
-    private fun sky(name: String, at: LocalDateTime, s: Settings = settings) = shoot(name) { HomeScreen(s, {}, {}, clock = { at }, ticking = false) }
+    private fun sky(name: String, at: LocalDateTime, s: Settings = settings.copy(skyFromGround = true)) = shoot(name) { HomeScreen(s, {}, {}, clock = { at }, ticking = false) }
+
+    private fun space(name: String, at: LocalDateTime, s: Settings = settings) = shoot(name, dark = true) { HomeScreen(s, {}, {}, clock = { at }, ticking = false) }
+    @Test fun spaceDay() = space("20-space-noon", LocalDateTime.of(2026, 6, 20, 13, 0))
+    @Test fun spaceNight() = space("21-space-night", LocalDateTime.of(2026, 12, 25, 23, 50))
+    @Test fun spaceDusk() = space("22-space-dusk", LocalDateTime.of(2027, 2, 9, 18, 0))
+    @Test fun spaceSouth() = space("23-space-south", LocalDateTime.of(2026, 12, 21, 9, 0), Settings(lat = -33.87, lng = 151.21, zoneId = "Australia/Sydney", placeName = "Sydney"))
+
+    @Test @Config(qualifiers = "w411dp-h4200dp-xhdpi")
+    fun ramadanWhole() = shoot("24-ramadan-whole") { TableScreen(settings, {}, LocalDate.of(2026, 3, 13)) }
+
+    @Test @Config(qualifiers = "w411dp-h5200dp-xhdpi")
+    fun duasWhole() = shoot("25-duas-whole") { DuasScreen() }
+
+    @Test @Config(qualifiers = "w411dp-h5200dp-xhdpi")
+    fun duasDark() = shoot("26-duas-dark", dark = true) { DuasScreen() }
 
     @Test fun skyDawn() = sky("10-sky-dawn", LocalDateTime.of(2026, 12, 25, 6, 20))
     @Test fun skyNoon() = sky("11-sky-noon", LocalDateTime.of(2026, 6, 20, 13, 0))
     @Test fun skyDusk() = sky("12-sky-dusk", LocalDateTime.of(2027, 2, 9, 18, 24))
     @Test fun skyNight() = sky("13-sky-night", LocalDateTime.of(2026, 12, 25, 21, 40))
-    @Test fun skySouth() = sky("14-sky-south", LocalDateTime.of(2026, 12, 21, 9, 0), Settings(lat = -33.87, lng = 151.21, zoneId = "Australia/Sydney", placeName = "Sydney"))
+    @Test fun skySouth() = sky("14-sky-south", LocalDateTime.of(2026, 12, 21, 9, 0), Settings(lat = -33.87, lng = 151.21, zoneId = "Australia/Sydney", placeName = "Sydney", skyFromGround = true))
 }

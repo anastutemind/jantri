@@ -31,6 +31,9 @@ object MoonRender {
 
     fun earth(res: Resources): Bitmap = BitmapFactory.decodeResource(res, R.drawable.earth)
 
+    /** Pole to pole, for the globe. [earth] is the strip the visibility map uses. */
+    fun earthWhole(res: Resources): Bitmap = BitmapFactory.decodeResource(res, R.drawable.earth_whole)
+
     fun moonTexture(res: Resources): Bitmap = BitmapFactory.decodeResource(res, R.drawable.moon_surface)
 
     /** The visibility bands as a translucent layer the size of the map strip. */

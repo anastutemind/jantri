@@ -4,6 +4,10 @@ import android.Manifest
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.DisposableEffect
+import com.anaskhan.jantri.core.Look
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -67,8 +71,19 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val store = Store(this)
         setContent {
-            JantriTheme {
-                var settings by remember { mutableStateOf(store.load()) }
+            var settings by remember { mutableStateOf(store.load()) }
+            val dark = when (settings.look) {
+                Look.SYSTEM -> isSystemInDarkTheme()
+                Look.LIGHT -> false
+                Look.DARK -> true
+            }
+            // The clock and battery must stay readable whatever the phone itself is set to.
+            DisposableEffect(dark) {
+                val clear = android.graphics.Color.TRANSPARENT
+                enableEdgeToEdge(SystemBarStyle.auto(clear, clear) { dark }, SystemBarStyle.auto(clear, clear) { dark })
+                onDispose { }
+            }
+            JantriTheme(dark) {
                 var tab by rememberSaveable { mutableIntStateOf(0) }
 
                 val notifLauncher = rememberLauncherForActivityResult(
@@ -122,6 +137,7 @@ class MainActivity : ComponentActivity() {
                                     onOpenSettings = { tab = 4 },
                                     onOpenTable = { tab = 1 },
                                     onOpenMoon = { tab = 2 },
+                                    onChange = { update(it) },
                                 )
                             }
                             1 -> Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {

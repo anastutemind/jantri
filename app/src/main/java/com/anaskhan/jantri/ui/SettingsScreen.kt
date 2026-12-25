@@ -66,6 +66,14 @@ fun SettingsScreen(
     val exactOk = Scheduler.canScheduleExact(context)
 
     Column(Modifier.fillMaxWidth()) {
+        SectionCard(title = "Appearance") {
+            Text("Theme", style = MaterialTheme.typography.bodyLarge)
+            Spacer(Modifier.height(8.dp))
+            Choice(listOf("Phone's setting", "Light", "Dark"), settings.look.ordinal, Modifier.fillMaxWidth()) {
+                onChange(settings.copy(look = com.anaskhan.jantri.core.Look.entries[it]))
+            }
+        }
+
         SectionCard(title = "Location") {
             SettingRow(
                 title = settings.placeName,
@@ -144,6 +152,7 @@ fun SettingsScreen(
         ) {
             Stepper("Sehri safety margin", settings.sehriSafetyMin, { onChange(settings.copy(sehriSafetyMin = it)) }, -15..30)
             Stepper("Iftar safety margin", settings.iftarSafetyMin, { onChange(settings.copy(iftarSafetyMin = it)) }, -15..30)
+            Stepper("No prayer near sunrise and sunset", settings.sunMarginMin, { onChange(settings.copy(sunMarginMin = it)) }, 5..30)
             Spacer(Modifier.height(6.dp))
             Text("Fine adjustments per prayer", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Stepper("Fajr", settings.adjFajr, { onChange(settings.copy(adjFajr = it)) })
@@ -258,7 +267,7 @@ fun SettingsScreen(
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                "City coordinates: GeoNames (CC BY 4.0). Earth and Moon photographs: NASA Earth Observatory Blue Marble and NASA's Scientific Visualization Studio (LRO). Moon positions: Astronomy Engine (MIT). NASA does not endorse this app.",
+                "City coordinates: GeoNames (CC BY 4.0). Earth and Moon photographs: NASA Earth Observatory Blue Marble and NASA's Scientific Visualization Studio (LRO). Moon positions: Astronomy Engine (MIT). Arabic lettering: based on DigitalKhatt IndoPak, © Amine Anane and Tarteel Inc. (SIL Open Font License 1.1). NASA does not endorse this app.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
