@@ -1,6 +1,7 @@
 package com.anaskhan.jantri.core
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
@@ -18,6 +19,7 @@ object LocationHelper {
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
+    @SuppressLint("MissingPermission") // hasPermission is checked first
     fun lastKnown(context: Context): Location? {
         if (!hasPermission(context)) return null
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
@@ -27,6 +29,7 @@ object LocationHelper {
     }
 
     /** Requests a single fresh fix and calls back on the main thread; null when unavailable. */
+    @SuppressLint("MissingPermission") // hasPermission is checked first
     fun requestFix(context: Context, onResult: (Location?) -> Unit) {
         if (!hasPermission(context)) {
             onResult(null)

@@ -1,5 +1,6 @@
 package com.anaskhan.jantri.notify
 
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -63,6 +64,7 @@ object Notifications {
         )
     }
 
+    @SuppressLint("MissingPermission") // without permission the system refuses and nothing is shown
     fun post(context: Context, id: Int, channel: String, title: String, body: String, ring: Boolean = false) {
         val open = PendingIntent.getActivity(
             context, 0,

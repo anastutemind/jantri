@@ -64,26 +64,14 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
     val speaker = rememberSpeaker()
     val nowIn = todayDay?.let { Ashras.of(it) }
     var open by rememberSaveable(month.year) { mutableIntStateOf(nowIn?.number ?: 1) }
-    val full = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", java.util.Locale.ENGLISH)
 
     LazyColumn(Modifier.fillMaxWidth()) {
         item(key = "top") {
-            SectionCard(
-                title = "Ramadan ${month.year} AH",
-                subtitle = "Day 1: ${month.start.format(full)} · ${settings.placeName}",
-            ) {
-                if (todayDay != null) {
-                    val t = days[todayDay - 1].third
-                    Text("Day $todayDay, ${nowIn!!.number}${nth(nowIn.number)} ashra", style = MaterialTheme.typography.titleLarge)
-                    Text(
-                        "Sehri ends ${PrayerComputer.fmt(PrayerComputer.sehriEnd(t, settings), settings.use24Hour)}, iftar ${PrayerComputer.fmt(PrayerComputer.iftar(t, settings), settings.use24Hour)}",
-                        style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    val wait = java.time.temporal.ChronoUnit.DAYS.between(today, month.start)
-                    if (wait > 0) Text(if (wait == 1L) "Begins tomorrow" else "Begins in $wait days", style = MaterialTheme.typography.titleLarge)
-                }
-                Spacer(Modifier.height(4.dp))
+            Column {
+                RamadanHero(month.year, month.start, month.days, today, todayDay, settings.placeName, todayDay?.let { d ->
+                    val t = days[d - 1].third
+                    PrayerComputer.fmt(PrayerComputer.sehriEnd(t, settings), settings.use24Hour) to PrayerComputer.fmt(PrayerComputer.iftar(t, settings), settings.use24Hour)
+                })
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(onClick = onOpenSettings) { Text("Change start date") }
                     TextButton(onClick = {
@@ -136,7 +124,7 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
                         .clip(RoundedCornerShape(10.dp))
                         .background(
                             when {
-                                isToday -> JantriGold.copy(alpha = 0.22f)
+                                isToday -> MaterialTheme.colorScheme.secondaryContainer
                                 dayNo % 2 == 0 -> MaterialTheme.colorScheme.surface
                                 else -> MaterialTheme.colorScheme.background
                             }

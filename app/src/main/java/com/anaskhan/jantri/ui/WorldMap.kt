@@ -84,7 +84,7 @@ fun WorldMap(
             .fillMaxWidth()
             .aspectRatio(MAP_ASPECT)
             .clipToBounds()
-            .background(Color(0xFF050A14))
+            .background(LocalScene.current.chip)
             .semantics { contentDescription = description }
             .pointerInput(Unit) {
                 detectTapGestures(
