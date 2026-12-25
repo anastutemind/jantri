@@ -8,6 +8,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,7 +22,7 @@ import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.WbTwilight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -34,12 +36,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.anaskhan.jantri.core.Settings
 import com.anaskhan.jantri.core.Store
 import com.anaskhan.jantri.notify.Scheduler
@@ -50,6 +52,14 @@ import com.anaskhan.jantri.ui.MoonScreen
 import com.anaskhan.jantri.ui.SettingsScreen
 import com.anaskhan.jantri.ui.TableScreen
 
+private val tabs = listOf(
+    "Today" to Icons.Filled.WbTwilight,
+    "Ramadan" to Icons.Filled.TableChart,
+    "Moon" to Icons.Filled.DarkMode,
+    "Duas" to Icons.Filled.AutoStories,
+    "Settings" to Icons.Filled.Tune,
+)
+
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -59,7 +69,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             JantriTheme {
                 var settings by remember { mutableStateOf(store.load()) }
-                var tab by remember { mutableIntStateOf(0) }
+                var tab by rememberSaveable { mutableIntStateOf(0) }
 
                 val notifLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestPermission()
@@ -72,14 +82,10 @@ class MainActivity : ComponentActivity() {
                     Scheduler.scheduleNext(this@MainActivity, settings)
                 }
 
-                val lifecycleOwner = LocalLifecycleOwner.current
-                LaunchedEffect(lifecycleOwner) {
-                    val observer = LifecycleEventObserver { _, event ->
-                        if (event == Lifecycle.Event.ON_RESUME) {
-                            Scheduler.scheduleNext(this@MainActivity, settings)
-                        }
-                    }
-                    lifecycleOwner.lifecycle.addObserver(observer)
+                val current by rememberUpdatedState(settings)
+                LifecycleResumeEffect(Unit) {
+                    Scheduler.scheduleNext(this@MainActivity, current)
+                    onPauseOrDispose { }
                 }
 
                 fun update(newSettings: Settings) {
@@ -92,66 +98,30 @@ class MainActivity : ComponentActivity() {
                     containerColor = MaterialTheme.colorScheme.background,
                     bottomBar = {
                         NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                            NavigationBarItem(
-                                selected = tab == 0,
-                                onClick = { tab = 0 },
-                                icon = { Icon(Icons.Filled.DarkMode, contentDescription = null) },
-                                label = { Text("Today") },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                ),
-                            )
-                            NavigationBarItem(
-                                selected = tab == 1,
-                                onClick = { tab = 1 },
-                                icon = { Icon(Icons.Filled.TableChart, contentDescription = null) },
-                                label = { Text("Jantri") },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                ),
-                            )
-                            NavigationBarItem(
-                                selected = tab == 2,
-                                onClick = { tab = 2 },
-                                icon = { Icon(Icons.Filled.Visibility, contentDescription = null) },
-                                label = { Text("Moon") },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                ),
-                            )
-                            NavigationBarItem(
-                                selected = tab == 3,
-                                onClick = { tab = 3 },
-                                icon = { Icon(Icons.Filled.AutoStories, contentDescription = null) },
-                                label = { Text("Duas") },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                ),
-                            )
-                            NavigationBarItem(
-                                selected = tab == 4,
-                                onClick = { tab = 4 },
-                                icon = { Icon(Icons.Filled.Tune, contentDescription = null) },
-                                label = { Text("Timing") },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                ),
-                            )
+                            tabs.forEachIndexed { i, (label, icon) ->
+                                NavigationBarItem(
+                                    selected = tab == i,
+                                    onClick = { tab = i },
+                                    icon = { Icon(icon, contentDescription = null) },
+                                    label = { Text(label) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                    ),
+                                )
+                            }
                         }
                     },
                 ) { inner ->
                     Box(Modifier.fillMaxSize().padding(inner)) {
-                        when (tab) {
+                        Crossfade(tab, animationSpec = tween(220), label = "tab") { shown -> when (shown) {
                             0 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                                 HomeScreen(
                                     settings = settings,
                                     onOpenSettings = { tab = 4 },
                                     onOpenTable = { tab = 1 },
+                                    onOpenMoon = { tab = 2 },
                                 )
                             }
                             1 -> Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -160,9 +130,7 @@ class MainActivity : ComponentActivity() {
                             2 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                                 MoonScreen(
                                     settings = settings,
-                                    onUseRamadanStart = { date ->
-                                        update(settings.copy(ramadanStartOverride = date.toString()))
-                                    },
+                                    onChange = { update(it) },
                                 )
                             }
                             3 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
@@ -179,7 +147,7 @@ class MainActivity : ComponentActivity() {
                                     },
                                 )
                             }
-                        }
+                        } }
                     }
                 }
             }

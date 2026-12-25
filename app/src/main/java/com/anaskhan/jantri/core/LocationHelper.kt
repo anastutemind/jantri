@@ -12,6 +12,8 @@ import androidx.core.content.ContextCompat
 /** One-shot location fix using the platform LocationManager (no Play Services needed). */
 object LocationHelper {
 
+    private const val FRESH_MS = 30 * 60 * 1000L
+
     fun hasPermission(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -31,7 +33,7 @@ object LocationHelper {
             return
         }
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
-        lastKnown(context)?.let {
+        lastKnown(context)?.takeIf { System.currentTimeMillis() - it.time < FRESH_MS }?.let {
             onResult(it)
             return
         }
@@ -45,6 +47,7 @@ object LocationHelper {
             override fun onLocationChanged(location: Location) {
                 if (delivered) return
                 delivered = true
+                runCatching { lm.removeUpdates(this) }
                 handler.post { onResult(location) }
             }
 
@@ -63,7 +66,7 @@ object LocationHelper {
             if (!delivered) {
                 delivered = true
                 runCatching { lm.removeUpdates(listener) }
-                onResult(null)
+                onResult(lastKnown(context))
             } else {
                 runCatching { lm.removeUpdates(listener) }
             }

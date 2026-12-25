@@ -1,350 +1,690 @@
 package com.anaskhan.jantri.ui
 
-import android.graphics.BitmapFactory
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import com.anaskhan.jantri.core.Crescent
-import com.anaskhan.jantri.core.MoonMaps
-import com.anaskhan.jantri.core.Ramadan
+import com.anaskhan.jantri.core.EveningSky
+import com.anaskhan.jantri.core.HijriCalendar
+import com.anaskhan.jantri.core.IslamicMonth
+import com.anaskhan.jantri.core.MonthRule
+import com.anaskhan.jantri.core.MonthStep
+import com.anaskhan.jantri.core.PrayerComputer
 import com.anaskhan.jantri.core.Settings
+import com.anaskhan.jantri.core.shares
+import com.anaskhan.jantri.core.steps
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.time.LocalDate
-import java.time.chrono.HijrahDate
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.max
 
-private val dayName = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy")
-private val clockTime = DateTimeFormatter.ofPattern("h:mm a")
+private fun pattern(p: String) = DateTimeFormatter.ofPattern(p, Locale.ENGLISH)
+private val longDay = pattern("EEEE, d MMMM yyyy")
+private val midDay = pattern("EEE, d MMM yyyy")
+private val shortDay = pattern("EEE d MMM")
+private val tinyDay = pattern("d MMM yyyy")
 
-// The same four colours the bundled maps are drawn in.
-private val BandA = Color(0xFF1E7A3C)
-private val BandB = Color(0xFFC2185B)
-private val BandC = Color(0xFF1565C0)
-private val BandD = Color(0xFFC62828)
-private val BandNone = Color(0xFF8A8A80)
+private val Night = Color(0xFF070D1A)
+private val NightSoft = Color(0xFF101B30)
+private val Mist = Color(0xFFAEBBCB)
 
 internal fun bandColor(zone: Crescent.Zone): Color = when (zone) {
-    Crescent.Zone.A -> BandA
-    Crescent.Zone.B -> BandB
-    Crescent.Zone.C -> BandC
-    Crescent.Zone.D -> BandD
-    Crescent.Zone.NONE -> BandNone
+    Crescent.Zone.A -> Color(MoonRender.EYE)
+    Crescent.Zone.B -> Color(MoonRender.CLEAR)
+    Crescent.Zone.C -> Color(MoonRender.AID)
+    else -> Color(0xFF77839A)
 }
 
-private data class Event(val month: Int, val code: String, val label: String, val dayInMonth: Int)
+private fun bandName(zone: Crescent.Zone): String = when (zone) {
+    Crescent.Zone.A -> "Naked eye"
+    Crescent.Zone.B -> "Eye, if very clear"
+    Crescent.Zone.C -> "Telescope only"
+    else -> "Not visible"
+}
 
-private val events = listOf(
-    Event(9, "rmd", "Ramadan", 1),
-    Event(10, "shw", "Eid al-Fitr", 1),
-    Event(12, "zhj", "Eid al-Adha", 10),
-)
+private class NightMap(val sky: EveningSky, val bands: Bitmap, val shares: Map<Crescent.Zone, Double>)
 
 @Composable
 fun MoonScreen(
     settings: Settings,
     today: LocalDate = LocalDate.now(settings.zone),
-    onUseRamadanStart: (LocalDate) -> Unit = {},
+    onChange: (Settings) -> Unit = {},
 ) {
     val context = LocalContext.current
-    val zone = settings.zone
-    val hijriYear = Ramadan.hijriYearOf(today)
-    var eventIndex by remember { mutableIntStateOf(0) }
-
-    val outlooks = remember(hijriYear, settings.lat, settings.lng, settings.elevationMetres, settings.zoneId) {
-        events.map { ev ->
-            Crescent.outlook(
-                hijriYear = hijriYear,
-                hijriMonth = ev.month,
-                lat = settings.lat,
-                lng = settings.lng,
-                elevationMetres = settings.elevationMetres.toDouble(),
-                zone = zone,
-                today = today,
-            )
-        }
+    val months by produceState<List<IslamicMonth>?>(null, settings, today) {
+        value = withContext(Dispatchers.Default) { HijriCalendar.upcoming(settings, today) }
     }
-
-    val event = events[eventIndex]
-    val outlook = outlooks[eventIndex]
-    val firstOfMonth = outlook.firstDay
-    val festivalDate = when (event.month) {
-        12 -> firstOfMonth?.let { Crescent.eidAlAdha(it) }
-        else -> firstOfMonth
+    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+    var browsing by rememberSaveable { mutableStateOf(false) }
+    val list = months ?: run {
+        Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(24.dp)).background(Night).height(420.dp))
+        return
     }
-    val hijriLabel = "${event.dayInMonth} ${monthName(event.month)}"
-
-    val frames = remember(hijriYear, event.code) { MoonMaps.frames(context, hijriYear, event.code) }
-    val defaultIndex = remember(eventIndex, hijriYear, frames.size) {
-        val sighting = outlook.sightingEvening
-        val inFrames = frames.indexOfFirst { it.evening == sighting }
-        if (inFrames >= 0) inFrames else {
-            val inEvenings = outlook.evenings.indexOfFirst { it.date == sighting }
-            if (inEvenings >= 0) inEvenings else 0
-        }
-    }
-    var frameIndex by remember(eventIndex, hijriYear, defaultIndex) { mutableIntStateOf(defaultIndex) }
-    val selectedEvening = frames.getOrNull(frameIndex)?.evening
-        ?: outlook.evenings.getOrNull(frameIndex)?.date
-
-    val verdict = remember(selectedEvening, settings.lat, settings.lng, settings.zoneId) {
-        selectedEvening?.let {
-            Crescent.evening(settings.lat, settings.lng, settings.elevationMetres.toDouble(), it, zone)
-        } ?: outlook.evenings.firstOrNull()
-    }
+    val waited = list.filter { it.month in setOf(9, 10, 12) && !it.headline.date.isBefore(today) }
+        .distinctBy { it.month }
+    val month = list.firstOrNull { "${it.year}-${it.month}" == chosen } ?: waited.firstOrNull() ?: list.first()
 
     Column(Modifier.fillMaxWidth()) {
-        SectionCard(
-            title = "Moon sighting",
-            subtitle = "What the sky does over ${settings.placeName} on the evening before this month starts, and where the crescent can be seen at all.",
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                events.forEachIndexed { index, ev ->
-                    FilterChip(
-                        selected = index == eventIndex,
-                        onClick = { eventIndex = index },
-                        label = { Text(ev.label) },
-                    )
-                }
+            Pill(if (browsing) "Close" else "All 12 months", browsing) { browsing = !browsing }
+            waited.forEach { m ->
+                Pill(m.headline.title, m == month) { chosen = "${m.year}-${m.month}" }
             }
+            if (month !in waited) Pill(month.name, true) {}
+        }
+        AnimatedVisibility(browsing) {
+            MonthGrid(list.distinctBy { it.month }, month) { chosen = "${it.year}-${it.month}"; browsing = false }
+        }
 
-            Spacer(Modifier.height(16.dp))
-            Text(
-                "$hijriLabel $hijriYear AH",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                festivalDate?.format(dayName) ?: "No sighting evening at this latitude",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Spacer(Modifier.height(8.dp))
-            Chip("Expected", color = MaterialTheme.colorScheme.secondaryContainer, textColor = MaterialTheme.colorScheme.onSecondaryContainer)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "Calculated from the crescent. Not an announcement: keep it as expected until the local committee speaks.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            val ummAlQura = runCatching {
-                LocalDate.from(HijrahDate.of(hijriYear, event.month, event.dayInMonth))
-            }.getOrNull()
-            if (ummAlQura != null) {
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    "Umm al-Qura calendar says ${ummAlQura.format(dayName)}" +
-                        if (festivalDate != null && festivalDate != ummAlQura) " (a day apart)" else "",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+        val evenings = month.evenings
+        var picked by remember(month.year, month.month) {
+            mutableIntStateOf(evenings.indexOf(month.calculated.minusDays(1)).coerceAtLeast(0))
+        }
+        val date = evenings[picked]
+        val here by produceState<List<Crescent.Evening>>(emptyList(), evenings, settings.lat, settings.lng, settings.zoneId) {
+            value = withContext(Dispatchers.Default) {
+                evenings.map { Crescent.evening(settings.lat, settings.lng, 0.0, it, settings.zone) }
+            }
+        }
+        val evening = here.getOrNull(picked)?.takeIf { it.date == date }
+        val texture by produceState<Bitmap?>(null) {
+            value = withContext(Dispatchers.IO) { MoonRender.moonTexture(context.resources) }
+        }
+        val disc by produceState<Bitmap?>(null, texture, evening) {
+            val t = texture; val e = evening
+            if (t != null && e != null) value = withContext(Dispatchers.Default) {
+                MoonRender.disc(t, 560, e.skyElongation, e.northAngle, e.limbAngle)
             }
         }
 
-        if (frames.isNotEmpty()) {
-            SectionCard(title = "Where it can be seen") {
-                val frame = frames[frameIndex.coerceIn(0, frames.lastIndex)]
-                val bitmap = remember(frame.file) {
-                    runCatching {
-                        context.assets.open("moon/${frame.file}").use { BitmapFactory.decodeStream(it) }
-                    }.getOrNull()
-                }
-                if (bitmap != null) {
-                    Image(
-                        bitmap = bitmap.asImageBitmap(),
-                        contentDescription = "Crescent visibility for the evening of ${frame.evening}",
-                        contentScale = ContentScale.FillWidth,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
-                    )
-                } else {
-                    Text("Map asset missing: ${frame.file}", style = MaterialTheme.typography.bodySmall)
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "Evening of ${frame.evening.format(dayName)}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (frames.size > 1) {
-                        TextButton(onClick = { frameIndex = (frameIndex - 1 + frames.size) % frames.size }) { Text("Prev") }
-                        Text(
-                            "${frameIndex + 1}/${frames.size}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        TextButton(onClick = { frameIndex = (frameIndex + 1) % frames.size }) { Text("Next") }
-                    }
-                }
-                val shares = frame.shares
-                if (shares.isNotEmpty()) {
-                    val a = shares["A"] ?: 0.0
-                    val b = shares["B"] ?: 0.0
-                    val c = shares["C"] ?: 0.0
-                    val d = shares["D"] ?: 0.0
-                    Text(
-                        "By this criterion the crescent is easy to see from %.0f%% of the globe, marginal from %.0f%%, optical aid only from %.0f%%, and impossible from %.0f%%.".format(a, b, c, d),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                BandRow(BandA, "A", "Easily visible with the naked eye")
-                BandRow(BandB, "B", "Visible with optical aid, and possibly then by eye")
-                BandRow(BandC, "C", "Binoculars or telescope only")
-                BandRow(BandD, "D", "Not visible, even with optical aid")
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    "Odeh criterion, drawn from Astronomy Engine. No image from any moonsighting site is used.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+        MonthHero(settings, month, today, disc)
+        Spacer(Modifier.height(12.dp))
+        MapCard(context, settings, month, evenings, here, picked) { picked = it }
+        Spacer(Modifier.height(6.dp))
+        val duskDisc by produceState<Bitmap?>(null, texture, evening) {
+            val t = texture; val e = evening
+            if (t != null && e != null) value = withContext(Dispatchers.Default) {
+                MoonRender.disc(t, 200, e.skyElongation, e.northAngle, e.limbAngle, twilight = true)
             }
         }
-
-        verdict?.let { v ->
-            SectionCard(title = "From ${settings.placeName}") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(bandColor(v.zone)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(v.zone.letter, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                    }
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(verdictHeadline(v), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "Evening of ${v.date.format(dayName)}" +
-                                (v.sunset?.let { ", sunset ${it.format(clockTime)}" } ?: ""),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(14.dp))
-                Stat("Moon height at sunset", "%.1f°".format(v.moonAltitude))
-                Stat("Arc of vision (ARCV)", "%.1f°".format(v.arcv))
-                Stat("Distance from the sun", "%.1f°".format(v.elongation))
-                Stat("Crescent width", "%.2f′".format(v.widthArcMin))
-                Stat("Odeh V", "%.2f".format(v.v))
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    verdictAdvice(v),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-
-        if (event.month == 9 && firstOfMonth != null) {
-            val already = settings.ramadanStartOverride == firstOfMonth.toString()
-            SectionCard(title = "Use this date") {
-                Text(
-                    if (already) "Ramadan already starts on ${firstOfMonth.format(dayName)} in the app."
-                    else "Set ${firstOfMonth.format(dayName)} as Ramadan day 1, and every row, countdown and alert follows it until the announcement changes it.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = { onUseRamadanStart(firstOfMonth) },
-                    enabled = !already,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(if (already) "Already day 1" else "Make this Ramadan day 1")
-                }
-            }
-        }
-
+        if (evening != null) SkyCard(settings, evening, duskDisc)
+        AdjustCard(settings, month, onChange)
+        MonthsCard(settings, list, month, today) { chosen = "${it.year}-${it.month}" }
+        RulesCard(settings, onChange)
         Spacer(Modifier.height(24.dp))
     }
 }
 
 @Composable
-private fun BandRow(color: Color, letter: String, text: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-        // Legend swatches stay at full strength: the map shows the same hue at 45% over
-        // the basemap, and a washed chip would make four similar tints hard to tell apart
-        // in a key this small.
-        Box(Modifier.size(14.dp).clip(RoundedCornerShape(4.dp)).background(color))
-        Spacer(Modifier.width(10.dp))
-        Text(letter, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(18.dp))
-        Text(text, style = MaterialTheme.typography.bodySmall)
+private fun Pill(text: String, selected: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .clip(CircleShape)
+            .background(if (selected) scheme.primary else scheme.surface)
+            .clickable(role = Role.Tab, onClick = onClick)
+            .semantics { this.selected = selected }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    ) {
+        Text(text, style = MaterialTheme.typography.labelLarge, color = if (selected) scheme.onPrimary else scheme.onSurface)
+    }
+}
+
+/** The answer first: which day, how far off, and when to go outside. */
+@Composable
+private fun MonthHero(s: Settings, m: IslamicMonth, today: LocalDate, disc: Bitmap?) {
+    val day = m.headline
+    val away = ChronoUnit.DAYS.between(today, day.date)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(Brush.verticalGradient(listOf(Night, NightSoft, Color(0xFF16273C))))
+            .padding(20.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("${day.hijriDay} ${m.name} ${m.year}", style = MaterialTheme.typography.bodyMedium, color = Mist)
+                Text(day.title, style = MaterialTheme.typography.displaySmall, color = Color.White)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    when {
+                        away > 1 -> "in $away days"
+                        away == 1L -> "tomorrow"
+                        away == 0L -> "today"
+                        else -> "${-away} days ago"
+                    },
+                    style = MaterialTheme.typography.titleMedium, color = JantriGoldLight,
+                )
+            }
+            Box(Modifier.size(112.dp)) {
+                Crossfade(disc, animationSpec = tween(500), label = "moon") { b ->
+                    if (b != null) Image(b.asImageBitmap(), "The moon as it will look that evening", Modifier.size(112.dp))
+                }
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        Text(day.date.format(longDay), style = MaterialTheme.typography.titleLarge, color = Color.White)
+        Text(
+            if (m.shift == 0) "Expected, until your local committee announces it" else "Set by you, ${dayCount(m.shift)} from the calculation",
+            style = MaterialTheme.typography.bodyMedium, color = Mist,
+        )
+        Spacer(Modifier.height(16.dp))
+        val steps = m.steps(s)
+        steps.forEachIndexed { i, step ->
+            StepLine(step, s, first = i == 0, last = i == steps.lastIndex, past = step.at.toLocalDate().isBefore(today))
+        }
+        if (m.shift == 0) certainty(m, s)?.let {
+            Spacer(Modifier.height(12.dp))
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = Color.White)
+        }
+    }
+}
+
+/** One stop on the way from new moon to the day itself, joined to its neighbours by a line. */
+@Composable
+private fun StepLine(step: MonthStep, s: Settings, first: Boolean, last: Boolean, past: Boolean) {
+    Row(
+        Modifier.fillMaxWidth().drawBehind {
+            val x = 5.dp.toPx(); val y = size.height / 2
+            val line = Color.White.copy(alpha = 0.25f)
+            if (!first) drawLine(line, Offset(x, 0f), Offset(x, y - x), 1.5.dp.toPx())
+            if (!last) drawLine(line, Offset(x, y + x), Offset(x, size.height), 1.5.dp.toPx())
+            drawCircle(if (past) Mist.copy(alpha = 0.5f) else JantriGoldLight, 4.dp.toPx(), Offset(x, y))
+        }.padding(start = 22.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(step.label, style = MaterialTheme.typography.bodyMedium, color = Mist, modifier = Modifier.weight(1f))
+        Text(
+            step.at.format(shortDay) + if (step.timed) ", ${clock(step.at, s)}" else "",
+            style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Color.White,
+        )
+    }
+}
+
+/** Every month at once, so none is hidden off the edge of a scrolling row. */
+@Composable
+private fun MonthGrid(list: List<IslamicMonth>, selected: IslamicMonth, onPick: (IslamicMonth) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        list.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { m ->
+                    val on = m.month == selected.month && m.year == selected.year
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                            .background(if (on) scheme.primary else scheme.surface)
+                            .clickable(role = Role.Button) { onPick(m) }
+                            .semantics { this.selected = on }
+                            .padding(horizontal = 9.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            m.name, style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp, letterSpacing = 0.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            color = if (on) scheme.onPrimary else scheme.onSurface,
+                        )
+                        Text(
+                            m.start.format(tinyDay), style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                            color = if (on) scheme.onPrimary.copy(alpha = 0.8f) else scheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+/** What is certain and what is left to the sky, in one or two sentences. */
+private fun certainty(m: IslamicMonth, s: Settings): String? {
+    if (s.monthRule == MonthRule.UMM_AL_QURA) return "From the printed Saudi calendar, which does not wait for a sighting."
+    val seen = m.sighting ?: return null
+    val earlier = m.before
+    val sure = when (earlier?.zone) {
+        Crescent.Zone.D, Crescent.Zone.NONE ->
+            "On ${earlier.date.format(shortDay)} the moon cannot be seen from ${s.placeName}, even with a telescope. "
+        Crescent.Zone.C -> "On ${earlier.date.format(shortDay)} only a telescope could find it from ${s.placeName}. "
+        else -> ""
+    }
+    val then = when (seen.zone) {
+        Crescent.Zone.A -> "On ${seen.date.format(shortDay)} it should be easy to see if the sky is clear."
+        Crescent.Zone.B -> "On ${seen.date.format(shortDay)} it needs a very clear sky, so the month could begin a day later."
+        else -> "On ${seen.date.format(shortDay)} it needs a telescope, so many places may begin a day later."
+    }
+    return sure + then
+}
+
+@Composable
+private fun MapCard(
+    context: Context, s: Settings, m: IslamicMonth, evenings: List<LocalDate>,
+    here: List<Crescent.Evening>, picked: Int, onPick: (Int) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val earth by produceState<Bitmap?>(null) {
+        value = withContext(Dispatchers.IO) { MoonRender.earth(context.resources) }
+    }
+    val maps by produceState<List<NightMap>>(emptyList(), evenings) {
+        value = emptyList()
+        for (d in evenings) {
+            val next = withContext(Dispatchers.Default) {
+                val sky = EveningSky(d)
+                val field = sky.field()
+                NightMap(sky, MoonRender.bands(field, 1080), shares(field))
+            }
+            value = value + next
+        }
+    }
+    var spot by remember { mutableStateOf<Offset?>(null) }
+    val map = maps.getOrNull(picked)
+
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Night)) {
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 14.dp)) {
+            Text("Where the moon can be seen", style = MaterialTheme.typography.titleLarge, color = Color.White)
+            Text("Three evenings around the new moon, at each place's own sunset", style = MaterialTheme.typography.bodyMedium, color = Mist)
+        }
+        WorldMap(
+            earth = earth, bands = map?.bands,
+            home = MapPlace(s.placeName.substringBefore(','), s.lat, s.lng), picked = spot,
+            description = "World map of crescent visibility on ${evenings[picked].format(longDay)}",
+            onPick = { lat, lng -> spot = Offset(lng.toFloat(), lat.toFloat()) },
+        )
+        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            evenings.forEachIndexed { i, d ->
+                EveningTab(i, d, here.getOrNull(i), earth, maps.getOrNull(i)?.bands, i == picked, Modifier.weight(1f)) { onPick(i) }
+            }
+        }
+        Column(Modifier.padding(horizontal = 20.dp)) {
+            val sharesNow = map?.shares
+            LegendRow(Crescent.Zone.A, "Naked eye", "Easy to see in a clear sky", sharesNow)
+            LegendRow(Crescent.Zone.B, "Eye, if very clear", "Find it with binoculars first", sharesNow)
+            LegendRow(Crescent.Zone.C, "Telescope only", "Not by eye", sharesNow)
+            LegendRow(Crescent.Zone.D, "Not visible", "Not even with a telescope", sharesNow)
+            Spacer(Modifier.height(8.dp))
+            AnimatedContent(spot to map, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "spot") { (at, on) ->
+                Text(
+                    if (at == null || on == null) "Tap anywhere on the map for that place. Pinch or double tap to zoom."
+                    else {
+                        val p = on.sky.point(at.y.toDouble(), at.x.toDouble())
+                        val where = nearest(at) ?: coordinates(at)
+                        if (p == null) "$where: the sun does not set that day."
+                        else "$where: ${bandName(p.zone).lowercase()}" +
+                            if (p.lagHours > 0 && p.ageHours > 0) ", moon sets ${Math.round(p.lagHours * 60)} min after the sun" else ""
+                    },
+                    style = MaterialTheme.typography.bodyMedium, color = Color.White,
+                )
+            }
+            Text(
+                "Calculated from the positions of the sun and moon with the Odeh criterion. Cloud, dust and haze can still hide it.",
+                style = MaterialTheme.typography.bodySmall, color = Mist, modifier = Modifier.padding(top = 8.dp),
+            )
+            TextButton(
+                enabled = earth != null && map != null,
+                onClick = {
+                    val e = earth; val b = map
+                    if (e != null && b != null) scope.launch {
+                        runCatching { shareMap(context, e, b.bands, m, evenings[picked]) }
+                    }
+                },
+                modifier = Modifier.padding(vertical = 4.dp),
+            ) { Text("Share this map", color = JantriGoldLight) }
+        }
+    }
+}
+
+@Composable
+private fun EveningTab(
+    index: Int, date: LocalDate, local: Crescent.Evening?, earth: Bitmap?, bands: Bitmap?,
+    selected: Boolean, modifier: Modifier, onClick: () -> Unit,
+) {
+    Column(
+        modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected) Color(0xFF22334E) else NightSoft)
+            .border(1.5.dp, if (selected) JantriGoldLight else Color.Transparent, RoundedCornerShape(14.dp))
+            .clickable(role = Role.Tab, onClick = onClick)
+            .semantics { this.selected = selected },
+    ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(MAP_ASPECT)) {
+            for (b in listOf(earth, bands)) if (b != null) {
+                Image(remember(b) { b.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+            }
+        }
+        Column(Modifier.padding(10.dp)) {
+            Text("Evening ${index + 1}", style = MaterialTheme.typography.labelSmall, color = Mist)
+            Text(date.format(shortDay), style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1)
+            if (local != null) Text(
+                bandName(local.zone), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
+                color = if (local.zone.withAid) bandColor(local.zone) else Mist, minLines = 2,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LegendRow(zone: Crescent.Zone, title: String, detail: String, shares: Map<Crescent.Zone, Double>?) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(16.dp).clip(RoundedCornerShape(5.dp))
+                .background(if (zone == Crescent.Zone.D) Color(0xFF1B2538) else bandColor(zone))
+                .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(5.dp)),
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium, color = Color.White)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = Mist)
+        }
+        if (shares != null) {
+            val pct = shares[zone] ?: 0.0
+            Text(
+                if (pct > 0 && pct < 1) "<1%" else "${Math.round(pct)}%",
+                style = MaterialTheme.typography.titleMedium, color = Color.White,
+            )
+        }
+    }
+}
+
+/** The western sky from the user's own place: which way to face and how high to look. */
+@Composable
+private fun SkyCard(s: Settings, e: Crescent.Evening, disc: Bitmap?) {
+    SectionCard(title = "From ${s.placeName}") {
+        Text("${bandName(e.zone)} on ${e.date.format(shortDay)}", style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(4.dp))
+        Text(advice(e, s), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val sunset = e.sunset
+        if (sunset == null || e.moonSetsFirst || e.moonAltitude <= 0) return@SectionCard
+        Spacer(Modifier.height(14.dp))
+        SkyView(e, disc)
+        Spacer(Modifier.height(12.dp))
+        Stat("Sunset", clock(sunset, s))
+        e.bestTime?.let { Stat("Best time to look", clock(it, s)) }
+        Stat("Moon sets", clock(sunset.plusMinutes(Math.round(e.lagMinutes)), s))
+        Stat("Height at sunset", String.format(Locale.ENGLISH, "%.1f°", e.moonAltitude))
+        Stat("Direction", "${compass(e.moonAzimuth)}, ${Math.round(e.moonAzimuth)}°")
+        Stat("Age of the moon", String.format(Locale.ENGLISH, "%.0f hours", e.ageHours))
+        Stat("Lit", String.format(Locale.ENGLISH, "%.1f%%", e.illumination * 100))
+    }
+}
+
+@Composable
+private fun SkyView(e: Crescent.Evening, disc: Bitmap?) {
+    val measurer = rememberTextMeasurer()
+    val top = max(20.0, e.moonAltitude + 7)
+    val span = max(36.0, abs(turn(e.sunAzimuth, e.moonAzimuth)) + 24)
+    val mid = e.sunAzimuth + turn(e.sunAzimuth, e.moonAzimuth) / 2
+    val image = remember(disc) { disc?.asImageBitmap() }
+    Canvas(
+        Modifier.fillMaxWidth().height(210.dp).clip(RoundedCornerShape(16.dp)).semantics {
+            contentDescription = "The moon is ${Math.round(e.moonAltitude)} degrees above the horizon to the ${compass(e.moonAzimuth)} at sunset"
+        },
+    ) {
+        val ground = size.height * 0.86f
+        fun x(az: Double) = (size.width * (0.5 + turn(mid, az) / span)).toFloat()
+        fun y(alt: Double) = (ground * (1 - alt / top)).toFloat()
+        drawRect(
+            Brush.verticalGradient(
+                0f to Color(0xFF14264A), 0.45f to Color(0xFF3F5A86), 0.72f to Color(0xFFB08A83),
+                0.90f to Color(0xFFE9A765), 1f to Color(0xFFF6C37A), endY = ground,
+            ),
+            size = Size(size.width, ground),
+        )
+        val sun = Offset(x(e.sunAzimuth), ground)
+        clipRect(bottom = ground) {
+            drawCircle(
+                Brush.radialGradient(listOf(Color(0xB3FFE3A6), Color(0x00FFC46B)), sun, size.width * 0.42f),
+                size.width * 0.42f, sun,
+            )
+        }
+        val style = TextStyle(color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
+        var alt = 5.0
+        while (alt < top - 1) {
+            drawLine(Color.White.copy(alpha = 0.16f), Offset(0f, y(alt)), Offset(size.width, y(alt)), 1.dp.toPx())
+            drawText(measurer.measure("${alt.toInt()}°", style), topLeft = Offset(8.dp.toPx(), y(alt) - 16.sp.toPx()))
+            alt += if (top > 40) 10.0 else 5.0
+        }
+        drawRect(
+            Brush.verticalGradient(listOf(Color(0xFF2A2224), Color(0xFF120F14)), ground, size.height),
+            Offset(0f, ground), Size(size.width, size.height - ground),
+        )
+        for (az in listOf(225.0, 247.5, 270.0, 292.5, 315.0)) {
+            if (abs(turn(mid, az)) > span / 2 - 2) continue
+            val t = measurer.measure(compass(az), style.copy(fontWeight = FontWeight.SemiBold))
+            drawText(t, topLeft = Offset(x(az) - t.size.width / 2f, ground + 6.dp.toPx()))
+        }
+        if (image != null) {
+            val r = 25.dp.toPx()
+            val c = Offset(x(e.moonAzimuth), y(e.moonAltitude))
+            drawImage(
+                image, dstOffset = IntOffset((c.x - r).toInt(), (c.y - r).toInt()),
+                dstSize = IntSize((2 * r).toInt(), (2 * r).toInt()),
+            )
+        }
+    }
+    Text(
+        "The sky at sunset. The moon is drawn much larger than it looks.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 6.dp),
+    )
+}
+
+@Composable
+private fun AdjustCard(s: Settings, m: IslamicMonth, onChange: (Settings) -> Unit) {
+    SectionCard(
+        title = "Announced on another day?",
+        subtitle = "Move ${m.name} to the day your masjid announces." +
+            if (m.month == 9) " The timetable and alerts move with it." else "",
+    ) {
+        Stepper(
+            "First day", m.shift, { onChange(HijriCalendar.shifted(s, m.year, m.month, it)) },
+            range = -HijriCalendar.MAX_SHIFT..HijriCalendar.MAX_SHIFT, suffix = if (abs(m.shift) == 1) "day" else "days",
+        )
+        Text(m.start.format(longDay), style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+@Composable
+private fun MonthsCard(s: Settings, list: List<IslamicMonth>, selected: IslamicMonth, today: LocalDate, onPick: (IslamicMonth) -> Unit) {
+    SectionCard(
+        title = "Every Islamic month",
+        subtitle = "Each one begins at maghrib on the evening its moon is seen. Tap a month to see its map.",
+    ) {
+        list.forEachIndexed { i, m ->
+            if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (m == selected) JantriGold.copy(alpha = 0.12f) else Color.Transparent)
+                    .clickable { onPick(m) }
+                    .padding(horizontal = 6.dp, vertical = 12.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("${m.name} ${m.year}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(m.start.format(midDay), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                }
+                Text(
+                    (if (m.start.isAfter(today)) "Moon on ${m.lookOn.format(shortDay)}, begins ${PrayerComputer.fmt(m.opensAt, s.use24Hour)}" else "This month") +
+                        " · ${m.days} days" + if (m.shift != 0) " · moved ${dayCount(m.shift)}" else "",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                m.keyDays.filter { it.hijriDay > 1 || it.title.startsWith("Eid") }.forEach { k ->
+                    Text(
+                        "${k.title}: " + if (k.night) "night of ${k.date.minusDays(1).format(shortDay)}" else k.date.format(shortDay),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        }
+        Text(
+            "Hajj and the Day of Arafah in Makkah follow the Saudi announcement, which can differ from your local date.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+    }
+}
+
+@Composable
+private fun RulesCard(s: Settings, onChange: (Settings) -> Unit) {
+    SectionCard(title = "How a month is decided", subtitle = "Communities differ. Choose the one yours follows.") {
+        MonthRule.entries.forEach { r ->
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(role = Role.RadioButton) { onChange(s.copy(monthRule = r)) }.padding(vertical = 8.dp),
+            ) {
+                androidx.compose.material3.RadioButton(selected = s.monthRule == r, onClick = null)
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(r.label, style = MaterialTheme.typography.bodyLarge)
+                    Text(r.detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
     }
 }
 
 @Composable
 private fun Stat(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
         Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
     }
 }
 
-private fun verdictHeadline(v: Crescent.Evening): String = when {
-    v.moonSetsFirst -> "The moon sets before the sun"
-    v.conjunctionAfterSunset -> "The new moon has not happened yet"
-    else -> when (v.zone) {
-        Crescent.Zone.A -> "Plainly visible"
-        Crescent.Zone.B -> "Visible, but hard"
-        Crescent.Zone.C -> "Binoculars or a telescope"
-        Crescent.Zone.D -> "Not visible"
-        Crescent.Zone.NONE -> "Nothing to see"
+private fun advice(e: Crescent.Evening, s: Settings): String = when {
+    e.sunset == null -> "The sun does not set here that day, so there is no evening to look in."
+    e.conjunctionAfterSunset -> "The new moon comes after sunset, so there is no crescent yet."
+    e.moonSetsFirst -> "The moon goes down before the sun, so there is nothing to look for."
+    e.zone == Crescent.Zone.A -> "Face ${compass(e.moonAzimuth)} from about ${clock(e.bestTime!!, s)}. With a clear horizon you should find it without help."
+    e.zone == Crescent.Zone.B -> "Face ${compass(e.moonAzimuth)} around ${clock(e.bestTime!!, s)}. Find it with binoculars first, then try by eye."
+    e.zone == Crescent.Zone.C -> "Only a telescope or good binoculars could find it, low in the ${compass(e.moonAzimuth)} around ${clock(e.bestTime!!, s)}."
+    else -> "The moon is too close to the sun. No one here can see it, even with a telescope."
+}
+
+private fun clock(t: ZonedDateTime, s: Settings) = PrayerComputer.fmt(t.plusSeconds(30).let { it.hour * 60 + it.minute }, s.use24Hour)
+private fun dayCount(n: Int) = "${if (n > 0) "+" else ""}$n ${if (abs(n) == 1) "day" else "days"}"
+private fun turn(from: Double, to: Double): Double = ((to - from + 540) % 360) - 180
+
+private fun compass(az: Double): String {
+    val names = listOf(
+        "north", "north-northeast", "northeast", "east-northeast", "east", "east-southeast", "southeast", "south-southeast",
+        "south", "south-southwest", "southwest", "west-southwest", "west", "west-northwest", "northwest", "north-northwest",
+    )
+    return names[(Math.round(az / 22.5).toInt() % 16 + 16) % 16]
+}
+
+private fun nearest(at: Offset): String? = worldPlaces.minByOrNull { gap(it, at) }?.takeIf { gap(it, at) < 3.5 }?.let { "Near ${it.name}" }
+private fun gap(p: MapPlace, at: Offset) = kotlin.math.hypot(p.lat - at.y, p.lng - at.x)
+private fun coordinates(at: Offset) = String.format(
+    Locale.ENGLISH, "%.0f°%s, %.0f°%s", abs(at.y), if (at.y < 0) "S" else "N", abs(at.x), if (at.x < 0) "W" else "E",
+)
+
+/** A single picture with the date and key on it, so it still makes sense once forwarded. */
+private suspend fun shareMap(context: Context, earth: Bitmap, bands: Bitmap, m: IslamicMonth, date: LocalDate) {
+    val file = withContext(Dispatchers.IO) {
+        val w = 1600; val h = (w / MAP_ASPECT).toInt(); val head = 150; val foot = 130
+        val out = Bitmap.createBitmap(w, head + h + foot, Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(out)
+        c.drawColor(0xFF070D1A.toInt())
+        val smooth = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+        val box = android.graphics.Rect(0, head, w, head + h)
+        c.drawBitmap(earth, null, box, smooth); c.drawBitmap(bands, null, box, smooth)
+        fun text(t: String, x: Float, y: Float, size: Float, color: Int, bold: Boolean = false) = c.drawText(
+            t, x, y,
+            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = size; this.color = color; isFakeBoldText = bold },
+        )
+        text("${m.name} ${m.year}: moon on the evening of ${date.format(longDay)}", 40f, 66f, 44f, -1, true)
+        text("Calculated visibility at each place's own sunset. Not an announcement.", 40f, 118f, 30f, 0xFFAEBBCB.toInt())
+        var x = 40f
+        for (z in listOf(Crescent.Zone.A, Crescent.Zone.B, Crescent.Zone.C, Crescent.Zone.D)) {
+            val y = head + h + 48f
+            val fill = android.graphics.Paint().apply {
+                color = when (z) { Crescent.Zone.A -> MoonRender.EYE; Crescent.Zone.B -> MoonRender.CLEAR; Crescent.Zone.C -> MoonRender.AID; else -> 0xFF35425A.toInt() }
+            }
+            c.drawRect(x, y - 24, x + 28, y + 4, fill)
+            text(bandName(z), x + 42, y, 30f, -1)
+            x += 380f
+        }
+        text("Jantri · Odeh criterion · Earth: NASA Blue Marble", 40f, head + h + 104f, 26f, 0xFFAEBBCB.toInt())
+        File(context.cacheDir, "share").apply { mkdirs() }.resolve("moon-$date.jpg").also { f ->
+            f.outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        }
     }
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.share", file)
+    val send = Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, uri)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    context.startActivity(Intent.createChooser(send, "Share moon map"))
 }
-
-private fun verdictAdvice(v: Crescent.Evening): String = when {
-    v.moonSetsFirst -> "None of the month's first evenings can be seen from here, so the local sighting will land a day later than a place further west."
-    v.conjunctionAfterSunset -> "This evening is still before the new moon, so no crescent exists yet."
-    v.zone == Crescent.Zone.A -> "Anyone with a clear western horizon should find it without help."
-    v.zone == Crescent.Zone.B -> "Look with binoculars first; with a very clear sky an experienced eye can find it."
-    v.zone == Crescent.Zone.C -> "Only with binoculars or a telescope, and only with a clean horizon."
-    else -> "No sighting is possible here this evening, even with optical aid."
-}
-
-private fun monthName(hijriMonth: Int): String = listOf(
-    "Muharram", "Safar", "Rabi al-Awwal", "Rabi al-Thani", "Jumada al-Awwal",
-    "Jumada al-Thani", "Rajab", "Shaban", "Ramadan", "Shawwal", "Dhul Qadah", "Dhul Hijjah",
-).getOrElse(hijriMonth - 1) { "Month $hijriMonth" }

@@ -13,11 +13,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,7 +33,7 @@ import com.anaskhan.jantri.core.Settings
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-private val rowDate = DateTimeFormatter.ofPattern("d MMM")
+private val rowDate = DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ENGLISH)
 
 /** The printed sheet, rebuilt for the real sighting date and for this exact location. */
 @Composable
@@ -39,16 +41,16 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
     val context = LocalContext.current
     val today = todayOverride ?: LocalDate.now(settings.zone)
     val month = Ramadan.monthOf(today, settings)
-    val days = (0 until month.days).map { i ->
+    val days = remember(month, settings) { (0 until month.days).map { i ->
         val date = month.start.plusDays(i.toLong())
         Triple(i + 1, date, PrayerComputer.compute(date, settings))
-    }
+    } }
     val todayDay = Ramadan.dayOf(today, month.start)
 
     Column(Modifier.fillMaxWidth()) {
         SectionCard(
             title = "Ramadan ${month.year} AH",
-            subtitle = "Day 1: ${month.start.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy"))} · ${settings.placeName}",
+            subtitle = "Day 1: ${month.start.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", java.util.Locale.ENGLISH))} · ${settings.placeName}",
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = onOpenSettings) { Text("Change start date") }
@@ -56,7 +58,7 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
                     val text = buildString {
                         appendLine("RAMADAN ${month.year} AH · ${settings.placeName}")
                         appendLine("Day 1: ${month.start}")
-                        appendLine("Day | Date | Sehri | Iftar")
+                        appendLine("Day | Date | Sehri ends | Iftar")
                         days.forEach { (d, date, t) ->
                             appendLine(
                                 "$d | ${date.format(rowDate)} | " +
@@ -65,7 +67,7 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
                             )
                         }
                         appendLine("Calculated on-device with Jantri (Fajr ${settings.fajrAngle}°, " +
-                            "Isha ${settings.ishaAngle ?: 90}°). Moon sighting may shift the start by a day.")
+                            "Isha ${settings.ishaAngle?.let { "$it°" } ?: "${settings.method.ishaMinutes ?: 90} min after maghrib"}). Moon sighting may shift the start by a day.")
                     }
                     val send = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
@@ -86,12 +88,13 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
         ) {
             HeaderCell("DAY", 0.9f)
             HeaderCell("DATE", 1.2f)
-            HeaderCell("SEHRI", 1f)
+            HeaderCell("SEHRI ENDS", 1f)
             HeaderCell("IFTAR", 1f)
         }
         Spacer(Modifier.height(4.dp))
 
-        LazyColumn(Modifier.fillMaxWidth()) {
+        val list = rememberLazyListState(initialFirstVisibleItemIndex = ((todayDay ?: 1) - 3).coerceAtLeast(0))
+        LazyColumn(Modifier.fillMaxWidth(), state = list) {
             items(days) { (dayNo, date, times) ->
                 val isToday = todayDay == dayNo
                 Row(
