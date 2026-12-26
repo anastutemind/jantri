@@ -51,6 +51,12 @@ class DuasTest {
     }
 
     @Test
+    fun `starting and breaking the fast come first and cite Bukhari`() {
+        assertEquals(listOf("niyyah", "iftar"), Duas.all.take(2).map { it.id })
+        Duas.all.take(2).forEach { assertTrue(it.id, it.source.startsWith("Sahih al-Bukhari") && it.note != null && it.recitation == null) }
+    }
+
+    @Test
     fun `the three tens cover the month and only suggest sound duas`() {
         assertEquals((1..30).toList(), Ashras.all.flatMap { it.days })
         Ashras.all.forEach { a ->
