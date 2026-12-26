@@ -34,7 +34,13 @@ object MoonRender {
     /** Pole to pole, for the globe. [earth] is the strip the visibility map uses. */
     fun earthWhole(res: Resources): Bitmap = BitmapFactory.decodeResource(res, R.drawable.earth_whole)
 
-    fun moonTexture(res: Resources): Bitmap = BitmapFactory.decodeResource(res, R.drawable.moon_surface)
+    @Volatile private var moonPhoto: Bitmap? = null
+    fun moonTexture(res: Resources): Bitmap = moonPhoto ?: BitmapFactory.decodeResource(res, R.drawable.moon_surface).also { moonPhoto = it }
+
+    /** The moon is drawn in several places and sizes, so its photograph is unpacked only once. */
+    @Volatile private var unpacked: Pair<Bitmap, IntArray>? = null
+    private fun pixels(b: Bitmap): IntArray = unpacked?.takeIf { it.first === b }?.second
+        ?: IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height); unpacked = b to it }
 
     /** The visibility bands as a translucent layer the size of the map strip. */
     fun bands(field: EveningSky.Field, w: Int): Bitmap {
@@ -89,7 +95,7 @@ object MoonRender {
      */
     fun disc(texture: Bitmap, size: Int, elongation: Double, northAngle: Double, limbAngle: Double, twilight: Boolean = false): Bitmap {
         val tw = texture.width; val th = texture.height
-        val tex = IntArray(tw * th).also { texture.getPixels(it, 0, tw, 0, 0, tw, th) }
+        val tex = pixels(texture)
         val e = Math.toRadians(elongation.coerceIn(0.5, 180.0))
         val limb = Math.toRadians(limbAngle); val north = Math.toRadians(northAngle)
         val sx = sin(e) * sin(limb); val sy = sin(e) * cos(limb); val sz = -cos(e)
@@ -112,7 +118,10 @@ object MoonRender {
             val u = 0.5 + atan2(mx, z) / (2 * PI)
             val vv = 0.5 - asin(my.coerceIn(-1.0, 1.0)) / PI
             val tone = sample(tex, tw, th, u * tw, vv * th)
-            val sun = max(0.0, (x * sx + y * sy + z * sz) * exposure).pow(0.55).coerceAtMost(1.0)
+            // Low sun picks out the high ground, so craters stand up along the edge of night.
+            val fall = x * sx + y * sy + z * sz
+            val relief = if (fall < 0.45) (tone - sample(tex, tw, th, (u + sx * cn * 0.004) * tw, (vv - sy * 0.004) * th)) / 255.0 * 0.55 * (1 - fall / 0.45).coerceIn(0.0, 1.0) else 0.0
+            val sun = max(0.0, (fall + relief * (fall + 0.06).coerceIn(0.0, 0.3)) * exposure).pow(0.55).coerceAtMost(1.0)
             val lit = tone * sun * 1.25
             glow[py * size + px] = (lit * edge).toFloat()
             val earthshine = tone * 0.13 * (1.0 - min(e / PI * 1.6, 1.0))

@@ -1,10 +1,6 @@
 package com.anaskhan.jantri.ui
 
 import android.Manifest
-import android.content.Intent
-import android.net.Uri
-import android.os.Build
-import android.provider.Settings as AndroidSettings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -42,8 +38,6 @@ import com.anaskhan.jantri.core.Methods
 import com.anaskhan.jantri.core.PrayerAlert
 import com.anaskhan.jantri.core.Ramadan
 import com.anaskhan.jantri.core.Settings
-import com.anaskhan.jantri.notify.Notifications
-import com.anaskhan.jantri.notify.Scheduler
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -62,8 +56,6 @@ fun SettingsScreen(
     var showAsr by remember { mutableStateOf(false) }
     var showHighLat by remember { mutableStateOf(false) }
     var editLatLng by remember { mutableStateOf(false) }
-
-    val exactOk = Scheduler.canScheduleExact(context)
 
     Column(Modifier.fillMaxWidth()) {
         SectionCard(title = "Appearance") {
@@ -218,45 +210,7 @@ fun SettingsScreen(
             }
         }
 
-        SectionCard(title = "How alerts sound") {
-            ToggleRow("Ring like an alarm", "Keeps ringing for up to 5 minutes, at your alarm volume", settings.ringAsAlarm) {
-                onChange(settings.copy(ringAsAlarm = it))
-            }
-            Spacer(Modifier.height(6.dp))
-            SettingRow(
-                title = "Exact alarms",
-                description = if (exactOk) "Allowed, alerts fire on time even in Doze" else "Not allowed yet, Android may delay alerts",
-                value = if (exactOk) "On" else "Open",
-                onClick = {
-                    if (!exactOk && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        val i = Intent(AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.packageName))
-                        runCatching { context.startActivity(i) }
-                    }
-                },
-            )
-            SettingRow(
-                title = "Notifications",
-                description = "Android 13+ needs this allowed separately",
-                value = "Open",
-                onClick = {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) onRequestNotifications()
-                    else {
-                        val i = Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS)
-                            .putExtra(AndroidSettings.EXTRA_APP_PACKAGE, context.packageName)
-                        runCatching { context.startActivity(i) }
-                    }
-                },
-            )
-            TextButton(onClick = {
-                Notifications.ensureChannels(context)
-                Notifications.post(
-                    context, 991, Notifications.CH_IFTAR,
-                    "Test alert from Jantri",
-                    "Alerts are working. This is how iftar and sehri reminders will look.",
-                    settings.ringAsAlarm,
-                )
-            }) { Text("Send a test alert") }
-        }
+        AlarmCard(settings, onChange, onRequestNotifications)
 
         SectionCard(title = "About") {
             Text(
@@ -267,7 +221,7 @@ fun SettingsScreen(
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                "City coordinates: GeoNames (CC BY 4.0). Earth and Moon photographs: NASA Earth Observatory Blue Marble and NASA's Scientific Visualization Studio (LRO). Moon positions: Astronomy Engine (MIT). Arabic lettering: based on DigitalKhatt IndoPak, © Amine Anane and Tarteel Inc. (SIL Open Font License 1.1). NASA does not endorse this app.",
+                "City coordinates: GeoNames (CC BY 4.0). Earth and Moon photographs: NASA Earth Observatory Blue Marble and NASA's Scientific Visualization Studio (LRO). Moon positions: Astronomy Engine (MIT). Arabic lettering: based on DigitalKhatt IndoPak, © Amine Anane and Tarteel Inc. (SIL Open Font License 1.1). Azaan: recited by Aaqib Azeez, Wikimedia Commons (CC0). NASA does not endorse this app.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

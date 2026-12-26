@@ -21,10 +21,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,13 +57,17 @@ private val spots = java.util.Random(5).let { r -> List(46) { Offset(r.nextFloat
 internal fun RamadanHero(year: Int, start: LocalDate, length: Int, today: LocalDate, day: Int?, place: String, meals: Pair<String, String>?) {
     val scene = LocalScene.current; val type = MaterialTheme.typography
     val wait = ChronoUnit.DAYS.between(today, start)
+    val res = LocalContext.current.resources
+    val moon by produceState<ImageBitmap?>(null) {
+        value = withContext(Dispatchers.Default) { MoonRender.disc(MoonRender.moonTexture(res), 260, 62.0, -35.0, 118.0).asImageBitmap() }
+    }
     Surface(
         shape = RoundedCornerShape(28.dp), color = scene.card, contentColor = scene.ink,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
     ) {
         Column {
             Box(Modifier.fillMaxWidth().height(236.dp)) {
-                Canvas(Modifier.matchParentSize()) { dusk(scene) }
+                Canvas(Modifier.matchParentSize()) { dusk(scene, moon) }
                 Column(Modifier.padding(horizontal = 22.dp, vertical = 20.dp)) {
                     Text("Ramadan $year AH", style = type.titleMedium, color = scene.accent)
                     val big = type.displaySmall.copy(fontSize = 68.sp, lineHeight = 72.sp, letterSpacing = (-2).sp)
@@ -99,20 +115,19 @@ internal fun RamadanHero(year: Int, start: LocalDate, length: Int, today: LocalD
 private val tens = listOf(Color(0xFF6FC7A5), Color(0xFFE9BE5C), Color(0xFFE58B6B))
 
 /** Last light with the first crescent over a quiet town. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.dusk(scene: Scene) {
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.dusk(scene: Scene, moon: ImageBitmap?) {
     val sky = if (scene.dark) listOf(Color(0xFF0A1330), Color(0xFF28305E), Color(0xFF7C4F6D), Color(0xFFD9875B))
     else listOf(Color(0xFFBFD4F5), Color(0xFFDCDDF3), Color(0xFFF8DCD3), Color(0xFFFFD6A6))
     val ground = size.height * 0.90f
     drawRect(Brush.verticalGradient(sky, 0f, ground))
     if (scene.dark) spots.forEach { drawCircle(Color.White.copy(alpha = 0.25f + 0.5f * (1 - it.y)), (0.6f + it.x).dp.toPx(), Offset(it.y * size.width, it.x * size.height * 0.5f)) }
-    // The young moon, lit from the side the sun went down on.
-    val r = 37.dp.toPx(); val c = Offset(size.width * 0.75f, size.height * 0.33f)
+    // The young moon, its real face, lit from the side the sun went down on.
+    val r = 39.dp.toPx(); val c = Offset(size.width * 0.75f, size.height * 0.33f)
     val glow = if (scene.dark) Color(0xFFFFE7AE) else Color.White
     drawCircle(Brush.radialGradient(listOf(glow.copy(alpha = if (scene.dark) 0.34f else 0.95f), Color.Transparent), c, r * 3f), r * 3f, c)
-    if (scene.dark) drawCircle(Color.White.copy(alpha = 0.07f), r, c)
-    val whole = Path().apply { addOval(Rect(c, r)) }
-    val bite = Path().apply { addOval(Rect(Offset(c.x - r * 0.27f, c.y - r * 0.20f), r * 0.96f)) }
-    drawPath(Path().apply { op(whole, bite, PathOperation.Difference) }, if (scene.dark) Brush.linearGradient(listOf(Color(0xFFFFF7DC), Color(0xFFF1C866)), c, Offset(c.x + r, c.y + r)) else Brush.linearGradient(listOf(Color(0xFFD59A1E), Color(0xFFA86F00)), c, Offset(c.x + r, c.y + r)))
+    if (moon != null) drawImage(moon, dstOffset = IntOffset((c.x - r).roundToInt(), (c.y - r).roundToInt()), dstSize = IntSize((2 * r).roundToInt(), (2 * r).roundToInt()), filterQuality = FilterQuality.Medium,
+        // By night the dark side is only faintly there; by day it takes the blue of the sky.
+        blendMode = if (scene.dark) BlendMode.Screen else BlendMode.SrcOver, colorFilter = if (scene.dark) null else ColorFilter.lighting(Color.White, Color(0xFF6A83AD)))
     // Hills and a masjid against the light.
     fun ridge(base: Float, rise: Float, seed: Double) = Path().apply {
         moveTo(0f, size.height)

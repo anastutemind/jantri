@@ -88,11 +88,17 @@ class SkyDay(val date: LocalDate, zone: ZoneId, private val lat: Double, private
         return DomePoint(e / r, u / r, n / r)
     }
 
-    private companion object {
-        const val STEP = 10
-        const val HOURS = 51
-        const val BEFORE = 26
+    companion object {
+        @Volatile private var last: Pair<List<Any>, SkyDay>? = null
+        /** Several pictures show the same day, so the newest one is kept rather than worked out again. */
+        fun of(date: LocalDate, zone: ZoneId, lat: Double, lng: Double): SkyDay = synchronized(this) {
+            val key = listOf(date, zone, lat, lng)
+            last?.takeIf { it.first == key }?.second ?: SkyDay(date, zone, lat, lng).also { last = key to it }
+        }
+        private const val STEP = 10
+        private const val HOURS = 51
+        private const val BEFORE = 26
         /** Refraction and the moon's own radius lift its edge into view this early. */
-        const val EDGE = 0.833
+        private const val EDGE = 0.833
     }
 }

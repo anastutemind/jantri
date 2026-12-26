@@ -47,6 +47,31 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import com.anaskhan.jantri.core.SkyDay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.anaskhan.jantri.core.AvoidTimes
 import com.anaskhan.jantri.core.DayTimes
 import com.anaskhan.jantri.core.Grade
@@ -69,11 +94,13 @@ internal fun AvoidCard(s: Settings, t: DayTimes, minute: Int) {
     val next = times.firstOrNull { it.from > minute }
     var open by rememberSaveable { mutableStateOf(false) }
     fun fmt(m: Int) = PrayerComputer.fmt(m, s.use24Hour)
-    SectionCard(title = "Times to avoid prayer") {
+    SectionCard(title = "Makruh times") {
+        Text("When to hold back from prayer", style = type.bodyMedium, color = scheme.onSurfaceVariant)
+        Spacer(Modifier.height(6.dp))
         Text(
             when {
-                on != null -> "${on.title}, now. Wait until ${fmt(on.to)}."
-                next != null -> "Next: ${next.title.lowercase()} at ${fmt(next.from)}"
+                on != null -> "${on.name} now. Wait until ${fmt(on.to)}."
+                next != null -> "Next: ${next.name} at ${fmt(next.from)}"
                 else -> "None left today"
             },
             style = type.titleMedium, color = if (on != null) scheme.error else scheme.primary,
@@ -130,7 +157,9 @@ internal fun AvoidCard(s: Settings, t: DayTimes, minute: Int) {
                         }
                         if (i != 1) drawLine(soft, Offset(0f, base), Offset(size.width, base), 1.6.dp.toPx(), StrokeCap.Round)
                     }
-                    Text(z.title, style = type.labelLarge)
+                    Text(z.name, style = type.labelLarge)
+                    ArabicWord(z.arabic)
+                    Text(z.title, style = type.bodySmall, color = scheme.onSurfaceVariant)
                     Text("${fmt(z.from)}\nto ${fmt(z.to)}", style = type.bodyMedium, textAlign = TextAlign.Center, color = if (now) bad else scheme.onSurfaceVariant)
                 }
             }
@@ -139,6 +168,11 @@ internal fun AvoidCard(s: Settings, t: DayTimes, minute: Int) {
         AnimatedVisibility(open) {
             Column {
                 SourceLine("Sahih Muslim 831", Grade.SAHIH)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Masjid sheets call the midday wait zawal. Strictly, the sun standing overhead is istiwa, and zawal is the moment it starts to come down, when Dhuhr begins.",
+                    style = type.bodyMedium, color = scheme.onSurfaceVariant,
+                )
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "Voluntary prayer is also held back after you pray Fajr until sunrise, and after you pray Asr until sunset. If you have not prayed Asr yet, still pray it before the sun sets.",
@@ -165,10 +199,11 @@ private val civil = Stage("Civil", Color(0xFFE88F6A))
 private val daylight = Stage("Daylight", Color(0xFFFFD36B))
 private val golden = Color(0xFFE8960C)
 
-/** The whole day as a clock face, midnight at the foot and noon at the top, coloured by the light outside. */
+/** The view outside through the day: a picture of the real light, a strip of the 24 hours to drag along, and the hours themselves. */
 @Composable
 internal fun LightCard(s: Settings, t: DayTimes, minute: Int) {
     val scheme = MaterialTheme.colorScheme; val type = MaterialTheme.typography
+    val context = LocalContext.current; val scope = rememberCoroutineScope()
     fun fmt(m: Int) = PrayerComputer.fmt(m, s.use24Hour)
     fun at(angle: Double, morning: Boolean) = PrayerComputer.sunAt(t.date, angle, morning, s)?.let { ((it % 1440) + 1440) % 1440 }
     // Each entry: when it starts, and what the light is from then on.
@@ -177,43 +212,63 @@ internal fun LightCard(s: Settings, t: DayTimes, minute: Int) {
     val turns = remember(dawn, dusk) { (dawn + dusk).mapNotNull { (m, g) -> m?.let { it to g } }.sortedBy { it.first } }
     val gold = remember(s, t) { listOf(at(4.0, true) to at(-6.0, true), at(-6.0, false) to at(4.0, false)) }
     val tahajjud = remember(s, t) { PrayerComputer.tahajjud(t.date, s) }
-    val now = turns.lastOrNull { it.first <= minute } ?: turns.lastOrNull()
-    val next = turns.firstOrNull { it.first > minute } ?: turns.firstOrNull()
-    val morning = minute < t.dhuhr
+
+    val sky by produceState<SkyDay?>(null, t.date, s.lat, s.lng, s.zoneId) { value = withContext(Dispatchers.Default) { SkyDay.of(t.date, s.zone, s.lat, s.lng) } }
+    // The hour being looked at: the present until the picture or the strip is dragged, or the day is played.
+    var picked by remember { mutableStateOf<Float?>(null) }
+    var moving by remember { mutableStateOf(false) }
+    var playing by remember { mutableStateOf<Job?>(null) }
+    val live by rememberUpdatedState(minute)
+    val shown = picked?.toInt()?.coerceIn(0, 1439) ?: minute
+    fun stop() { playing?.cancel(); playing = null; moving = false }
+    fun look(m: Int?) { stop(); picked = m?.toFloat() }
+    fun play() {
+        stop(); moving = true
+        playing = scope.launch {
+            val from = picked ?: live.toFloat()
+            try { animate(0f, 1440f, animationSpec = tween(16_000, easing = LinearEasing)) { v, _ -> picked = (from + v) % 1440 }; picked = null } finally { moving = false; playing = null }
+        }
+    }
+    val photo by produceState<ImageBitmap?>(null, sky) {
+        val d = sky?.takeIf { it.date == t.date } ?: return@produceState
+        val moon = withContext(Dispatchers.IO) { MoonRender.moonTexture(context.resources) }
+        snapshotFlow { (picked ?: live.toFloat()) to moving }.conflate().collect { (m, quick) ->
+            value = withContext(Dispatchers.Default) { SkyRender.moment(d, m.toDouble(), if (quick) 210 else 540, s.lat, s.lng, moon) }.asImageBitmap()
+        }
+    }
+    val now = turns.lastOrNull { it.first <= shown } ?: turns.lastOrNull()
+    val next = turns.firstOrNull { it.first > shown } ?: turns.firstOrNull()
+    val morning = shown < t.dhuhr
     fun named(g: Stage, am: Boolean) = if (g === night || g === daylight) g.name else "${g.name} ${if (am) "dawn" else "dusk"}"
 
     SectionCard(title = "Night, dawn and dusk") {
-        Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
-            val measurer = rememberTextMeasurer(); val soft = scheme.onSurfaceVariant; val ink = scheme.onSurface; val card = scheme.surface
-            Canvas(Modifier.fillMaxWidth(0.82f).aspectRatio(1f).semantics { contentDescription = "A clock of the day's light" }) {
-                val wide = 26.dp.toPx(); val r = size.minDimension / 2 - 24.dp.toPx(); val c = center
-                fun turn(m: Int) = m / 1440f * 360f + 90f
-                fun arc(from: Int, to: Int, colour: Color, radius: Float, width: Float) = drawArc(
-                    colour, turn(from), ((to - from + 1440) % 1440) / 4f, false, Offset(c.x - radius, c.y - radius), Size(radius * 2, radius * 2), style = Stroke(width),
-                )
-                if (turns.isEmpty()) drawCircle(night.colour, r, c, style = Stroke(wide))
-                turns.forEachIndexed { i, (from, g) -> arc(from, turns[(i + 1) % turns.size].first, g.colour, r, wide) }
-                for ((from, to) in gold) if (from != null && to != null) arc(from, to, golden, r - wide / 2 - 5.dp.toPx(), 4.dp.toPx())
-                fun point(m: Int, d: Float): Offset { val q = Math.toRadians(turn(m).toDouble()); return Offset(c.x + (cos(q) * d).toFloat(), c.y + (sin(q) * d).toFloat()) }
-                for ((m, name) in listOf(0 to "12 AM", 360 to "6 AM", 720 to "12 PM", 1080 to "6 PM")) {
-                    val w = measurer.measure(if (s.use24Hour) "%02d".format(m / 60) else name.replace(" ", "\n").takeIf { m % 720 != 0 } ?: name, type.labelSmall.copy(color = soft, textAlign = TextAlign.Center))
-                    val p = point(m, r + wide / 2 + (if (m % 720 == 0) 11.dp else 13.dp).toPx())
-                    drawText(w, topLeft = Offset(p.x - w.size.width / 2f, p.y - w.size.height / 2f))
+        var wide by remember { mutableStateOf(1) }
+        val drag = Modifier.onSizeChanged { wide = it.width.coerceAtLeast(1) }.pointerInput(Unit) {
+            detectHorizontalDragGestures(
+                onDragStart = { stop(); moving = true; if (picked == null) picked = live.toFloat() },
+                onDragEnd = { moving = false }, onDragCancel = { moving = false },
+            ) { change, dx -> change.consume(); picked = ((picked ?: live.toFloat()) + dx / wide * 1440f).coerceIn(0f, 1439f) }
+        }
+        Box(Modifier.fillMaxWidth().padding(top = 4.dp).aspectRatio(SkyRender.SHAPE).clip(RoundedCornerShape(18.dp)).background(Color(0xFF0B1326)).then(drag)) {
+            photo?.let { Image(it, "The view outside at ${fmt(shown)}", Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.Medium) }
+            Box(Modifier.fillMaxWidth().height(96.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.46f), Color.Transparent))))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(fmt(shown), style = type.headlineMedium, color = Color.White)
+                    Text(named(now?.second ?: night, morning), style = type.titleMedium, color = Color.White)
                 }
-                val p = point(minute, r)
-                drawLine(ink, point(minute, r - wide / 2 - 11.dp.toPx()), p, 2.5.dp.toPx(), StrokeCap.Round)
-                drawCircle(card, 10.dp.toPx(), p); drawCircle(ink, 10.dp.toPx(), p, style = Stroke(2.5.dp.toPx()))
-                drawCircle(now?.second?.colour ?: night.colour, 6.dp.toPx(), p)
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Now", style = type.labelMedium, color = scheme.onSurfaceVariant)
-                Text(named(now?.second ?: night, morning).replace(" ", "\n"), style = type.titleLarge, textAlign = TextAlign.Center)
-                if (next != null) Text("until ${fmt(next.first)}", style = type.bodyMedium, color = scheme.onSurfaceVariant)
+                if (next != null) Text("${next.second.name}\nfrom ${fmt(next.first)}", style = type.bodyMedium, color = Color.White, textAlign = TextAlign.End)
             }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Lights("Dawn", dawn.map { (m, g) -> Triple(if (g === daylight) "Sunrise" else g.name, g.colour, m) }, ::fmt, Modifier.weight(1f))
-            Lights("Dusk", dusk.map { (m, g) -> Triple(if (g === civil) "Sunset" else if (g === nautical) "Civil ends" else if (g === astro) "Nautical ends" else "Full night", g.colour, m) }, ::fmt, Modifier.weight(1f))
+        LightStrip(sky, shown, gold, Modifier.padding(top = 12.dp).then(drag).pointerInput(Unit) { detectTapGestures { p -> look((p.x / size.width * 1440).toInt().coerceIn(0, 1439)) } })
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { if (playing != null) stop() else play() }) { Text(if (playing != null) "Pause" else "Play the day") }
+            Spacer(Modifier.weight(1f))
+            if (picked != null) TextButton(onClick = { look(null) }) { Text("Back to now") }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Lights("Dawn", dawn.map { (m, g) -> Triple(if (g === daylight) "Sunrise" else g.name, g.colour, m) }, ::fmt, ::look, Modifier.weight(1f))
+            Lights("Dusk", dusk.map { (m, g) -> Triple(if (g === civil) "Sunset" else if (g === nautical) "Civil ends" else if (g === astro) "Nautical ends" else "Full night", g.colour, m) }, ::fmt, ::look, Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Fact("Golden hours", golden, gold.joinToString("\n") { (a, b) -> if (a != null && b != null) "${fmt(a)} – ${fmt(b)}" else "None today" }, Modifier.weight(1f))
@@ -222,12 +277,39 @@ internal fun LightCard(s: Settings, t: DayTimes, minute: Int) {
     }
 }
 
+private val stripLight = listOf(
+    -20f to Color(0xFF0A1230), -14f to Color(0xFF18265A), -8f to Color(0xFF45508F), -4f to Color(0xFFB0708A),
+    -0.8f to Color(0xFFF08A55), 4f to Color(0xFFF7C478), 12f to Color(0xFF9CCBEA), 40f to Color(0xFF5BA6E2),
+)
+
+/** Midnight to midnight in the colours of the sky, with the hour being looked at marked on it. */
 @Composable
-private fun Lights(title: String, rows: List<Triple<String, Color, Int?>>, fmt: (Int) -> String, modifier: Modifier) {
+private fun LightStrip(sky: SkyDay?, minute: Int, gold: List<Pair<Int?, Int?>>, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val colours = remember(sky) {
+        if (sky == null) null else List(97) { i ->
+            val a = sky.sunAt(i * 15.0).altitude.toFloat().coerceIn(stripLight.first().first, stripLight.last().first)
+            val k = stripLight.indexOfLast { it.first <= a }.coerceAtMost(stripLight.size - 2)
+            lerp(stripLight[k].second, stripLight[k + 1].second, (a - stripLight[k].first) / (stripLight[k + 1].first - stripLight[k].first))
+        }
+    }
+    Canvas(modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = "The 24 hours. Drag to change the hour" }) {
+        val top = 8.dp.toPx(); val tall = 22.dp.toPx(); val round = CornerRadius(tall / 2)
+        if (colours != null) drawRoundRect(Brush.horizontalGradient(colours), Offset(0f, top), Size(size.width, tall), round)
+        else drawRoundRect(scheme.surfaceVariant, Offset(0f, top), Size(size.width, tall), round)
+        for ((a, b) in gold) if (a != null && b != null) drawLine(golden, Offset(a / 1440f * size.width, top + tall + 7.dp.toPx()), Offset(b / 1440f * size.width, top + tall + 7.dp.toPx()), 3.5.dp.toPx(), StrokeCap.Round)
+        val x = (minute / 1440f * size.width).coerceIn(tall / 2, size.width - tall / 2); val c = Offset(x, top + tall / 2)
+        drawCircle(Color.Black.copy(alpha = 0.25f), 16.dp.toPx(), c); drawCircle(Color.White, 14.5.dp.toPx(), c)
+        drawCircle(colours?.get((minute / 15).coerceAtMost(96)) ?: scheme.primary, 10.dp.toPx(), c)
+    }
+}
+
+@Composable
+private fun Lights(title: String, rows: List<Triple<String, Color, Int?>>, fmt: (Int) -> String, look: (Int) -> Unit, modifier: Modifier) {
     Column(modifier) {
         Text(title, style = MaterialTheme.typography.titleMedium)
         rows.forEach { (name, colour, m) ->
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(enabled = m != null) { m?.let(look) }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(6.dp, 32.dp).clip(CircleShape).background(colour))
                 Spacer(Modifier.width(9.dp))
                 Column {

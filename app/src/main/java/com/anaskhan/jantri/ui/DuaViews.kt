@@ -32,17 +32,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.anaskhan.jantri.R
@@ -69,14 +73,33 @@ private fun ink(rule: TajweedRule, dark: Boolean): Color = when (rule) {
 @Composable
 internal fun ArabicText(text: String, modifier: Modifier = Modifier) {
     val dark = isDark()
-    val coloured = remember(text, dark) {
-        AnnotatedString(text, Tajweed.spans(text).map { AnnotatedString.Range(SpanStyle(color = ink(it.rule, dark)), it.start, it.end) })
-    }
+    val spans = remember(text) { Tajweed.spans(text) }
+    var laid by remember { mutableStateOf<TextLayoutResult?>(null) }
+    // The line is shaped and drawn whole, then tinted where it lies. Giving letters their own
+    // colour in the text would draw each one apart, and their joins would no longer meet.
     Text(
-        coloured, modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.onSurface,
-        style = TextStyle(fontFamily = IndoPak, fontSize = 30.sp, lineHeight = 60.sp, textAlign = TextAlign.Start, textDirection = TextDirection.Rtl),
+        text,
+        modifier.fillMaxWidth().drawWithContent {
+            // A layer of its own, so the tint falls on the letters and not on the page behind them.
+            drawContext.canvas.saveLayer(Rect(0f, -size.height, size.width, size.height * 2), Paint())
+            drawContent()
+            laid?.takeIf { it.layoutInput.text.text == text }?.let { l ->
+                spans.forEach { drawPath(l.getPathForRange(it.start, it.end), ink(it.rule, dark), blendMode = BlendMode.SrcAtop) }
+            }
+            drawContext.canvas.restore()
+        },
+        color = MaterialTheme.colorScheme.onSurface, onTextLayout = { laid = it },
+        style = TextStyle(
+            fontFamily = IndoPak, fontSize = 30.sp, lineHeight = 60.sp, textAlign = TextAlign.Start, textDirection = TextDirection.Rtl,
+            // Letters may stand between pixels, so none is nudged off its neighbour.
+            textMotion = TextMotion.Animated,
+        ),
     )
 }
+
+/** One Arabic word beside its English name. */
+@Composable
+internal fun ArabicWord(text: String) = Text(text, style = TextStyle(fontFamily = IndoPak, fontSize = 17.sp, lineHeight = 30.sp, textMotion = TextMotion.Animated), color = MaterialTheme.colorScheme.onSurface)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
