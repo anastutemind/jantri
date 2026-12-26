@@ -1,6 +1,5 @@
 package com.anaskhan.jantri.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -62,8 +61,8 @@ internal fun RamadanHero(year: Int, start: LocalDate, length: Int, today: LocalD
         value = withContext(Dispatchers.Default) { MoonRender.disc(MoonRender.moonTexture(res), 260, 62.0, -35.0, 118.0).asImageBitmap() }
     }
     Surface(
-        shape = RoundedCornerShape(28.dp), color = scene.card, contentColor = scene.ink,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        shape = RoundedCornerShape(16.dp), color = scene.card, contentColor = scene.ink,
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
     ) {
         Column {
             Box(Modifier.fillMaxWidth().height(236.dp)) {
@@ -83,9 +82,9 @@ internal fun RamadanHero(year: Int, start: LocalDate, length: Int, today: LocalD
                 if (meals != null) {
                     Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         for ((name, time) in listOf("Sehri ends" to meals.first, "Iftar" to meals.second)) Column(
-                            Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(scene.chipOn).padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                            Modifier.weight(1f),
                         ) {
-                            Text(name, style = type.labelMedium, color = scene.soft); Text(time, style = type.titleLarge)
+                            Text(name, style = type.labelMedium, color = scene.soft); Text(time, style = type.headlineMedium)
                         }
                     }
                 }
@@ -122,9 +121,9 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.dusk(scene: Scene, 
     drawRect(Brush.verticalGradient(sky, 0f, ground))
     if (scene.dark) spots.forEach { drawCircle(Color.White.copy(alpha = 0.25f + 0.5f * (1 - it.y)), (0.6f + it.x).dp.toPx(), Offset(it.y * size.width, it.x * size.height * 0.5f)) }
     // The young moon, its real face, lit from the side the sun went down on.
-    val r = 39.dp.toPx(); val c = Offset(size.width * 0.75f, size.height * 0.33f)
+    val r = 39.dp.toPx(); val c = Offset(size.width * 0.82f, size.height * 0.28f)
     val glow = if (scene.dark) Color(0xFFFFE7AE) else Color.White
-    drawCircle(Brush.radialGradient(listOf(glow.copy(alpha = if (scene.dark) 0.34f else 0.95f), Color.Transparent), c, r * 3f), r * 3f, c)
+    drawCircle(Brush.radialGradient(listOf(glow.copy(alpha = if (scene.dark) 0.16f else 0.6f), Color.Transparent), c, r * 3f), r * 3f, c)
     if (moon != null) drawImage(moon, dstOffset = IntOffset((c.x - r).roundToInt(), (c.y - r).roundToInt()), dstSize = IntSize((2 * r).roundToInt(), (2 * r).roundToInt()), filterQuality = FilterQuality.Medium,
         // By night the dark side is only faintly there; by day it takes the blue of the sky.
         blendMode = if (scene.dark) BlendMode.Screen else BlendMode.SrcOver, colorFilter = if (scene.dark) null else ColorFilter.lighting(Color.White, Color(0xFF6A83AD)))

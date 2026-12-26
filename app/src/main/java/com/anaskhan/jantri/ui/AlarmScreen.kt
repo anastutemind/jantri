@@ -92,7 +92,7 @@ fun AlarmScreen(kind: String, settings: Settings, at: LocalDateTime? = null, onS
                 Spacer(Modifier.height(20.dp))
                 Text(PrayerComputer.fmt(minute, settings.use24Hour), color = Color.White, fontSize = 64.sp, lineHeight = 68.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.5).sp, maxLines = 1)
                 Text(now.format(dateLine), color = Color.White, fontSize = 17.sp)
-                Text("${HijriCalendar.label(now.toLocalDate(), settings)} · ${settings.placeName}", color = Color(0xFFE8EDF8), fontSize = 15.sp, textAlign = TextAlign.Center)
+                Text("${HijriCalendar.label(now.toLocalDate(), settings)}, ${settings.placeName}", color = Color(0xFFE8EDF8), fontSize = 15.sp, textAlign = TextAlign.Center)
             }
             Column(Modifier.padding(vertical = 32.dp).widthIn(max = 460.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(words?.title.orEmpty(), color = Color(0xFFFFDF9A), fontSize = 38.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)

@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -188,8 +187,8 @@ internal fun LiveSky(
         Tag("Sun", next(ready?.nextSunCrossing(at))) to Tag("Moon", next(ready?.nextMoonCrossing(at)))
     }
     Surface(
-        shape = RoundedCornerShape(28.dp), color = scene.card, contentColor = scene.ink,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        shape = RoundedCornerShape(16.dp), color = scene.card, contentColor = scene.ink,
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
     ) {
         Column {
             Box(Modifier.fillMaxWidth().height(SCENE).clipToBounds()) {
@@ -234,7 +233,7 @@ internal fun LiveSky(
                     Meal("Iftar", PrayerComputer.fmt(iftar, s.use24Hour), Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                     fun hour(all: List<Pair<Double, Boolean>>?, rising: Boolean): String {
                         val m = all?.firstOrNull { it.second == rising }?.first ?: return "–"
                         return clockAt(m) + if (m >= 1440) " +1" else ""
@@ -249,7 +248,7 @@ internal fun LiveSky(
 
 @Composable
 private fun Meal(name: String, time: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(LocalScene.current.chipOn).padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(name, style = MaterialTheme.typography.labelMedium, color = LocalScene.current.soft)
         Text(time, style = MaterialTheme.typography.titleLarge)
     }
@@ -259,7 +258,7 @@ private fun Meal(name: String, time: String, modifier: Modifier) {
 @Composable
 private fun RiseSet(name: String, colour: Color, rise: String, set: String, modifier: Modifier) {
     val scene = LocalScene.current
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(scene.chip).padding(horizontal = 12.dp, vertical = 10.dp)) {
+    Column(modifier.padding(vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(9.dp).clip(CircleShape).background(colour))
             Spacer(Modifier.width(6.dp))

@@ -141,8 +141,8 @@ internal fun AvoidCard(s: Settings, t: DayTimes, minute: Int) {
             times.forEachIndexed { i, z ->
                 val now = z === on
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(if (now) bad.copy(alpha = 0.14f) else scheme.surfaceVariant)
-                        .then(if (now) Modifier.border(1.5.dp, bad, RoundedCornerShape(14.dp)) else Modifier).padding(vertical = 10.dp, horizontal = 4.dp),
+                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp)).background(if (now) bad.copy(alpha = 0.14f) else Color.Transparent)
+                        .then(if (now) Modifier.border(1.5.dp, bad, RoundedCornerShape(8.dp)) else Modifier).padding(vertical = 10.dp, horizontal = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Canvas(Modifier.size(30.dp, 22.dp)) {
@@ -249,7 +249,7 @@ internal fun LightCard(s: Settings, t: DayTimes, minute: Int) {
                 onDragEnd = { moving = false }, onDragCancel = { moving = false },
             ) { change, dx -> change.consume(); picked = ((picked ?: live.toFloat()) + dx / wide * 1440f).coerceIn(0f, 1439f) }
         }
-        Box(Modifier.fillMaxWidth().padding(top = 4.dp).aspectRatio(SkyRender.SHAPE).clip(RoundedCornerShape(18.dp)).background(Color(0xFF0B1326)).then(drag)) {
+        Box(Modifier.fillMaxWidth().padding(top = 4.dp).aspectRatio(SkyRender.SHAPE).clip(RoundedCornerShape(12.dp)).background(Color(0xFF0B1326)).then(drag)) {
             photo?.let { Image(it, "The view outside at ${fmt(shown)}", Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.Medium) }
             Box(Modifier.fillMaxWidth().height(96.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.46f), Color.Transparent))))
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -262,7 +262,7 @@ internal fun LightCard(s: Settings, t: DayTimes, minute: Int) {
         }
         LightStrip(sky, shown, gold, Modifier.padding(top = 12.dp).then(drag).pointerInput(Unit) { detectTapGestures { p -> look((p.x / size.width * 1440).toInt().coerceIn(0, 1439)) } })
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { if (playing != null) stop() else play() }) { Text(if (playing != null) "Pause" else "Play the day") }
+            TextButton(onClick = { if (playing != null) stop() else play() }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text(if (playing != null) "Pause" else "Play the day") }
             Spacer(Modifier.weight(1f))
             if (picked != null) TextButton(onClick = { look(null) }) { Text("Back to now") }
         }
@@ -271,7 +271,7 @@ internal fun LightCard(s: Settings, t: DayTimes, minute: Int) {
             Lights("Dusk", dusk.map { (m, g) -> Triple(if (g === civil) "Sunset" else if (g === nautical) "Civil ends" else if (g === astro) "Nautical ends" else "Full night", g.colour, m) }, ::fmt, ::look, Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Fact("Golden hours", golden, gold.joinToString("\n") { (a, b) -> if (a != null && b != null) "${fmt(a)} – ${fmt(b)}" else "None today" }, Modifier.weight(1f))
+            Fact("Golden hours", golden, gold.joinToString("\n") { (a, b) -> if (a != null && b != null) "${fmt(a)} to ${fmt(b)}" else "None today" }, Modifier.weight(1f))
             Fact("Tahajjud, last third", night.colour, "${fmt(tahajjud)}\nuntil Fajr, ${fmt(t.fajr)}", Modifier.weight(1f))
         }
     }
@@ -310,8 +310,8 @@ private fun Lights(title: String, rows: List<Triple<String, Color, Int?>>, fmt: 
         Text(title, style = MaterialTheme.typography.titleMedium)
         rows.forEach { (name, colour, m) ->
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(enabled = m != null) { m?.let(look) }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(6.dp, 32.dp).clip(CircleShape).background(colour))
-                Spacer(Modifier.width(9.dp))
+                Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(colour))
+                Spacer(Modifier.width(10.dp))
                 Column {
                     Text(name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(m?.let(fmt) ?: "None today", style = MaterialTheme.typography.labelLarge)
@@ -323,7 +323,7 @@ private fun Lights(title: String, rows: List<Triple<String, Color, Int?>>, fmt: 
 
 @Composable
 private fun Fact(title: String, colour: Color, text: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(12.dp)) {
+    Column(modifier.padding(vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(colour)); Spacer(Modifier.width(6.dp))
             Text(title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

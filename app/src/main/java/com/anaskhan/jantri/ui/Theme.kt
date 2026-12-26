@@ -20,27 +20,27 @@ import com.anaskhan.jantri.R
 val JantriGold = Color(0xFFC9A227)
 val JantriGoldLight = Color(0xFFEBC873)
 
-// Light: morning paper, deep green ink. Dark: a clear night, warm lamplight.
+// A printed almanac: green ink on white by day, brass on slate by night. Rules divide the page, not boxes.
 private val LightColors = lightColorScheme(
     primary = Color(0xFF0E5A47), onPrimary = Color.White,
     primaryContainer = Color(0xFFD7EBE2), onPrimaryContainer = Color(0xFF0A4334),
     secondary = Color(0xFF8A5F00), onSecondary = Color.White,
     secondaryContainer = Color(0xFFFBEBC4), onSecondaryContainer = Color(0xFF4A3400),
-    background = Color(0xFFF5F6F3), onBackground = Color(0xFF14211C),
+    background = Color(0xFFF9FBF8), onBackground = Color(0xFF14211C),
     surface = Color.White, onSurface = Color(0xFF14211C),
-    surfaceVariant = Color(0xFFEBEEEA), onSurfaceVariant = Color(0xFF55635C),
-    outline = Color(0xFFB9C2BC), outlineVariant = Color(0xFFE1E5E0), error = Color(0xFFB3352B),
+    surfaceVariant = Color(0xFFE9EEE9), onSurfaceVariant = Color(0xFF55635C),
+    outline = Color(0xFFB9C2BC), outlineVariant = Color(0xFFD5DDD6), error = Color(0xFFB3352B),
 )
 
 private val DarkColors = darkColorScheme(
-    primary = JantriGoldLight, onPrimary = Color(0xFF2B2000),
+    primary = Color(0xFFE3C681), onPrimary = Color(0xFF2B2000),
     primaryContainer = Color(0xFF1F3B34), onPrimaryContainer = Color(0xFFCDEBDD),
     secondary = Color(0xFF8FD3BC), onSecondary = Color(0xFF05261C),
     secondaryContainer = Color(0xFF3A301A), onSecondaryContainer = Color(0xFFF6E3B4),
-    background = Color(0xFF0A0F15), onBackground = Color(0xFFE9EDF1),
-    surface = Color(0xFF131A23), onSurface = Color(0xFFE9EDF1),
-    surfaceVariant = Color(0xFF1E2732), onSurfaceVariant = Color(0xFFA5B1BF),
-    outline = Color(0xFF465362), outlineVariant = Color(0xFF222C38), error = Color(0xFFFF8F80),
+    background = Color(0xFF11181B), onBackground = Color(0xFFE6EBE8),
+    surface = Color(0xFF192225), onSurface = Color(0xFFE6EBE8),
+    surfaceVariant = Color(0xFF232E31), onSurfaceVariant = Color(0xFFA9B7B5),
+    outline = Color(0xFF4C5B5D), outlineVariant = Color(0xFF2D3A3D), error = Color(0xFFFF8F80),
 )
 
 /** Colours for the pictures of the sky, which follow the theme like everything else. */
@@ -50,7 +50,7 @@ class Scene(
 )
 
 private val NightScene = Scene(
-    true, Color(0xFF04070F), Color(0xFF0A1428), Color(0xFF101D33), Color(0xFF101823), Color(0xFF1A2533), Color(0xFF28384D),
+    true, Color(0xFF04070F), Color(0xFF0A1428), Color(0xFF101D33), Color(0xFF192225), Color(0xFF232E31), Color(0xFF2F3D40),
     Color(0xFFF4F6FA), Color(0xFFB3BFCE), JantriGoldLight, Color(0xFFBCD0F0), Color(0xFFF0C666),
 )
 private val DayScene = Scene(
@@ -60,26 +60,25 @@ private val DayScene = Scene(
 
 val LocalScene = staticCompositionLocalOf { NightScene }
 
-private val Figtree = FontFamily(
-    Font(R.font.figtree_regular, FontWeight.Normal), Font(R.font.figtree_medium, FontWeight.Medium),
-    Font(R.font.figtree_semibold, FontWeight.SemiBold), Font(R.font.figtree_bold, FontWeight.Bold),
+private val AlegreyaSans = FontFamily(
+    Font(R.font.alegreya_regular, FontWeight.Normal), Font(R.font.alegreya_medium, FontWeight.Medium), Font(R.font.alegreya_bold, FontWeight.Bold),
 )
 
 private fun type(size: Int, line: Int, weight: FontWeight, spacing: TextUnit = 0.sp) = TextStyle(
-    fontFamily = Figtree, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight, letterSpacing = spacing, fontFeatureSettings = "tnum",
+    fontFamily = AlegreyaSans, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight, letterSpacing = spacing, fontFeatureSettings = "lnum, tnum",
 )
 
 private val JantriTypography = Typography(
-    displaySmall = type(34, 40, FontWeight.Bold, (-0.6).sp),
-    headlineMedium = type(26, 32, FontWeight.Bold, (-0.4).sp),
-    titleLarge = type(20, 26, FontWeight.SemiBold, (-0.2).sp),
-    titleMedium = type(16, 22, FontWeight.SemiBold),
-    bodyLarge = type(16, 24, FontWeight.Normal),
-    bodyMedium = type(14, 20, FontWeight.Normal),
-    bodySmall = type(12, 17, FontWeight.Normal),
-    labelLarge = type(14, 18, FontWeight.SemiBold),
-    labelMedium = type(12, 16, FontWeight.SemiBold),
-    labelSmall = type(11, 15, FontWeight.SemiBold),
+    displaySmall = type(40, 44, FontWeight.Bold, (-0.4).sp),
+    headlineMedium = type(30, 34, FontWeight.Bold, (-0.2).sp),
+    titleLarge = type(23, 28, FontWeight.Bold),
+    titleMedium = type(18, 23, FontWeight.Bold),
+    bodyLarge = type(18, 25, FontWeight.Normal),
+    bodyMedium = type(16, 21, FontWeight.Normal),
+    bodySmall = type(14, 18, FontWeight.Normal),
+    labelLarge = type(16, 20, FontWeight.Bold),
+    labelMedium = type(14, 18, FontWeight.Medium),
+    labelSmall = type(13, 16, FontWeight.Medium),
 )
 
 @Composable

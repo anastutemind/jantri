@@ -116,13 +116,13 @@ class MainActivity : ComponentActivity() {
                 Scaffold(
                     containerColor = MaterialTheme.colorScheme.background,
                     bottomBar = {
-                        NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                        NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                             tabs.forEachIndexed { i, (label, icon) ->
                                 NavigationBarItem(
                                     selected = tab == i,
                                     onClick = { tab = i },
                                     icon = { Icon(icon, contentDescription = null) },
-                                    label = { Text(label) },
+                                    label = { Text(label, fontSize = MaterialTheme.typography.labelMedium.fontSize / androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f), maxLines = 1, softWrap = false) },
                                     colors = NavigationBarItemDefaults.colors(
                                         selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                         selectedTextColor = MaterialTheme.colorScheme.primary,

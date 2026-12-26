@@ -112,8 +112,8 @@ fun HomeScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = onOpenTable) { Text("Ramadan timetable") }
-                TextButton(onClick = onOpenSettings) { Text("Adjust times") }
+                TextButton(onClick = onOpenTable, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text("Ramadan timetable") }
+                TextButton(onClick = onOpenSettings, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text("Adjust times") }
             }
         }
         AvoidCard(settings, times, now.hour * 60 + now.minute)

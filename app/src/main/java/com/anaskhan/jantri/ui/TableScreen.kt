@@ -36,6 +36,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -73,10 +75,10 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
                     PrayerComputer.fmt(PrayerComputer.sehriEnd(t, settings), settings.use24Hour) to PrayerComputer.fmt(PrayerComputer.iftar(t, settings), settings.use24Hour)
                 })
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(onClick = onOpenSettings) { Text("Change start date") }
-                    TextButton(onClick = {
+                    TextButton(onClick = onOpenSettings, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text("Change start date") }
+                    TextButton(contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp), onClick = {
                         val text = buildString {
-                            appendLine("RAMADAN ${month.year} AH · ${settings.placeName}")
+                            appendLine("RAMADAN ${month.year} AH, ${settings.placeName}")
                             appendLine("Day 1: ${month.start}")
                             appendLine("Day | Date | Sehri ends | Iftar")
                             days.forEach { (d, date, t) ->
@@ -91,7 +93,7 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
                         }
                         val send = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "Ramadan timetable · ${settings.placeName}")
+                            putExtra(Intent.EXTRA_SUBJECT, "Ramadan timetable, ${settings.placeName}")
                             putExtra(Intent.EXTRA_TEXT, text)
                         }
                         context.startActivity(Intent.createChooser(send, "Share timetable"))
@@ -105,30 +107,24 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(8.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {
-                    HeaderCell("DAY", 0.6f)
-                    HeaderCell("DATE", 1.5f)
-                    HeaderCell("SEHRI ENDS", 1f)
-                    HeaderCell("IFTAR", 0.9f)
+                    HeaderCell("Day", 0.6f)
+                    HeaderCell("Date", 1.5f)
+                    HeaderCell("Sehri ends", 1f)
+                    HeaderCell("Iftar", 0.9f)
                 }
             }
             items(days.filter { it.first in ashra.days }, key = { it.first }) { (dayNo, date, times) ->
-                val isToday = todayDay == dayNo
+                val isToday = todayDay == dayNo; val hair = MaterialTheme.colorScheme.outlineVariant
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 2.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(
-                            when {
-                                isToday -> MaterialTheme.colorScheme.secondaryContainer
-                                dayNo % 2 == 0 -> MaterialTheme.colorScheme.surface
-                                else -> MaterialTheme.colorScheme.background
-                            }
-                        )
+                        .drawBehind { if (!isToday) drawLine(hair, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (isToday) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
                         .padding(horizontal = 12.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

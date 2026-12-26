@@ -41,7 +41,7 @@ class TodayWidget : AppWidgetProvider() {
                 else -> next to ("Iftar today" to iftar.second)
             }
             val views = RemoteViews(context.packageName, R.layout.today_widget).apply {
-                setTextViewText(R.id.widget_date, "${HijriCalendar.label(today, s)} · ${s.placeName}")
+                setTextViewText(R.id.widget_date, "${HijriCalendar.label(today, s)}, ${s.placeName}")
                 setTextViewText(R.id.widget_first_label, first.first)
                 setTextViewText(R.id.widget_first, PrayerComputer.fmt(first.second, s.use24Hour))
                 setTextViewText(R.id.widget_second_label, second.first)

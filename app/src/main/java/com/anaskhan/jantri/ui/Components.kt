@@ -1,7 +1,6 @@
 package com.anaskhan.jantri.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,8 +16,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -27,6 +24,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -41,14 +40,14 @@ fun SectionCard(
     container: Color = MaterialTheme.colorScheme.surface,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-        shape = RoundedCornerShape(22.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        colors = CardDefaults.cardColors(containerColor = container),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    // A rule across the page starts each section; only a tinted one gets a block of its own.
+    val rule = MaterialTheme.colorScheme.primary; val block = container != MaterialTheme.colorScheme.surface
+    Column(
+        Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp).then(
+            if (block) Modifier.clip(RoundedCornerShape(12.dp)).background(container).padding(16.dp)
+            else Modifier.drawBehind { drawLine(rule, Offset(0f, 0f), Offset(size.width, 0f), 1.5.dp.toPx()) }.padding(top = 14.dp, bottom = 8.dp)
+        ),
     ) {
-        Column(Modifier.padding(18.dp)) {
             if (title != null) {
                 Text(title, style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(10.dp))
@@ -58,7 +57,6 @@ fun SectionCard(
                 Spacer(Modifier.height(12.dp))
             }
             content()
-        }
     }
 }
 
@@ -134,8 +132,8 @@ fun Stepper(
 private fun StepButton(up: Boolean, enabled: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
-            .size(34.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .size(48.dp)
+            .clip(RoundedCornerShape(8.dp))
             .background(if (enabled) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
             .clickable(enabled = enabled) { onClick() },
         contentAlignment = Alignment.Center,
@@ -157,9 +155,8 @@ fun Chip(
 ) {
     Box(
         Modifier
-            .clip(RoundedCornerShape(50))
+            .clip(RoundedCornerShape(6.dp))
             .background(color)
-            .border(1.dp, textColor.copy(alpha = 0.15f), RoundedCornerShape(50))
             .padding(horizontal = 12.dp, vertical = 5.dp),
     ) {
         Text(text, style = MaterialTheme.typography.labelSmall, color = textColor)
@@ -170,11 +167,11 @@ fun Chip(
 @Composable
 fun Choice(options: List<String>, selected: Int, modifier: Modifier = Modifier, onPick: (Int) -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Row(modifier.clip(RoundedCornerShape(50)).background(scheme.surfaceVariant).padding(3.dp)) {
+    Row(modifier.clip(RoundedCornerShape(10.dp)).background(scheme.surfaceVariant).padding(3.dp)) {
         options.forEachIndexed { i, text ->
             val on = i == selected
             Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(50))
+                Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
                     .background(if (on) scheme.primary else Color.Transparent)
                     .clickable(role = Role.RadioButton) { onPick(i) }
                     .semantics { this.selected = on }
