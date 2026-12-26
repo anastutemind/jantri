@@ -25,6 +25,24 @@ data class Dua(
 object Duas {
     val all = listOf(
         Dua(
+            "niyyah", "Starting the fast: the niyyah", "In your heart, before the fast begins",
+            "إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ",
+            "Innamal-a'malu bin-niyyat",
+            "Actions are only by intentions.",
+            Grade.SAHIH, "Sahih al-Bukhari 1",
+            "This is the hadith about intention, not words to recite. Knowing in your heart that you will fast is the niyyah. " +
+                "No sahih hadith gives set words for it.",
+        ),
+        Dua(
+            "iftar", "Breaking the fast", "At sunset, before the first bite or sip",
+            "بِسْمِ اللَّهِ",
+            "Bismillah",
+            "In the name of Allah.",
+            Grade.SAHIH, "Sahih al-Bukhari 5376",
+            "The Prophet ﷺ taught saying Allah’s name before eating, at any meal. The well-known iftar duas are not listed " +
+                "because their chains are not graded sahih by most scholars.",
+        ),
+        Dua(
             "quarrel", "If someone picks a quarrel", "While fasting, instead of answering back",
             "إِنِّي صَائِمٌ، إِنِّي صَائِمٌ",
             "Inni sa'im, inni sa'im",
