@@ -50,7 +50,21 @@ class WidgetTest {
         val app = ApplicationProvider.getApplicationContext<Application>()
         for ((n, m) in listOf("dawn" to 400, "noon" to 760, "dusk" to 1052, "night" to 1300)) save("today-$n", WidgetArt(app, s).today(340, 170, at(m), WidgetWords.of(s, at(m))))
         save("today-small", WidgetArt(app, s).today(300, 90, at(760), WidgetWords.of(s, at(760))))
-        for (look in listOf(Look.LIGHT, Look.DARK)) { val v = s.copy(look = look); save("prayers-$look", WidgetArt(app, v).prayers(340, 120, WidgetWords.of(v, at(900)))) }
+        for (look in listOf(Look.LIGHT, Look.DARK)) { val v = s.copy(look = look); save("prayers-tall-$look", WidgetArt(app, v).prayers(340, 220, WidgetWords.of(v, at(900)))); save("prayers-$look", WidgetArt(app, v).prayers(340, 120, WidgetWords.of(v, at(900)))) }
         save("moon", WidgetArt(app, s).moon(165, 170, at(1300), WidgetWords.of(s, at(1300))))
+    }
+
+    @Test fun theIslamicDateChangesAtMaghrib() {
+        val day = java.time.LocalDate.of(2026, 12, 27); val s = Settings(); val m = com.anaskhan.jantri.core.PrayerComputer.compute(day, s).maghrib
+        val before = WidgetWords.of(s, day.atTime((m - 1) / 60, (m - 1) % 60)).date; val after = WidgetWords.of(s, day.atTime(m / 60, m % 60)).date
+        val morning = WidgetWords.of(s, day.plusDays(1).atTime(9, 0)).date
+        org.junit.Assert.assertNotEquals(before, after); org.junit.Assert.assertEquals(morning, after)
+    }
+
+    @Test fun theEveOfRamadanSaysSo() {
+        val s = Settings(); val first = com.anaskhan.jantri.core.HijriCalendar.start(1448, 9, s)
+        org.junit.Assert.assertEquals("Ramadan tomorrow", WidgetWords.of(s, first.minusDays(1).atTime(12, 0)).ramadan)
+        org.junit.Assert.assertEquals("First fast tomorrow", WidgetWords.of(s, first.minusDays(1).atTime(21, 0)).ramadan)
+        org.junit.Assert.assertEquals("Ramadan day 1", WidgetWords.of(s, first.atTime(12, 0)).ramadan)
     }
 }

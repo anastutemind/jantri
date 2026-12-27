@@ -17,7 +17,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|start"
-        android:layout_marginBottom="76dp"
+        android:layout_marginBottom="72.5dp"
         android:fontFamily="@font/alegreya_medium"
         android:shadowColor="#99000000"
         android:shadowDy="1"

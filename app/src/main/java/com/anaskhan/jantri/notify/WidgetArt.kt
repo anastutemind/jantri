@@ -51,16 +51,16 @@ data class WidgetWords(
                 else -> Triple("Sehri ends", today.plusDays(1), nextSehri) to ("Iftar tomorrow" to time(PrayerComputer.iftar(morrow, s)))
             }
             return WidgetWords(
-                HijriCalendar.label(today, s), s.placeName, first.first, PrayerComputer.at(first.second, first.third, s.zone), time(first.third),
+                HijriCalendar.label(HijriCalendar.dayAt(at, s), s), s.placeName, first.first, PrayerComputer.at(first.second, first.third, s.zone), time(first.third),
                 second.first, second.second, sehri, iftar, now, times, if (coming < 0) 0 else coming, ramadan(s, at),
             )
         }
 
         private fun ramadan(s: Settings, at: LocalDateTime): String {
-            val today = at.toLocalDate()
-            val (year, month) = HijriCalendar.current(s, today)
-            val day = ChronoUnit.DAYS.between(HijriCalendar.start(year, month, s), today).toInt() + 1
-            if (month == 9) return "Ramadan day $day"
+            val today = at.toLocalDate(); val running = HijriCalendar.dayAt(at, s)
+            val (year, month) = HijriCalendar.current(s, running)
+            val day = ChronoUnit.DAYS.between(HijriCalendar.start(year, month, s), running).toInt() + 1
+            if (month == 9) return if (day == 1 && running != today) "First fast tomorrow" else "Ramadan day $day"
             val away = ChronoUnit.DAYS.between(today, HijriCalendar.start(if (month > 9) year + 1 else year, 9, s))
             return if (away == 1L) "Ramadan tomorrow" else "Ramadan in $away days"
         }
@@ -140,6 +140,17 @@ class WidgetArt(private val context: Context, private val s: Settings) {
             say(t.date, 18f, 28f, 15f, ink, true, max = W * 0.6f); say(t.place, W - 18, 28f, 13f, soft, align = Paint.Align.RIGHT, max = W * 0.32f)
             fill.color = rule; drawRect(18f, top - 1, W - 18, top, fill)
         }
+        if (H - top >= LIST) {
+            // With room to spare the five stand under each other, large enough to read across a room.
+            val row = (H - top - 14) / 5; val size = (row * 0.56f).coerceAtMost(24f)
+            t.prayers.forEachIndexed { i, (name, time) ->
+                val y = top + 7 + row * i; val on = i == t.next
+                if (on) { fill.color = mark; drawRoundRect(9f, y + 1, W - 9, y + row - 1, 10f, 10f, fill) }
+                say(name, 18f, y + row / 2 + size * 0.34f, size, if (on) onMark else soft)
+                say(time, W - 18, y + row / 2 + size * 0.34f, size, if (on) onMark else ink, true, Paint.Align.RIGHT)
+            }
+            return@card
+        }
         val cell = (W - 20) / 5; val mid = top + (H - top) / 2
         t.prayers.forEachIndexed { i, (name, time) ->
             val x = 10 + cell * (i + 0.5f); val on = i == t.next
@@ -165,6 +176,8 @@ class WidgetArt(private val context: Context, private val s: Settings) {
     companion object {
         /** Under this height, in dp, there is room for the two times and nothing else. */
         const val TALL = 126
+        /** With this much under the heading, the prayers stand in a list. */
+        private const val LIST = 130
         private const val GOLD = 0xFFEBC873.toInt()
     }
 }
