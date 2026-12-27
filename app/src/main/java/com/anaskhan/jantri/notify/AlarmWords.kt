@@ -23,7 +23,7 @@ data class AlarmWords(
             val t = PrayerComputer.compute(today, s)
             val sehri = PrayerComputer.sehriEnd(t, s)
             val iftar = PrayerComputer.iftar(t, s)
-            val day = Ramadan.dayOf(today, Ramadan.monthOf(today, s).start)?.let { "Ramadan day $it · " } ?: ""
+            val day = Ramadan.dayOf(today, Ramadan.monthOf(today, s).start)?.let { "Ramadan day $it, " } ?: ""
             fun clock(m: Int) = PrayerComputer.fmt(m, s.use24Hour)
             return when (kind) {
                 Scheduler.KIND_SEHRI_LEAD -> {

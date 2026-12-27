@@ -141,7 +141,7 @@ class ScreenshotTest {
     fun moonWhole() = shoot("06-moon-whole") { MoonScreen(settings, eve) }
 
     @Test
-    @Config(qualifiers = "w411dp-h2500dp-xhdpi")
+    @Config(qualifiers = "w411dp-h2700dp-xhdpi")
     fun homeWhole() = shoot("07-home-whole") {
         HomeScreen(settings, {}, {}, clock = { LocalDateTime.of(2026, 12, 25, 21, 10) }, ticking = false)
     }
@@ -181,7 +181,7 @@ class ScreenshotTest {
     @Test fun skySouth() = sky("14-sky-south", LocalDateTime.of(2026, 12, 21, 9, 0), Settings(lat = -33.87, lng = 151.21, zoneId = "Australia/Sydney", placeName = "Sydney", skyFromGround = true))
 
     // Every screen again in the other theme, so nothing stays dark in light or light in dark.
-    @Test @Config(qualifiers = "w411dp-h2500dp-xhdpi")
+    @Test @Config(qualifiers = "w411dp-h2700dp-xhdpi")
     fun homeWholeDark() = shoot("30-home-dark", dark = true) { HomeScreen(settings, {}, {}, clock = { LocalDateTime.of(2026, 12, 25, 17, 24) }, ticking = false) }
     @Test @Config(qualifiers = "w411dp-h4300dp-xhdpi")
     fun moonWholeDark() = shoot("31-moon-dark", dark = true) { MoonScreen(settings, eve) }

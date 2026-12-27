@@ -181,7 +181,7 @@ internal fun SourceLine(source: String, grade: Grade) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             grade.label, color = tint, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
-            modifier = Modifier.clip(CircleShape).background(tint.copy(alpha = 0.13f)).padding(horizontal = 10.dp, vertical = 3.dp),
+            modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).background(tint.copy(alpha = 0.13f)).padding(horizontal = 8.dp, vertical = 2.dp),
         )
         Spacer(Modifier.width(8.dp))
         Text(source, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

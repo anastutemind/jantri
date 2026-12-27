@@ -120,7 +120,7 @@ fun SettingsScreen(
         SectionCard(title = "Calculation method") {
             SettingRow(
                 title = settings.method.label,
-                description = "Fajr ${settings.fajrAngle}°" + (settings.ishaAngle?.let { " · Isha $it°" } ?: " · Isha ${settings.method.ishaMinutes ?: 90} min after maghrib"),
+                description = "Fajr ${settings.fajrAngle}°" + (settings.ishaAngle?.let { ", Isha $it°" } ?: ", Isha ${settings.method.ishaMinutes ?: 90} min after maghrib"),
                 value = "Change",
                 onClick = { showMethods = true },
             )

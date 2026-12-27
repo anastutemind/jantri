@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -37,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -137,6 +137,7 @@ private fun lightAt(sun: Double, lights: List<Light>): Light {
 internal fun LiveSky(
     s: Settings, now: ZonedDateTime, hijri: String, day: Int?,
     sehri: Int, iftar: Int, label: String, next: ZonedDateTime, animate: Boolean, fromSpace: Boolean = false,
+    top: androidx.compose.ui.unit.Dp = 0.dp, bar: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -188,10 +189,13 @@ internal fun LiveSky(
         Tag("Sun", next(ready?.nextSunCrossing(at))) to Tag("Moon", next(ready?.nextMoonCrossing(at)))
     }
     Surface(
-        shape = RoundedCornerShape(28.dp), color = scene.card, contentColor = scene.ink,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        color = MaterialTheme.colorScheme.background, contentColor = scene.ink, modifier = Modifier.bleed(),
     ) {
         Column {
+            // The sky goes on up behind the switches and the status bar.
+            Box(Modifier.fillMaxWidth().drawBehind {
+                drawRect(if (fromSpace) scene.top else lightAt(ready?.sunAt(shown)?.altitude ?: -18.0, if (scene.dark) lights else paleLights).top)
+            }.padding(start = 20.dp, end = 8.dp, top = top)) { bar() }
             Box(Modifier.fillMaxWidth().height(SCENE).clipToBounds()) {
                 val gestures = Modifier.matchParentSize().semantics { contentDescription = spoken }.pointerInput(ready, fromSpace) {
                     if (ready == null) return@pointerInput
@@ -218,23 +222,20 @@ internal fun LiveSky(
                     if (ready != null) MoonNote(ready) { shown }
                 }
             }
-            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp)) {
                 Middle(
-                    if (previewing && ready != null) (if (fromSpace) "The Earth at" else "The sky at") else label,
+                    if (previewing && ready != null) (if (fromSpace) "The Earth at" else "The sky at") else if (day != null) "Ramadan day $day. $label" else label,
                     if (previewing && ready != null) null else String.format(Locale.ENGLISH, "%d:%02d:%02d", left / 3600, left % 3600 / 60, left % 60),
                     { shown.toInt() }, s.use24Hour,
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Meal("Sehri ends", PrayerComputer.fmt(sehri, s.use24Hour), Modifier.weight(1f))
-                    if (day != null) Text(
-                        "Ramadan\nday $day", Modifier.padding(horizontal = 12.dp), textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.titleMedium, color = scene.accent,
-                    ) else Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(24.dp))
                     Meal("Iftar", PrayerComputer.fmt(iftar, s.use24Hour), Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     fun hour(all: List<Pair<Double, Boolean>>?, rising: Boolean): String {
                         val m = all?.firstOrNull { it.second == rising }?.first ?: return "–"
                         return clockAt(m) + if (m >= 1440) " +1" else ""
@@ -249,9 +250,9 @@ internal fun LiveSky(
 
 @Composable
 private fun Meal(name: String, time: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(LocalScene.current.chipOn).padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.padding(vertical = 4.dp)) {
         Text(name, style = MaterialTheme.typography.labelMedium, color = LocalScene.current.soft)
-        Text(time, style = MaterialTheme.typography.titleLarge)
+        Text(time, style = MaterialTheme.typography.headlineMedium)
     }
 }
 
@@ -259,7 +260,7 @@ private fun Meal(name: String, time: String, modifier: Modifier) {
 @Composable
 private fun RiseSet(name: String, colour: Color, rise: String, set: String, modifier: Modifier) {
     val scene = LocalScene.current
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(scene.chip).padding(horizontal = 12.dp, vertical = 10.dp)) {
+    Column(modifier.padding(vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(9.dp).clip(CircleShape).background(colour))
             Spacer(Modifier.width(6.dp))
@@ -278,7 +279,7 @@ private fun Middle(label: String, countdown: String?, minute: () -> Int, use24Ho
     Text(label, style = MaterialTheme.typography.titleMedium, color = LocalScene.current.soft)
     Text(
         countdown ?: PrayerComputer.fmt(minute(), use24Hour),
-        style = MaterialTheme.typography.displaySmall.copy(fontSize = 44.sp, lineHeight = 50.sp),
+        style = MaterialTheme.typography.displaySmall.copy(fontSize = 64.sp, lineHeight = 66.sp, letterSpacing = (-1.5).sp),
     )
 }
 

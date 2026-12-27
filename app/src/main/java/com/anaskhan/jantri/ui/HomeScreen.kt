@@ -27,6 +27,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.anaskhan.jantri.core.AsrJuristic
 import com.anaskhan.jantri.core.Look
@@ -55,6 +56,8 @@ fun HomeScreen(
     onChange: (Settings) -> Unit = {},
     clock: () -> LocalDateTime = { LocalDateTime.now(settings.zone) },
     ticking: Boolean = true,
+    /** Room for the clock and battery, which lie over the sky. */
+    top: Dp = 0.dp,
 ) {
     val read by rememberUpdatedState(clock)
     var now by remember(settings.zoneId) { mutableStateOf(clock().atZone(settings.zone)) }
@@ -85,24 +88,16 @@ fun HomeScreen(
     }
 
     Column(Modifier.fillMaxWidth()) {
-        ViewBar(settings, onChange)
-        LiveSky(settings, now, hijri, day, sehri, iftar, label, next, animate = ticking, fromSpace = !settings.skyFromGround)
+        LiveSky(settings, now, hijri, day, sehri, iftar, label, next, animate = ticking, fromSpace = !settings.skyFromGround, top = top) { ViewBar(settings, onChange) }
         Text(
             if (settings.skyFromGround) "The real paths of the sun and moon today. Below the line they have set. Drag to see other hours."
             else "Two real orbits, seen from space. The gold ring is the sun's path and the silver ring is the moon's. Not to scale. Drag to see other hours.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+            modifier = Modifier.padding(vertical = 8.dp),
         )
-        Spacer(Modifier.height(8.dp))
-        NextDays(settings, today, onOpenMoon)
-
         SectionCard(title = "Prayer times") {
-            PrayerLine("Fajr", times.fajr, settings)
-            PrayerLine("Sunrise", times.sunrise, settings, quiet = true)
-            PrayerLine("Dhuhr", times.dhuhr, settings)
-            PrayerLine("Asr", times.asr, settings)
-            PrayerLine("Maghrib", times.maghrib, settings)
-            PrayerLine("Isha", times.isha, settings)
+            DayLine(settings, times, sehri, iftar, now.hour * 60 + now.minute)
+            DayLineKey()
             Spacer(Modifier.height(8.dp))
             Text(
                 "Fajr ${settings.fajrAngle.short()}°, Isha ${
@@ -112,11 +107,12 @@ fun HomeScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = onOpenTable) { Text("Ramadan timetable") }
-                TextButton(onClick = onOpenSettings) { Text("Adjust times") }
+                TextButton(onClick = onOpenTable, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text("Ramadan timetable") }
+                TextButton(onClick = onOpenSettings, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text("Adjust times") }
             }
         }
         AvoidCard(settings, times, now.hour * 60 + now.minute)
+        NextDays(settings, today, onOpenMoon)
         LightCard(settings, times, now.hour * 60 + now.minute)
         Spacer(Modifier.height(16.dp))
     }
@@ -137,20 +133,6 @@ private fun ViewBar(s: Settings, onChange: (Settings) -> Unit) {
                 if (dark) "Switch to light theme" else "Switch to dark theme", tint = MaterialTheme.colorScheme.onBackground,
             )
         }
-    }
-}
-
-@Composable
-private fun PrayerLine(label: String, minutes: Int, settings: Settings, quiet: Boolean = false) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f),
-            color = if (quiet) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-        )
-        Text(
-            PrayerComputer.fmt(minutes, settings.use24Hour), style = MaterialTheme.typography.titleMedium,
-            color = if (quiet) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-        )
     }
 }
 

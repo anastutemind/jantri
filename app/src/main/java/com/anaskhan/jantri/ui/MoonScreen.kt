@@ -138,7 +138,7 @@ fun MoonScreen(
     }
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     val list = months ?: run {
-        Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(24.dp)).background(LocalScene.current.card).height(420.dp))
+        Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(16.dp)).background(LocalScene.current.card).height(420.dp))
         return
     }
     val running = list.first()
@@ -176,9 +176,10 @@ fun MoonScreen(
             }
         }
 
-        MonthHero(settings, month, today, disc)
-        Spacer(Modifier.height(12.dp))
-        MapCard(context, settings, month, evenings, here, picked) { picked = it }
+        Column(Modifier.bleed().background(LocalScene.current.let { Brush.verticalGradient(listOf(it.top, it.mid, it.mid)) })) {
+            MonthHero(month, today, disc)
+            MapCard(context, settings, month, evenings, here, picked, { MonthSteps(settings, month, today) }) { picked = it }
+        }
         Spacer(Modifier.height(6.dp))
         val duskDisc by produceState<Bitmap?>(null, texture, evening) {
             val t = texture; val e = evening
@@ -196,16 +197,10 @@ fun MoonScreen(
 
 /** The answer first: which day, how far off, and when to go outside. */
 @Composable
-private fun MonthHero(s: Settings, m: IslamicMonth, today: LocalDate, disc: Bitmap?) {
+private fun MonthHero(m: IslamicMonth, today: LocalDate, disc: Bitmap?) {
     val day = m.headline
     val away = ChronoUnit.DAYS.between(today, day.date)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(Brush.verticalGradient(LocalScene.current.let { listOf(it.top, it.mid, it.low) }))
-            .padding(20.dp),
-    ) {
+    Column(Modifier.fillMaxWidth().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("${day.hijriDay} ${m.name} ${m.year} AH, month ${m.month} of 12", style = MaterialTheme.typography.bodyMedium, color = LocalScene.current.soft)
@@ -233,7 +228,13 @@ private fun MonthHero(s: Settings, m: IslamicMonth, today: LocalDate, disc: Bitm
             if (m.shift == 0) "Expected, until your local committee announces it" else "Set by you, ${dayCount(m.shift)} from the calculation",
             style = MaterialTheme.typography.bodyMedium, color = LocalScene.current.soft,
         )
-        Spacer(Modifier.height(16.dp))
+    }
+}
+
+/** From the new moon to the first day, and how sure each evening is. */
+@Composable
+private fun MonthSteps(s: Settings, m: IslamicMonth, today: LocalDate) {
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp)) {
         val steps = m.steps(s)
         steps.forEachIndexed { i, step ->
             StepLine(step, s, first = i == 0, last = i == steps.lastIndex, past = step.at.toLocalDate().isBefore(today))
@@ -274,7 +275,8 @@ private fun YearCard(
     onYear: (Int) -> Unit, onToday: () -> Unit, onPick: (IslamicMonth) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Column(Modifier.padding(top = 10.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val rule = scheme.outlineVariant
+    Column(Modifier.padding(top = 10.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Islamic year $year AH", style = MaterialTheme.typography.titleLarge)
@@ -291,19 +293,19 @@ private fun YearCard(
         }
         // Twelve blank places hold the height while a year is worked out.
         (0 until 12).chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.drawBehind { drawLine(rule, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx()) }.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 row.forEach { i ->
                     val m = months.getOrNull(i)
                     val on = m != null && m.month == selected.month && m.year == selected.year
                     val now = m != null && m.month == running.month && m.year == running.year
                     val text = if (on) scheme.onPrimary else scheme.onSurface
                     Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
-                            .background(if (on) scheme.primary else scheme.surface)
-                            .border(1.5.dp, if (now) JantriGold else Color.Transparent, RoundedCornerShape(14.dp))
+                        Modifier.weight(1f).clip(RoundedCornerShape(6.dp))
+                            .background(if (on) scheme.primary else Color.Transparent)
+                            .border(2.dp, if (now) JantriGold else Color.Transparent, RoundedCornerShape(6.dp))
                             .clickable(enabled = m != null, role = Role.Button) { m?.let(onPick) }
                             .semantics { this.selected = on }
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                            .padding(horizontal = 8.dp, vertical = 7.dp),
                     ) {
                         Row {
                             Text("${i + 1}", style = MaterialTheme.typography.bodySmall, color = text.copy(alpha = 0.7f), modifier = Modifier.weight(1f))
@@ -311,7 +313,7 @@ private fun YearCard(
                         }
                         Text(
                             HijriCalendar.names[i], maxLines = 1, overflow = TextOverflow.Ellipsis, color = text,
-                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp, letterSpacing = 0.sp),
+                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.5.sp, letterSpacing = 0.sp),
                         )
                         Text(m?.start?.format(tinyDay) ?: " ", style = MaterialTheme.typography.bodySmall, maxLines = 1, color = text.copy(alpha = 0.75f))
                     }
@@ -347,7 +349,7 @@ private fun certainty(m: IslamicMonth, s: Settings): String? {
 @Composable
 private fun MapCard(
     context: Context, s: Settings, m: IslamicMonth, evenings: List<LocalDate>,
-    here: List<Crescent.Evening>, picked: Int, onPick: (Int) -> Unit,
+    here: List<Crescent.Evening>, picked: Int, between: @Composable () -> Unit, onPick: (Int) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val earth by produceState<Bitmap?>(null) {
@@ -367,8 +369,8 @@ private fun MapCard(
     var spot by remember { mutableStateOf<Offset?>(null) }
     val map = maps.getOrNull(picked)
 
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(LocalScene.current.card).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))) {
-        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 14.dp)) {
+    Column(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp)) {
             Text("Where the moon can be seen", style = MaterialTheme.typography.titleLarge, color = LocalScene.current.ink)
             Text("Three evenings around the new moon, at each place's own sunset", style = MaterialTheme.typography.bodyMedium, color = LocalScene.current.soft)
         }
@@ -378,12 +380,13 @@ private fun MapCard(
             description = "World map of crescent visibility on ${evenings[picked].format(longDay)}",
             onPick = { lat, lng -> spot = Offset(lng.toFloat(), lat.toFloat()) },
         )
-        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             evenings.forEachIndexed { i, d ->
                 EveningTab(i, d, here.getOrNull(i), earth, maps.getOrNull(i)?.bands, i == picked, Modifier.weight(1f)) { onPick(i) }
             }
         }
-        Column(Modifier.padding(horizontal = 20.dp)) {
+        between()
+        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
             val sharesNow = map?.shares
             LegendRow(Crescent.Zone.A, "Naked eye", "Easy to see in a clear sky", sharesNow)
             LegendRow(Crescent.Zone.B, "Eye, if very clear", "Find it with binoculars first", sharesNow)
@@ -415,7 +418,7 @@ private fun MapCard(
                         runCatching { shareMap(context, e, b.bands, m, evenings[picked]) }
                     }
                 },
-                modifier = Modifier.padding(vertical = 4.dp),
+                modifier = Modifier.padding(vertical = 4.dp), contentPadding = PaddingValues(0.dp),
             ) { Text("Share this map", color = LocalScene.current.accent) }
         }
     }
@@ -428,9 +431,9 @@ private fun EveningTab(
 ) {
     Column(
         modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(if (selected) LocalScene.current.chipOn else LocalScene.current.chip)
-            .border(1.5.dp, if (selected) LocalScene.current.accent else Color.Transparent, RoundedCornerShape(14.dp))
+            .border(1.5.dp, if (selected) LocalScene.current.accent else Color.Transparent, RoundedCornerShape(8.dp))
             .clickable(role = Role.Tab, onClick = onClick)
             .semantics { this.selected = selected },
     ) {
@@ -454,9 +457,9 @@ private fun EveningTab(
 private fun LegendRow(zone: Crescent.Zone, title: String, detail: String, shares: Map<Crescent.Zone, Double>?) {
     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(16.dp).clip(RoundedCornerShape(5.dp))
+            Modifier.size(16.dp).clip(RoundedCornerShape(3.dp))
                 .background(if (zone == Crescent.Zone.D) Color(0xFF1B2538) else bandColor(zone))
-                .border(1.dp, LocalScene.current.soft.copy(alpha = 0.5f), RoundedCornerShape(5.dp)),
+                .border(1.dp, LocalScene.current.soft.copy(alpha = 0.5f), RoundedCornerShape(3.dp)),
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -595,7 +598,7 @@ private fun MonthsCard(s: Settings, list: List<IslamicMonth>, selected: IslamicM
                 }
                 Text(
                     (if (m.start.isAfter(today)) "Moon on ${m.lookOn.format(shortDay)}, begins ${PrayerComputer.fmt(m.opensAt, s.use24Hour)}" else if (m.start.plusDays(m.days.toLong()).isAfter(today)) "This month" else "Past") +
-                        " · ${m.days} days" + if (m.shift != 0) " · moved ${dayCount(m.shift)}" else "",
+                        ", ${m.days} days" + if (m.shift != 0) ", moved ${dayCount(m.shift)}" else "",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 m.keyDays.filter { it.hijriDay > 1 || it.title.startsWith("Eid") }.forEach { k ->
@@ -694,7 +697,7 @@ private suspend fun shareMap(context: Context, earth: Bitmap, bands: Bitmap, m: 
             text(bandName(z), x + 42, y, 30f, -1)
             x += 380f
         }
-        text("Jantri · Odeh criterion · Earth: NASA Blue Marble", 40f, head + h + 104f, 26f, 0xFFAEBBCB.toInt())
+        text("Jantri, Odeh criterion. Earth: NASA Blue Marble", 40f, head + h + 104f, 26f, 0xFFAEBBCB.toInt())
         File(context.cacheDir, "share").apply { mkdirs() }.resolve("moon-$date.jpg").also { f ->
             f.outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 90, it) }
         }
