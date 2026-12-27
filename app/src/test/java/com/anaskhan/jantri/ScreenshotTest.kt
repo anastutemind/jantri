@@ -192,4 +192,7 @@ class ScreenshotTest {
     @Test fun spaceLight() = shoot("34-space-light") { HomeScreen(settings, {}, {}, clock = { LocalDateTime.of(2026, 12, 25, 10, 30) }, ticking = false) }
     @Test fun skyDarkNight() = shoot("35-sky-dark", dark = true) { HomeScreen(settings.copy(skyFromGround = true), {}, {}, clock = { LocalDateTime.of(2026, 12, 25, 21, 40) }, ticking = false) }
     @Test fun skyDarkDusk() = shoot("36-sky-dark-dusk", dark = true) { HomeScreen(settings.copy(skyFromGround = true), {}, {}, clock = { LocalDateTime.of(2027, 2, 9, 17, 50) }, ticking = false) }
+
+    @Test fun printPage() = shoot("50-print") { com.anaskhan.jantri.ui.PrintScreen(settings, {}, today = LocalDate.of(2026, 12, 28)) }
+    @Test fun printPageDark() = shoot("51-print-dark", dark = true) { com.anaskhan.jantri.ui.PrintScreen(settings, {}, today = LocalDate.of(2026, 12, 28)) }
 }

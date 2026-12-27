@@ -81,6 +81,7 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
                 }, top)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(onClick = onOpenSettings, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text("Change start date") }
+                    TextButton(onClick = LocalPrint.current, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text("Print") }
                     TextButton(contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp), onClick = {
                         val text = buildString {
                             appendLine("RAMADAN ${month.year} AH, ${settings.placeName}")

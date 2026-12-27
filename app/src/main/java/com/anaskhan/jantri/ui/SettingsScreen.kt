@@ -66,6 +66,10 @@ fun SettingsScreen(
             }
         }
 
+        SectionCard(title = "Printed jantri") {
+            SettingRow(title = "Make a calendar to print", description = "A4 or 12 × 18 inches, with mosque pictures and hadith", value = "Open", onClick = LocalPrint.current)
+        }
+
         SectionCard(title = "Location") {
             SettingRow(
                 title = settings.placeName,
@@ -79,40 +83,9 @@ fun SettingsScreen(
                 value = "Edit",
                 onClick = { editLatLng = true },
             )
-            var locating by remember { mutableStateOf(false) }
-            var locationNote by remember { mutableStateOf<String?>(null) }
-            fun locate() {
-                locating = true
-                locationNote = null
-                LocationHelper.requestFix(context) { loc ->
-                    locating = false
-                    if (loc == null) locationNote = "No location found. Turn on location, or pick a city."
-                    if (loc != null) {
-                        onChange(
-                            settings.copy(
-                                lat = loc.latitude,
-                                lng = loc.longitude,
-                                placeName = "My location (%.3f, %.3f)".format(Locale.ENGLISH, loc.latitude, loc.longitude),
-                                elevationMetres = 0,
-                                zoneId = java.time.ZoneId.systemDefault().id,
-                            )
-                        )
-                    }
-                }
-            }
-            val askLocation = rememberLauncherForActivityResult(
-                ActivityResultContracts.RequestMultiplePermissions()
-            ) { granted ->
-                if (granted.values.any { it }) locate()
-                else locationNote = "Location is not allowed. You can still pick a city."
-            }
-            TextButton(enabled = !locating, onClick = {
-                if (LocationHelper.hasPermission(context)) locate()
-                else askLocation.launch(
-                    arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
-                )
-            }) { Text(if (locating) "Finding you…" else "Use my current location") }
-            locationNote?.let {
+            val finder = rememberFinder { onChange(settings.at(context, it)) }
+            TextButton(enabled = !finder.looking, onClick = finder.start) { Text(if (finder.looking) "Finding you" else "Use my current location") }
+            finder.note?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
             }
         }
@@ -233,15 +206,7 @@ fun SettingsScreen(
         CityPickerDialog(
             onDismiss = { showCities = false },
             onPick = { city ->
-                onChange(
-                    settings.copy(
-                        placeName = city.label,
-                        lat = city.lat,
-                        lng = city.lng,
-                        elevationMetres = 0,
-                        zoneId = city.zone,
-                    )
-                )
+                onChange(settings.at(city))
                 showCities = false
             },
         )
@@ -327,7 +292,7 @@ private fun ChoiceDialog(
 }
 
 @Composable
-private fun CityPickerDialog(onDismiss: () -> Unit, onPick: (City) -> Unit) {
+internal fun CityPickerDialog(onDismiss: () -> Unit, onPick: (City) -> Unit, finder: Finder? = null) {
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     val results = remember(query) { Cities.search(context, query, 60) }
@@ -336,6 +301,10 @@ private fun CityPickerDialog(onDismiss: () -> Unit, onPick: (City) -> Unit) {
         title = { Text("City") },
         text = {
             Column(Modifier.heightIn(max = 460.dp)) {
+                finder?.let { f ->
+                    androidx.compose.material3.Button(onClick = f.start, enabled = !f.looking, modifier = Modifier.fillMaxWidth()) { Text(if (f.looking) "Finding you" else "Use my location") }
+                    f.note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
+                }
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
@@ -344,6 +313,7 @@ private fun CityPickerDialog(onDismiss: () -> Unit, onPick: (City) -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))
+                if (results.isEmpty()) Text("No place by that name. Try the nearest large town.", style = MaterialTheme.typography.bodyMedium)
                 LazyColumn {
                     items(results) { city ->
                         Column(

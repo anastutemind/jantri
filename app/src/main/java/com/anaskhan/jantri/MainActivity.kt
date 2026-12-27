@@ -89,6 +89,8 @@ class MainActivity : ComponentActivity() {
                 settings = settings.copy(look = if (dark) Look.LIGHT else Look.DARK); store.save(settings)
             }) {
                 var tab by rememberSaveable { mutableIntStateOf(0) }
+                var printing by rememberSaveable { mutableStateOf(false) }
+                androidx.compose.runtime.CompositionLocalProvider(com.anaskhan.jantri.ui.LocalPrint provides { printing = true }) {
                 // Each tab keeps its place on the page, and Back leads to Today before it leaves the app.
                 val places = rememberSaveableStateHolder()
                 BackHandler(enabled = tab != 0) { tab = 0 }
@@ -97,8 +99,9 @@ class MainActivity : ComponentActivity() {
                     ActivityResultContracts.RequestPermission()
                 ) { }
 
-                LaunchedEffect(Unit) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                // One question at a time: the place first, then notifications.
+                LaunchedEffect(settings.placeAsked) {
+                    if (settings.placeAsked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
                 }
@@ -115,6 +118,8 @@ class MainActivity : ComponentActivity() {
                     Scheduler.refresh(this@MainActivity, newSettings)
                 }
 
+                if (!settings.placeAsked) com.anaskhan.jantri.ui.PlaceQuestion(settings) { update(it) }
+
                 Scaffold(
                     containerColor = MaterialTheme.colorScheme.background,
                     bottomBar = {
@@ -122,7 +127,7 @@ class MainActivity : ComponentActivity() {
                             tabs.forEachIndexed { i, (label, icon) ->
                                 NavigationBarItem(
                                     selected = tab == i,
-                                    onClick = { tab = i },
+                                    onClick = { tab = i; printing = false },
                                     icon = { Icon(icon, contentDescription = null) },
                                     label = { Text(label, fontSize = MaterialTheme.typography.labelMedium.fontSize / androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f), maxLines = 1, softWrap = false) },
                                     colors = NavigationBarItemDefaults.colors(
@@ -136,7 +141,10 @@ class MainActivity : ComponentActivity() {
                     },
                 ) { inner ->
                     val top = inner.calculateTopPadding()
-                    Box(Modifier.fillMaxSize().padding(bottom = inner.calculateBottomPadding())) {
+                    if (printing) {
+                        BackHandler { printing = false }
+                        Box(Modifier.fillMaxSize().padding(bottom = inner.calculateBottomPadding())) { com.anaskhan.jantri.ui.PrintScreen(settings, { printing = false }, top) }
+                    } else Box(Modifier.fillMaxSize().padding(bottom = inner.calculateBottomPadding())) {
                         Crossfade(tab, animationSpec = tween(220), label = "tab") { shown -> places.SaveableStateProvider(shown) { when (shown) {
                             0 -> Box {
                             val scroll = rememberScrollState()
@@ -179,6 +187,7 @@ class MainActivity : ComponentActivity() {
                             }
                         } } }
                     }
+                }
                 }
             } }
         }

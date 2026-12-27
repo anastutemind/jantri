@@ -137,7 +137,7 @@ private fun lightAt(sun: Double, lights: List<Light>): Light {
 internal fun LiveSky(
     s: Settings, now: ZonedDateTime, hijri: String, day: Int?,
     sehri: Int, iftar: Int, label: String, next: ZonedDateTime, animate: Boolean, fromSpace: Boolean = false,
-    top: androidx.compose.ui.unit.Dp = 0.dp, bar: @Composable () -> Unit = {},
+    top: androidx.compose.ui.unit.Dp = 0.dp, place: @Composable () -> Unit = { Text(s.placeName, style = MaterialTheme.typography.bodyMedium) }, bar: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -217,7 +217,7 @@ internal fun LiveSky(
                     Column(Modifier.weight(1f)) {
                         Text(hijri, style = MaterialTheme.typography.titleLarge)
                         Text(now.format(longDate), style = MaterialTheme.typography.bodyMedium)
-                        Text(s.placeName, style = MaterialTheme.typography.bodyMedium)
+                        place()
                     }
                     if (ready != null) MoonNote(ready) { shown }
                 }
