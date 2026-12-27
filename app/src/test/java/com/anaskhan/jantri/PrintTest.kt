@@ -82,7 +82,7 @@ class PrintTest {
     @Test fun citiesAreFoundByOtherNamesAndAbroad() {
         fun first(q: String) = com.anaskhan.jantri.core.Cities.search(context, q).firstOrNull()
         for (q in listOf("panaji", "panjim", "bombay", "bengaluru")) assertTrue(q, first(q) != null)
-        assertEquals("Asia/Dubai", first("dubai")!!.zone); assertEquals("Europe/London", first("london")!!.zone); assertEquals("Asia/Riyadh", first("makkah")!!.zone)
+        assertEquals("Asia/Dubai", first("dubai")!!.zone); assertEquals("Europe/London", first("london")!!.zone); assertEquals("Asia/Riyadh", first("makkah")!!.zone); assertEquals("Doha", first("doha")!!.name)
         for (c in com.anaskhan.jantri.core.Cities.all(context)) java.time.ZoneId.of(c.zone)
     }
 }

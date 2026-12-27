@@ -27,10 +27,15 @@ enum class FastLayout(val label: String) { TILES("Tiles"), ROWS("Rows") }
 class RamadanArt(private val art: PageArt) {
     private class Ten(val color: Int, val tint: Int, val urdu: String, val dua: String)
     private val tens = listOf(
-        Ten(0xFF0B6B4F.toInt(), 0xFFE7F2EC.toInt(), "رحمت", "mercy"),
+        Ten(0xFF0B6B4F.toInt(), 0xFFE7F2EC.toInt(), "رحمت", "rabbighfir"),
         Ten(0xFF1F4E8C.toInt(), 0xFFE8EFF8.toInt(), "مغفرت", "good"),
         Ten(0xFF8A4B08.toInt(), 0xFFFBF1DE.toInt(), "نجات", "qadr"),
     )
+
+    /** Short enough to be read from across a room. */
+    private val forMercy = Dua("rabbighfir", "Asking for forgiveness and mercy", "Any time", "رَبِّ اغْفِرْ وَارْحَمْ وَأَنْتَ خَيْرُ الرَّاحِمِينَ", "Rabbighfir warham wa anta khayrur-rahimin",
+        "My Lord, forgive and have mercy, for You are the best of the merciful.", com.anaskhan.jantri.core.Grade.QURAN, "Surah al-Mu’minun 23:118")
+    private fun duaOf(id: String) = if (id == forMercy.id) forMercy else Duas.of(id)
 
     fun draw(c: Canvas, r: PrintRamadan, scene: Scene, tall: Float, layout: FastLayout) {
         c.drawColor(Color.WHITE)
@@ -44,7 +49,7 @@ class RamadanArt(private val art: PageArt) {
         art.write(c, "${from.format(LONG)} to ${to.format(LONG)} ${to.year}, ${r.place}", 1152f, y + 44f, 23f, INK, art.medium, Paint.Align.RIGHT, 560f)
         val bottom = tall - 74f
         if (layout == FastLayout.TILES) tiles(c, r, y + 76f, bottom) else rows(c, r, y + 80f, bottom)
-        key(c, r, tall - 50f)
+        key(c, r, tall - 50f, layout == FastLayout.ROWS)
     }
 
     /** The whole photograph behind the page: clear at the top, then under a veil that leaves only its colours beneath the times. */
@@ -61,11 +66,21 @@ class RamadanArt(private val art: PageArt) {
     // One tile a day, five to a line, each ten under its own name and dua.
 
     private fun tiles(c: Canvas, r: PrintRamadan, top: Float, bottom: Float) {
-        val head = 112f; val gap = 8f; val part = (bottom - top - 2 * 14f) / 3; val h = (part - head - gap) / 2; val w = (1120f - 4 * gap) / 5
+        val head = 106f; val salah = 42f; val gap = 10f; val apart = 20f; val part = (bottom - top - 2 * apart) / 3; val h = (part - head - salah - gap) / 2; val w = (1120f - 4 * gap) / 5
         Ashras.all.forEachIndexed { n, a ->
-            val y = top + n * (part + 14f); val ten = tens[n]
+            val y = top + n * (part + apart); val ten = tens[n]; val days = r.rows.filter { it.day in a.days }
             tenHead(c, a, ten, y, head)
-            r.rows.filter { it.day in a.days }.forEachIndexed { i, d -> tile(c, d, ten, RectF(40f + (i % 5) * (w + gap), y + head + (i / 5) * (h + gap), 40f + (i % 5) * (w + gap) + w, y + head + (i / 5) * (h + gap) + h)) }
+            days.forEachIndexed { i, d -> tile(c, d, ten, RectF(40f + (i % 5) * (w + gap), y + head + (i / 5) * (h + gap), 40f + (i % 5) * (w + gap) + w, y + head + (i / 5) * (h + gap) + h)) }
+            salahOf(c, days, ten, y + part - salah / 2 + 4f)
+        }
+    }
+
+    /** The other prayers move only a few minutes in ten days, so one line serves them all. */
+    private fun salahOf(c: Canvas, days: List<FastRow>, ten: Ten, y: Float) {
+        fun span(of: (FastRow) -> String) = of(days.first()).let { a -> of(days.last()).let { b -> if (a == b) a else "$a to $b" } }
+        val each = listOf("Fajr" to span { it.fajr }, "Zuhr" to span { it.dhuhr }, "Asr" to span { it.asr }, "Isha" to span { it.isha })
+        each.forEachIndexed { i, (n, t) ->
+            val x = 40f + 280f * i; val name = art.write(c, n, x, y, 25f, ten.color, art.bold, Paint.Align.LEFT); art.write(c, t, x + name + 12f, y, 25f, INK, art.medium, Paint.Align.LEFT)
         }
     }
 
@@ -73,7 +88,7 @@ class RamadanArt(private val art: PageArt) {
         val name = art.write(c, a.name.substringBefore(" from"), 40f, y + 30f, 44f, ten.color, art.bold, Paint.Align.LEFT)
         art.write(c, PrintData.airy(ten.urdu), 40f + name + 22f, y + 28f, 34f, ten.color, art.nastaliq, Paint.Align.LEFT)
         art.write(c, "Fasts ${a.days.first} to ${a.days.last}", 40f, y + 70f, 23f, 0xFF3C3C3C.toInt(), art.medium, Paint.Align.LEFT)
-        dua(c, Duas.of(ten.dua), 1160f, y, h - 8f, 800f, ten.color)
+        dua(c, duaOf(ten.dua), 1160f, y, h - 8f, 800f, ten.color)
     }
 
     /** A dua set against the right: the Arabic on as many lines as it needs, then its meaning and source. */
@@ -86,18 +101,25 @@ class RamadanArt(private val art: PageArt) {
         for (l in below) { art.write(c, l, right, at + small * 0.6f, small, INK, art.regular, Paint.Align.RIGHT, room); at += small * 1.2f }
     }
 
+    /** The fast and its date on the ten's own colour, then the two times that matter, large and named. */
     private fun tile(c: Canvas, d: FastRow, ten: Ten, b: RectF) {
-        val friday = d.date.dayOfWeek == DayOfWeek.FRIDAY; val h = b.height()
-        c.drawRoundRect(b, 10f, 10f, art.fill(ten.tint).apply { alpha = 238 })
-        val x = b.left + 14f; val end = b.right - 14f; val line = b.top + h * 0.19f
-        art.write(c, d.day.toString(), x, line + 4f, min(52f, h * 0.36f), ten.color, art.bold, Paint.Align.LEFT)
-        dayName(c, d, end, line, if (friday) 19f else 23f, friday)
-        if (Ashras.oddNight(d.day)) crescent(c, b.left + 14f + art.measure(d.day.toString(), min(52f, h * 0.36f), art.bold) + 20f, line, h * 0.08f, ten.color)
-        val big = min(39f, h * 0.25f); val mid = b.top + h * 0.5f
-        art.write(c, d.sehri, x, mid, big, BLUE, art.bold, Paint.Align.LEFT); art.write(c, d.iftar, end, mid, big, BROWN, art.bold, Paint.Align.RIGHT)
-        val small = min(20f, h * 0.135f); val names = listOf("Fajr" to d.fajr, "Zuhr" to d.dhuhr, "Asr" to d.asr, "Isha" to d.isha); val each = (b.width() - 20f) / 4
-        names.forEachIndexed { i, (n, t) -> val at = b.left + 10f + each * (i + 0.5f); art.write(c, n, at, b.top + h * 0.735f, small * 0.8f, 0xFF3C3C3C.toInt(), art.regular); art.write(c, t, at, b.top + h * 0.875f, small, INK, art.medium) }
+        val h = b.height(); val bar = min(50f, h * 0.36f); val line = b.top + bar / 2; val friday = d.date.dayOfWeek == DayOfWeek.FRIDAY
+        c.save(); c.clipPath(Path().apply { addRoundRect(b, 10f, 10f, Path.Direction.CW) })
+        c.drawRect(b, art.fill(Color.WHITE).apply { alpha = 236 }); c.drawRect(b.left, b.top, b.right, b.top + bar, art.fill(ten.color)); c.restore()
+        val number = art.write(c, d.day.toString(), b.left + 14f, line, bar * 0.8f, Color.WHITE, art.bold, Paint.Align.LEFT)
+        if (Ashras.oddNight(d.day)) crescent(c, b.left + 14f + number + 20f, line, bar * 0.23f, 0xFFFFE08A.toInt())
+        val date = d.date.format(SHORT); val size = 23f; val end = b.right - 12f
+        if (friday) {
+            val wide = art.write(c, date, end, line, size, Color.WHITE, art.medium, Paint.Align.RIGHT); val tag = art.measure("Jumah", 21f, art.bold) + 14f; val x = end - wide - 7f
+            c.drawRoundRect(x - tag, line - 14f, x, line + 14f, 6f, 6f, art.fill(Color.WHITE)); art.write(c, "Jumah", x - tag / 2, line, 21f, GREEN, art.bold)
+        } else art.write(c, d.date.format(DAY), end, line, size, Color.WHITE, art.medium, Paint.Align.RIGHT, b.width() - number - 60f)
+        val body = h - bar; val big = min(45f, body * 0.5f)
+        for ((x, name, time, color) in listOf(Side(b.left + b.width() * 0.26f, "Sehri ends", d.sehri, BLUE), Side(b.left + b.width() * 0.74f, "Iftar", d.iftar, BROWN))) {
+            art.write(c, name, x, b.top + bar + body * 0.24f, 21f, 0xFF3C3C3C.toInt(), art.medium); art.write(c, time, x, b.top + bar + body * 0.64f, big, color, art.bold)
+        }
+        c.drawRect(b.centerX() - 0.8f, b.top + bar + body * 0.2f, b.centerX() + 0.8f, b.bottom - body * 0.16f, art.fill(0xFFCFCFCF.toInt()))
     }
+    private data class Side(val x: Float, val name: String, val time: String, val color: Int)
 
     // One row a day, with the tens as bands and three duas below.
 
@@ -122,7 +144,7 @@ class RamadanArt(private val art: PageArt) {
         }
         val y = bottom - duas + 12f; val each = 1120f / 3
         tens.forEachIndexed { i, t ->
-            val d = Duas.of(t.dua); val mid = 40f + each * (i + 0.5f); val room = each - 28f; val long = d.arabic.length > 110; val size = if (long) 21f else 31f
+            val d = duaOf(t.dua); val mid = 40f + each * (i + 0.5f); val room = each - 28f; val long = d.arabic.length > 110; val size = if (long) 21f else 31f
             var down = y; for (l in wrap(d.arabic, size, art.quran, room)) { art.write(c, l, mid, down + size * 0.75f, size, t.color, art.quran, room = room); down += size * 1.4f }
             down += 5f; for (l in wrap(if (long) d.title else d.translation, 17f, art.regular, room)) { art.write(c, l, mid, down + 10f, 17f, INK, art.regular, room = room); down += 20f }
             art.write(c, d.source.substringBefore(","), mid, down + 10f, 16f, 0xFF3C3C3C.toInt(), art.regular)
@@ -141,12 +163,12 @@ class RamadanArt(private val art: PageArt) {
         moon.op(Path().apply { addCircle(x + r * 0.5f, y - r * 0.15f, r * 0.86f, Path.Direction.CW) }, Path.Op.DIFFERENCE); c.drawPath(moon, art.fill(color))
     }
 
-    private fun key(c: Canvas, r: PrintRamadan, y: Float) {
+    private fun key(c: Canvas, r: PrintRamadan, y: Float, colours: Boolean) {
         var x = 40f
-        for ((color, t) in listOf(BLUE to "Sehri ends", BROWN to "Iftar")) { c.drawCircle(x + 8f, y, 8f, art.fill(color)); x += 23f; x += art.write(c, t, x, y, 20f, INK, art.medium, Paint.Align.LEFT) + 20f }
+        if (colours) for ((color, t) in listOf(BLUE to "Sehri ends", BROWN to "Iftar")) { c.drawCircle(x + 8f, y, 8f, art.fill(color)); x += 23f; x += art.write(c, t, x, y, 20f, INK, art.medium, Paint.Align.LEFT) + 20f }
         crescent(c, x + 9f, y, 9f, tens[2].color); x += 26f
         x += art.write(c, "Odd night, from iftar the evening before. Look for Laylat al-Qadr in these (Sahih al-Bukhari 2017)", x, y, 20f, INK, art.medium, Paint.Align.LEFT, 1160f - x)
-        art.write(c, "Times by the ${r.method.substringBefore(" (")} method. The first day follows the moon. The names of the three ashras are traditional.", 40f, y + 26f, 17f, 0xFF3C3C3C.toInt(), art.regular, Paint.Align.LEFT, 1120f)
+        art.write(c, "Times by the ${r.method.substringBefore(" (")} method. The first day follows the moon. Stop eating at the sehri time. The names of the three ashras are traditional.", 40f, y + 26f, 17f, 0xFF3C3C3C.toInt(), art.regular, Paint.Align.LEFT, 1120f)
     }
 
     private fun wrap(text: String, size: Float, face: Typeface, room: Float): List<String> {
