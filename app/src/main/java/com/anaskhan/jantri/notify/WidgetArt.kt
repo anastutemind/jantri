@@ -90,6 +90,9 @@ class WidgetArt(private val context: Context, private val s: Settings) {
         return out
     }
 
+    /** How wide a word comes out, for what is placed after it. */
+    fun wide(text: String, size: Float) = Paint(Paint.SUBPIXEL_TEXT_FLAG).apply { typeface = medium; textSize = size; fontFeatureSettings = "lnum, tnum" }.measureText(text)
+
     private fun Canvas.say(text: String, x: Float, y: Float, size: Float, color: Int, strong: Boolean = false, align: Paint.Align = Paint.Align.LEFT, max: Float = Float.MAX_VALUE, shade: Boolean = false) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
             typeface = if (strong) bold else medium; textSize = size; this.color = color; textAlign = align; fontFeatureSettings = "lnum, tnum"

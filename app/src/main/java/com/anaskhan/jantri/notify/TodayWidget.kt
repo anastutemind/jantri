@@ -70,6 +70,7 @@ class TodayWidget : PictureWidget() {
                 setViewVisibility(R.id.widget_count, View.VISIBLE)
                 setChronometer(R.id.widget_count, SystemClock.elapsedRealtime() + ChronoUnit.MILLIS.between(ZonedDateTime.now(s.zone), t.firstAt), "in %s", true)
                 setChronometerCountDown(R.id.widget_count, true)
+                setViewPadding(R.id.widget_count, ((18 + WidgetArt(context, s).wide(t.first, 14f) + 5) * context.resources.displayMetrics.density).toInt(), 0, 0, 0)
             }
         }
     }

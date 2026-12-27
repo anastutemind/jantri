@@ -11,19 +11,19 @@
         android:importantForAccessibility="yes"
         android:scaleType="fitXY" />
 
-    <!-- Counts down by itself, so the widget never has to be redrawn for it. -->
+    <!-- Counts down by itself, beside the words it belongs to, so the widget never has to be redrawn for it. -->
     <Chronometer
         android:id="@+id/widget_count"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom|end"
-        android:layout_marginEnd="18dp"
-        android:layout_marginBottom="30dp"
+        android:layout_gravity="bottom|start"
+        android:layout_marginBottom="76dp"
         android:fontFamily="@font/alegreya_medium"
         android:shadowColor="#99000000"
         android:shadowDy="1"
         android:shadowRadius="4"
         android:textColor="#FFEBC873"
-        android:textSize="15sp"
+        android:includeFontPadding="false"
+        android:textSize="14dp"
         android:visibility="gone" />
 </FrameLayout>
