@@ -85,7 +85,9 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(SystemBarStyle.auto(clear, clear) { dark }, SystemBarStyle.auto(clear, clear) { dark })
                 onDispose { }
             }
-            JantriTheme(dark) {
+            JantriTheme(dark) { androidx.compose.runtime.CompositionLocalProvider(com.anaskhan.jantri.ui.LocalFlip provides {
+                settings = settings.copy(look = if (dark) Look.LIGHT else Look.DARK); store.save(settings)
+            }) {
                 var tab by rememberSaveable { mutableIntStateOf(0) }
                 // Each tab keeps its place on the page, and Back leads to Today before it leaves the app.
                 val places = rememberSaveableStateHolder()
@@ -154,6 +156,7 @@ class MainActivity : ComponentActivity() {
                                 TableScreen(settings = settings, onOpenSettings = { tab = 4 }, top = top)
                             }
                             2 -> Column(Modifier.fillMaxSize().padding(top = top).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+                                com.anaskhan.jantri.ui.PageTitle("Moon")
                                 MoonScreen(
                                     settings = settings,
                                     onChange = { update(it) },
@@ -163,6 +166,7 @@ class MainActivity : ComponentActivity() {
                                 DuasScreen()
                             }
                             else -> Column(Modifier.fillMaxSize().padding(top = top).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+                                com.anaskhan.jantri.ui.PageTitle("Settings")
                                 SettingsScreen(
                                     settings = settings,
                                     onChange = { update(it) },
@@ -176,7 +180,7 @@ class MainActivity : ComponentActivity() {
                         } } }
                     }
                 }
-            }
+            } }
         }
     }
 }

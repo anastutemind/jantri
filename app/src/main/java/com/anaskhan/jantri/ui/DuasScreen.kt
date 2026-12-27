@@ -15,8 +15,7 @@ import com.anaskhan.jantri.core.Duas
 fun DuasScreen() {
     val speaker = rememberSpeaker()
     Column(Modifier.fillMaxWidth()) {
-        Spacer(Modifier.height(8.dp))
-        Text("Duas", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
+        PageTitle("Duas")
         Text(
             "Only from the Quran and hadith graded sahih, each with its source.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -66,6 +66,7 @@ internal fun RamadanHero(year: Int, start: LocalDate, length: Int, today: LocalD
         Column {
             Box(Modifier.fillMaxWidth().height(top + 236.dp)) {
                 Canvas(Modifier.matchParentSize()) { dusk(scene, moon) }
+                ThemeButton(Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(top = top + 4.dp, end = 4.dp), scene.ink)
                 Column(Modifier.padding(start = 16.dp, end = 16.dp, top = top + 16.dp, bottom = 20.dp)) {
                     Text("Ramadan $year AH", style = type.titleMedium, color = scene.accent)
                     val big = type.displaySmall.copy(fontSize = 68.sp, lineHeight = 72.sp, letterSpacing = (-2).sp)
@@ -120,7 +121,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.dusk(scene: Scene, 
     drawRect(Brush.verticalGradient(sky, 0f, ground))
     if (scene.dark) spots.forEach { drawCircle(Color.White.copy(alpha = 0.25f + 0.5f * (1 - it.y)), (0.6f + it.x).dp.toPx(), Offset(it.y * size.width, it.x * size.height * 0.5f)) }
     // The young moon, its real face, lit from the side the sun went down on.
-    val r = 39.dp.toPx(); val c = Offset(size.width * 0.82f, size.height * 0.28f)
+    val r = 39.dp.toPx(); val c = Offset(size.width * 0.68f, size.height * 0.36f)
     val glow = if (scene.dark) Color(0xFFFFE7AE) else Color.White
     drawCircle(Brush.radialGradient(listOf(glow.copy(alpha = if (scene.dark) 0.16f else 0.6f), Color.Transparent), c, r * 3f), r * 3f, c)
     if (moon != null) drawImage(moon, dstOffset = IntOffset((c.x - r).roundToInt(), (c.y - r).roundToInt()), dstSize = IntSize((2 * r).roundToInt(), (2 * r).roundToInt()), filterQuality = FilterQuality.Medium,
