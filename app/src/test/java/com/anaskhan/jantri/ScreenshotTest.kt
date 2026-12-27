@@ -91,6 +91,35 @@ class ScreenshotTest {
         }
     }
 
+    /** Through the day, in both views, no label may touch the Earth, a path, a disc or another label. */
+    @Test
+    fun skyLabelsStayClear() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(app, ComponentActivity::class.java))
+        val touching = ArrayList<String>(); var drawn = 0
+        for (ground in listOf(false, true)) for (day in listOf("2026-12-28", "2027-02-08", "2027-06-21")) {
+            val at = androidx.compose.runtime.mutableStateOf(LocalDate.parse(day).atTime(0, 20))
+            ActivityScenario.launch(ComponentActivity::class.java).use { scenario -> scenario.onActivity { a ->
+                a.setContent { JantriTheme(dark = false) { Column(Modifier.padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
+                    HomeScreen(settings.copy(skyFromGround = ground), {}, {}, clock = { at.value })
+                } } }
+                val w = a.resources.displayMetrics.widthPixels; val h = a.resources.displayMetrics.heightPixels
+                val root: View = a.window.decorView; val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                fun settle(n: Int) = repeat(n) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50)); Thread.sleep(12) }
+                settle(90)
+                for (hour in 0..23 step 2) {
+                    at.value = LocalDate.parse(day).atTime(hour, 20); settle(24)
+                    val seen = ArrayList<String>(); com.anaskhan.jantri.ui.Labels.crowded = seen
+                    root.draw(Canvas(bitmap)); com.anaskhan.jantri.ui.Labels.crowded = null; drawn++
+                    seen.distinct().forEach { touching += "${if (ground) "sky" else "earth"} $day $hour:20 $it" }
+                    if (hour % 6 == 0) { outDir.mkdirs(); FileOutputStream(File(outDir, "label-${if (ground) "sky" else "earth"}-$day-$hour.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+                }
+            } }
+        }
+        File(outDir, "labels.txt").writeText(touching.joinToString("\n"))
+        check(drawn == 72 && touching.isEmpty()) { "$drawn drawn: $touching" }
+    }
+
     /** The pictures use a blank screen, so check here that the real one opens. */
     @Test
     fun appOpens() {

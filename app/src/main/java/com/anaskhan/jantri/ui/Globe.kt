@@ -164,6 +164,7 @@ internal fun GlobeCanvas(
     val art by produceState<GlobeArt?>(null, lat, lng) {
         value = withContext(Dispatchers.Default) { GlobeArt(MoonRender.earthWhole(context.resources), 440, lng) }
     }
+    val kept = remember { mutableMapOf<String, Int>() }
     var ball by remember { mutableStateOf<ImageBitmap?>(null) }
     var moon by remember { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(art, sky) {
@@ -216,6 +217,11 @@ internal fun GlobeCanvas(
             }
             drawPath(path, colour.copy(alpha = if (front) 0.85f else 0.30f), style = Stroke((if (front) 1.6.dp else 1.1.dp).toPx(), cap = StrokeCap.Round))
         }
+        val r11 = 13.dp.toPx()
+        // Below the heading, above the edge.
+        val labels = Labels(kept, androidx.compose.ui.geometry.Rect(8.dp.toPx(), 96.dp.toPx(), size.width - 8.dp.toPx(), space - 6.dp.toPx()), 6.dp.toPx())
+        rings.forEach { (ring, r, _) -> labels.line(ring.map { spot(it, r) }) }
+        labels.disc(sunSpot, r11 + 3.dp.toPx()); labels.disc(moonSpot, r11 + 2.dp.toPx())
         half(false)
         if (sun.z < 0) sunInSpace(sunSpot, far)
         if (luna.z < 0) moon?.let { moonInSpace(it, moonSpot) }
@@ -239,25 +245,21 @@ internal fun GlobeCanvas(
         val name = measurer.measure(
             homeName, font.copy(color = Color.White, shadow = androidx.compose.ui.graphics.Shadow(Color.Black, Offset.Zero, 8f)), maxLines = 1,
         )
-        drawText(name, topLeft = Offset(home.x + 8.dp.toPx(), home.y - name.size.height / 2f))
+        labels.disc(home, 6.dp.toPx())
+        drawText(name, topLeft = labels.place("home", home, name.size.width.toFloat(), name.size.height.toFloat(), 8.dp.toPx()).topLeft)
+        labels.disc(c, near + 2.dp.toPx())
         half(true)
         if (sun.z >= 0) sunInSpace(sunSpot, far)
         if (luna.z >= 0) moon?.let { moonInSpace(it, moonSpot) }
 
         val (sunTag, moonTag) = tags(at)
-        val close = (sunSpot - moonSpot).getDistance() < 58.dp.toPx()
-        fun write(tag: Tag, p: Offset, above: Boolean) {
+        for ((tag, p) in listOf(sunTag to sunSpot, moonTag to moonSpot)) {
             val t = measurer.measure("${tag.name}\n${tag.next}", font.copy(color = scene.ink, textAlign = TextAlign.Center))
-            val w = t.size.width; val h = t.size.height; val pad = 5.dp.toPx()
-            val x = (p.x - w / 2f).coerceIn(pad * 2, size.width - w - pad * 2)
-            val y = (if (above) p.y - 17.dp.toPx() - h else p.y + 17.dp.toPx()).coerceAtMost(space - h - pad)
-            drawRoundRect(scene.card.copy(alpha = 0.72f), Offset(x - pad, y - pad / 3), Size(w + pad * 2, h + pad * 2 / 3), CornerRadius(8.dp.toPx()))
-            drawText(t, topLeft = Offset(x, y))
+            val pad = 5.dp.toPx()
+            val box = labels.place(tag.name, p, t.size.width + pad * 2, t.size.height + pad * 2 / 3, 16.dp.toPx())
+            drawRoundRect(scene.card.copy(alpha = 0.72f), box.topLeft, box.size, CornerRadius(8.dp.toPx()))
+            drawText(t, topLeft = Offset(box.left + pad, box.top + pad / 3))
         }
-        // Side by side at new moon, one is written above and the other below.
-        val sunAbove = if (close) sunSpot.y <= moonSpot.y else sunSpot.y > space - 60.dp.toPx()
-        write(sunTag, sunSpot, sunAbove)
-        write(moonTag, moonSpot, if (close) !sunAbove else moonSpot.y > space - 60.dp.toPx())
     }
 }
 

@@ -314,6 +314,7 @@ private fun SkyCanvas(
     val measurer = rememberTextMeasurer(48)
     val south = lat < 0
     val orbit = remember(lat, lng) { Orbit(lat, lng) }
+    val kept = remember { mutableMapOf<String, Int>() }
     var ridges by remember { mutableStateOf<Ridges?>(null) }
     Canvas(modifier) {
         val ground = HORIZON.toPx(); val overhead = OVERHEAD.toPx()
@@ -350,20 +351,26 @@ private fun SkyCanvas(
         if (at > sehri) track(sky::sunAt, sehri.toDouble(), min(at, iftar.toDouble()), ::spot, scene.sunRing, 3.6.dp.toPx(), 1f, ground)
         drawLine(scene.ink.copy(alpha = 0.35f), Offset(0f, ground), Offset(size.width, ground), 1.dp.toPx())
 
+        val labels = Labels(kept, Rect(6.dp.toPx(), 92.dp.toPx(), size.width - 6.dp.toPx(), size.height - 6.dp.toPx()), 6.dp.toPx())
+        fun path(of: (Double) -> DomePoint, a: Double, b: Double) = generateSequence(a) { m -> (m + 8).takeIf { it < b } }.map { spot(of(it)) }.toList()
+        labels.line(path(sky::moonAt, from, to - 1)); labels.line(path(sky::sunAt, 0.0, 1440.0))
+        labels.line(List(9) { Offset(size.width * it / 8, ground) })
+        labels.box(Rect(mid - 25.dp.toPx(), ground - 25.dp.toPx(), mid + 25.dp.toPx(), ground))
+        labels.disc(sunAt, 17.dp.toPx()); labels.disc(moonAt, 18.dp.toPx())
         fun words(text: String, colour: Color = scene.ink) = measurer.measure(text, font.copy(color = colour, textAlign = TextAlign.Center))
         for ((text, x) in listOf((if (south) "W" else "E") to size.width * 0.25f, (if (south) "N" else "S") to mid, (if (south) "E" else "W") to size.width * 0.75f)) {
             val t = words(text, scene.ink.copy(alpha = 0.6f))
-            drawText(t, topLeft = Offset(x - t.size.width / 2f, size.height - t.size.height - 8.dp.toPx()))
+            val y = size.height - t.size.height - 8.dp.toPx()
+            labels.box(Rect(x - t.size.width / 2f, y, x + t.size.width / 2f, y + t.size.height))
+            drawText(t, topLeft = Offset(x - t.size.width / 2f, y))
         }
         // Where each one crosses the horizon, with the hour: the sun's above the line, the moon's below.
         fun marks(all: List<Pair<Double, Boolean>>, path: (Double) -> DomePoint, colour: Color, above: Boolean) = all.take(2).forEach { (m, rising) ->
             val p = Offset(spot(path(m)).x, ground)
             drawCircle(light.land, 5.5.dp.toPx(), p); drawCircle(colour, 3.8.dp.toPx(), p)
             val t = words((if (rising) "↑ " else "↓ ") + clockAt(m))
-            val left = p.x < mid
-            val x = if (above) (if (left) p.x - t.size.width - 7.dp.toPx() else p.x + 7.dp.toPx()) else p.x - t.size.width / 2f
-            val y = if (above) ground - t.size.height - 5.dp.toPx() else ground + 9.dp.toPx()
-            drawText(t, topLeft = Offset(x.coerceIn(6.dp.toPx(), size.width - t.size.width - 6.dp.toPx()), y))
+            val key = "${if (above) "sun" else "moon"} ${if (rising) "rise" else "set"}"
+            drawText(t, topLeft = labels.place(key, p, t.size.width.toFloat(), t.size.height.toFloat(), 8.dp.toPx()).topLeft)
         }
         marks(sky.sunCrossings, sky::sunAt, scene.sunRing, true)
         marks(sky.moonHorizon.filter { it.first in from..to }, sky::moonAt, scene.moonRing, false)
@@ -385,27 +392,12 @@ private fun SkyCanvas(
         sunDisc(sunAt, height, scene)
 
         val (sunTag, moonTag) = tags(at)
-        val close = (sunAt - moonAt).getDistance() < 60.dp.toPx()
-        fun tag(t: Tag, p: Offset, above: Boolean, avoid: Rect? = null, again: Boolean = true): Rect {
-            val laid = words("${t.name}\n${t.next}")
-            val pad = 5.dp.toPx(); val gap = 19.dp.toPx()
-            val x = (p.x - laid.size.width / 2f).coerceIn(pad * 2, size.width - laid.size.width - pad * 2)
-            var y = if (above) p.y - gap - laid.size.height else p.y + gap
-            // Clear of the hours written along the horizon.
-            if (above && p.y <= ground + 1) y = min(y, ground - 26.dp.toPx() - laid.size.height)
-            if (!above && p.y > ground) y = max(y, ground + 28.dp.toPx())
-            y = y.coerceIn(84.dp.toPx(), size.height - laid.size.height - pad)
-            val box = Rect(x - pad, y - pad / 3, x + laid.size.width + pad, y + laid.size.height + pad / 3)
-            if (avoid != null && again && box.overlaps(avoid)) return tag(t, p, !above, avoid, false)
-            drawRoundRect(scene.card.copy(alpha = 0.72f), Offset(x - pad, y - pad / 3), Size(laid.size.width + pad * 2, laid.size.height + pad * 2 / 3), CornerRadius(8.dp.toPx()))
-            drawText(laid, topLeft = Offset(x, y))
-            return box
+        for ((tag, p) in listOf(sunTag to sunAt, moonTag to moonAt)) {
+            val t = words("${tag.name}\n${tag.next}"); val pad = 5.dp.toPx()
+            val box = labels.place(tag.name, p, t.size.width + pad * 2, t.size.height + pad * 2 / 3, 20.dp.toPx())
+            drawRoundRect(scene.card.copy(alpha = 0.72f), box.topLeft, box.size, CornerRadius(8.dp.toPx()))
+            drawText(t, topLeft = Offset(box.left + pad, box.top + pad / 3))
         }
-        // Kept off the horizon, where the hours are written.
-        fun free(p: Offset) = if (p.y < ground) p.y > ground - 62.dp.toPx() else p.y > ground + 62.dp.toPx()
-        val sunAbove = if (close) sunAt.y <= moonAt.y else free(sunAt)
-        val taken = tag(sunTag, sunAt, sunAbove)
-        tag(moonTag, moonAt, if (close) !sunAbove else free(moonAt), taken)
     }
 }
 
