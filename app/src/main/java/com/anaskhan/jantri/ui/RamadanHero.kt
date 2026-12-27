@@ -53,7 +53,7 @@ private val spots = java.util.Random(5).let { r -> List(46) { Offset(r.nextFloat
 
 /** The month at a glance: how long to wait, or which day it is, and how far through the three tens. */
 @Composable
-internal fun RamadanHero(year: Int, start: LocalDate, length: Int, today: LocalDate, day: Int?, place: String, meals: Pair<String, String>?) {
+internal fun RamadanHero(year: Int, start: LocalDate, length: Int, today: LocalDate, day: Int?, place: String, meals: Pair<String, String>?, top: androidx.compose.ui.unit.Dp = 0.dp) {
     val scene = LocalScene.current; val type = MaterialTheme.typography
     val wait = ChronoUnit.DAYS.between(today, start)
     val res = LocalContext.current.resources
@@ -61,13 +61,12 @@ internal fun RamadanHero(year: Int, start: LocalDate, length: Int, today: LocalD
         value = withContext(Dispatchers.Default) { MoonRender.disc(MoonRender.moonTexture(res), 260, 62.0, -35.0, 118.0).asImageBitmap() }
     }
     Surface(
-        shape = RoundedCornerShape(16.dp), color = scene.card, contentColor = scene.ink,
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        color = MaterialTheme.colorScheme.background, contentColor = scene.ink, modifier = Modifier.bleed(),
     ) {
         Column {
-            Box(Modifier.fillMaxWidth().height(236.dp)) {
+            Box(Modifier.fillMaxWidth().height(top + 236.dp)) {
                 Canvas(Modifier.matchParentSize()) { dusk(scene, moon) }
-                Column(Modifier.padding(horizontal = 22.dp, vertical = 20.dp)) {
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = top + 16.dp, bottom = 20.dp)) {
                     Text("Ramadan $year AH", style = type.titleMedium, color = scene.accent)
                     val big = type.displaySmall.copy(fontSize = 68.sp, lineHeight = 72.sp, letterSpacing = (-2).sp)
                     when {
@@ -78,7 +77,7 @@ internal fun RamadanHero(year: Int, start: LocalDate, length: Int, today: LocalD
                     }
                 }
             }
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
                 if (meals != null) {
                     Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         for ((name, time) in listOf("Sehri ends" to meals.first, "Iftar" to meals.second)) Column(

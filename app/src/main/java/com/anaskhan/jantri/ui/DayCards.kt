@@ -282,16 +282,19 @@ private val stripLight = listOf(
     -0.8f to Color(0xFFF08A55), 4f to Color(0xFFF7C478), 12f to Color(0xFF9CCBEA), 40f to Color(0xFF5BA6E2),
 )
 
+/** The colour of the sky when the sun stands [altitude] degrees up. */
+internal fun skyLight(altitude: Double): Color {
+    val a = altitude.toFloat().coerceIn(stripLight.first().first, stripLight.last().first)
+    val k = stripLight.indexOfLast { it.first <= a }.coerceAtMost(stripLight.size - 2)
+    return lerp(stripLight[k].second, stripLight[k + 1].second, (a - stripLight[k].first) / (stripLight[k + 1].first - stripLight[k].first))
+}
+
 /** Midnight to midnight in the colours of the sky, with the hour being looked at marked on it. */
 @Composable
 private fun LightStrip(sky: SkyDay?, minute: Int, gold: List<Pair<Int?, Int?>>, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     val colours = remember(sky) {
-        if (sky == null) null else List(97) { i ->
-            val a = sky.sunAt(i * 15.0).altitude.toFloat().coerceIn(stripLight.first().first, stripLight.last().first)
-            val k = stripLight.indexOfLast { it.first <= a }.coerceAtMost(stripLight.size - 2)
-            lerp(stripLight[k].second, stripLight[k + 1].second, (a - stripLight[k].first) / (stripLight[k + 1].first - stripLight[k].first))
-        }
+        if (sky == null) null else List(97) { i -> skyLight(sky.sunAt(i * 15.0).altitude) }
     }
     Canvas(modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = "The 24 hours. Drag to change the hour" }) {
         val top = 8.dp.toPx(); val tall = 22.dp.toPx(); val round = CornerRadius(tall / 2)

@@ -133,30 +133,36 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                 ) { inner ->
-                    Box(Modifier.fillMaxSize().padding(inner)) {
+                    val top = inner.calculateTopPadding()
+                    Box(Modifier.fillMaxSize().padding(bottom = inner.calculateBottomPadding())) {
                         Crossfade(tab, animationSpec = tween(220), label = "tab") { shown -> places.SaveableStateProvider(shown) { when (shown) {
-                            0 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+                            0 -> Box {
+                            val scroll = rememberScrollState()
+                            Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp)) {
                                 HomeScreen(
                                     settings = settings,
                                     onOpenSettings = { tab = 4 },
                                     onOpenTable = { tab = 1 },
                                     onOpenMoon = { tab = 2 },
                                     onChange = { update(it) },
+                                    top = top,
                                 )
                             }
-                            1 -> Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-                                TableScreen(settings = settings, onOpenSettings = { tab = 4 })
+                            com.anaskhan.jantri.ui.StatusStrip(top) { scroll.value }
                             }
-                            2 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+                            1 -> Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+                                TableScreen(settings = settings, onOpenSettings = { tab = 4 }, top = top)
+                            }
+                            2 -> Column(Modifier.fillMaxSize().padding(top = top).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                                 MoonScreen(
                                     settings = settings,
                                     onChange = { update(it) },
                                 )
                             }
-                            3 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+                            3 -> Column(Modifier.fillMaxSize().padding(top = top).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                                 DuasScreen()
                             }
-                            else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+                            else -> Column(Modifier.fillMaxSize().padding(top = top).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                                 SettingsScreen(
                                     settings = settings,
                                     onChange = { update(it) },

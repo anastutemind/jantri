@@ -1,5 +1,6 @@
 package com.anaskhan.jantri.ui
 
+import androidx.compose.foundation.Canvas
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
@@ -53,7 +54,7 @@ private val rowDate = DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ENGL
 
 /** The printed sheet, rebuilt for the real sighting date and for this exact location. */
 @Composable
-fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: LocalDate? = null) {
+fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: LocalDate? = null, top: androidx.compose.ui.unit.Dp = 0.dp) {
     val context = LocalContext.current
     val today = todayOverride ?: LocalDate.now(settings.zone)
     val month = Ramadan.monthOf(today, settings)
@@ -62,18 +63,22 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
         Triple(i + 1, date, PrayerComputer.compute(date, settings))
     } }
     val todayDay = Ramadan.dayOf(today, month.start)
+    // Every fast is drawn to one scale, so the month shows how the days are growing or shrinking.
+    val reach = remember(days) { days.minOf { PrayerComputer.sehriEnd(it.third, settings) } to days.maxOf { PrayerComputer.iftar(it.third, settings) } }
 
     val speaker = rememberSpeaker()
     val nowIn = todayDay?.let { Ashras.of(it) }
     var open by rememberSaveable(month.year) { mutableIntStateOf(nowIn?.number ?: 1) }
 
-    LazyColumn(Modifier.fillMaxWidth()) {
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    Box {
+    LazyColumn(Modifier.fillMaxWidth(), state = list) {
         item(key = "top") {
             Column {
                 RamadanHero(month.year, month.start, month.days, today, todayDay, settings.placeName, todayDay?.let { d ->
                     val t = days[d - 1].third
                     PrayerComputer.fmt(PrayerComputer.sehriEnd(t, settings), settings.use24Hour) to PrayerComputer.fmt(PrayerComputer.iftar(t, settings), settings.use24Hour)
-                })
+                }, top)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(onClick = onOpenSettings, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text("Change start date") }
                     TextButton(contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp), onClick = {
@@ -111,10 +116,10 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {
-                    HeaderCell("Day", 0.6f)
-                    HeaderCell("Date", 1.5f)
-                    HeaderCell("Sehri ends", 1f)
-                    HeaderCell("Iftar", 0.9f)
+                    HeaderCell("Day", 0.5f)
+                    HeaderCell("Date", 1.05f)
+                    HeaderCell("Sehri ends", 2f)
+                    HeaderCell("Iftar", 0.95f)
                 }
             }
             items(days.filter { it.first in ashra.days }, key = { it.first }) { (dayNo, date, times) ->
@@ -128,7 +133,7 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
                         .padding(horizontal = 12.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.weight(0.6f)) {
+                    Box(Modifier.weight(0.5f)) {
                         Text(
                             dayNo.toString(),
                             style = MaterialTheme.typography.titleMedium,
@@ -136,7 +141,7 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
-                    Box(Modifier.weight(1.5f)) {
+                    Box(Modifier.weight(1.05f)) {
                         Column {
                             Text(
                                 date.format(rowDate),
@@ -161,7 +166,8 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
-                    Box(Modifier.weight(1f)) {
+                    FastBar(PrayerComputer.sehriEnd(times, settings), PrayerComputer.iftar(times, settings), reach, if (isToday) 1f else 0.5f, Modifier.weight(1f))
+                    Box(Modifier.weight(0.95f).padding(start = 8.dp)) {
                         Text(
                             PrayerComputer.fmt(PrayerComputer.iftar(times, settings), settings.use24Hour),
                             style = MaterialTheme.typography.bodyLarge,
@@ -177,6 +183,21 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
             }
             Spacer(Modifier.height(20.dp))
         }
+    }
+    Box(Modifier.bleed()) { StatusStrip(top) { if (list.firstVisibleItemIndex > 0) 9999 else list.firstVisibleItemScrollOffset } }
+    }
+}
+
+/** One day's fast between the longest reach either side: the same gold line as on Today. The differences between days are stretched, or a minute a day would not show. */
+@Composable
+private fun FastBar(sehri: Int, iftar: Int, reach: Pair<Int, Int>, strength: Float, modifier: Modifier) {
+    val gold = LocalScene.current.sunRing
+    Canvas(modifier.height(10.dp)) {
+        val inset = size.width * 0.30f; val most = maxOf(sehri - reach.first, reach.second - iftar, 1)
+        val spare = maxOf(60, most)
+        val a = inset * (sehri - reach.first) / spare; val b = size.width - inset * (reach.second - iftar) / spare
+        val thick = 5.dp.toPx()
+        drawRoundRect(gold.copy(alpha = strength), Offset(a, (size.height - thick) / 2), androidx.compose.ui.geometry.Size(b - a, thick), androidx.compose.ui.geometry.CornerRadius(thick / 2))
     }
 }
 
