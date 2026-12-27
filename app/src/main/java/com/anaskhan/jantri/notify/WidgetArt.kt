@@ -1,0 +1,167 @@
+package com.anaskhan.jantri.notify
+
+import android.content.Context
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
+import com.anaskhan.jantri.R
+import com.anaskhan.jantri.core.Crescent
+import com.anaskhan.jantri.core.HijriCalendar
+import com.anaskhan.jantri.core.Look
+import com.anaskhan.jantri.core.PrayerComputer
+import com.anaskhan.jantri.core.Settings
+import com.anaskhan.jantri.core.SkyDay
+import com.anaskhan.jantri.ui.MoonRender
+import com.anaskhan.jantri.ui.SkyRender
+import java.time.LocalDateTime
+import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
+
+/** What a widget says at one moment: worked out apart from how it is drawn. */
+data class WidgetWords(
+    val date: String, val place: String,
+    val first: String, val firstAt: ZonedDateTime, val firstTime: String,
+    val second: String, val secondTime: String,
+    /** Minutes of today: when the fast begins and ends, and now. */
+    val sehri: Int, val iftar: Int, val now: Int,
+    val prayers: List<Pair<String, String>>, val next: Int,
+    val ramadan: String,
+) {
+    companion object {
+        fun of(s: Settings, at: LocalDateTime): WidgetWords {
+            val today = at.toLocalDate(); val now = at.hour * 60 + at.minute
+            val t = PrayerComputer.compute(today, s); val sehri = PrayerComputer.sehriEnd(t, s); val iftar = PrayerComputer.iftar(t, s)
+            val morrow = PrayerComputer.compute(today.plusDays(1), s); val nextSehri = PrayerComputer.sehriEnd(morrow, s)
+            fun time(m: Int) = PrayerComputer.fmt(m, s.use24Hour)
+            val list = listOf("Fajr" to t.fajr, "Dhuhr" to t.dhuhr, "Asr" to t.asr, "Maghrib" to t.maghrib, "Isha" to t.isha)
+            val coming = list.indexOfFirst { it.second > now }
+            val times = list.map { it.first to time(it.second) }.toMutableList()
+            // Once Isha has begun the next prayer is tomorrow's Fajr.
+            if (coming < 0) times[0] = "Fajr" to time(morrow.fajr)
+            val (first, second) = when {
+                now < sehri -> Triple("Sehri ends", today, sehri) to ("Iftar" to time(iftar))
+                now < iftar -> Triple("Iftar", today, iftar) to ("Sehri ends tomorrow" to time(nextSehri))
+                else -> Triple("Sehri ends", today.plusDays(1), nextSehri) to ("Iftar tomorrow" to time(PrayerComputer.iftar(morrow, s)))
+            }
+            return WidgetWords(
+                HijriCalendar.label(today, s), s.placeName, first.first, PrayerComputer.at(first.second, first.third, s.zone), time(first.third),
+                second.first, second.second, sehri, iftar, now, times, if (coming < 0) 0 else coming, ramadan(s, at),
+            )
+        }
+
+        private fun ramadan(s: Settings, at: LocalDateTime): String {
+            val today = at.toLocalDate()
+            val (year, month) = HijriCalendar.current(s, today)
+            val day = ChronoUnit.DAYS.between(HijriCalendar.start(year, month, s), today).toInt() + 1
+            if (month == 9) return "Ramadan day $day"
+            val away = ChronoUnit.DAYS.between(today, HijriCalendar.start(if (month > 9) year + 1 else year, 9, s))
+            return if (away == 1L) "Ramadan tomorrow" else "Ramadan in $away days"
+        }
+    }
+}
+
+/** The pictures the widgets are made of. A home screen can only show a picture, so each is drawn whole. */
+class WidgetArt(private val context: Context, private val s: Settings) {
+    private val medium = face(R.font.alegreya_medium); private val bold = face(R.font.alegreya_bold)
+    private fun face(id: Int): Typeface = runCatching { context.resources.getFont(id) }.getOrDefault(Typeface.DEFAULT)
+
+    val dark = when (s.look) {
+        Look.LIGHT -> false
+        Look.DARK -> true
+        Look.SYSTEM -> context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+    }
+
+    /** Draws in dp on a [w] by [h] dp card with rounded corners. */
+    private fun card(w: Int, h: Int, draw: Canvas.() -> Unit): Bitmap {
+        // Large widgets on dense screens are drawn a little under full sharpness, to stay inside what a launcher accepts.
+        val d = minOf(context.resources.displayMetrics.density, 1100f / w, 1100f / h)
+        val flat = Bitmap.createBitmap((w * d).toInt(), (h * d).toInt(), Bitmap.Config.ARGB_8888)
+        Canvas(flat).apply { scale(d, d); draw() }
+        val out = Bitmap.createBitmap(flat.width, flat.height, Bitmap.Config.ARGB_8888)
+        val r = 24 * d
+        Canvas(out).drawRoundRect(0f, 0f, out.width.toFloat(), out.height.toFloat(), r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(flat, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) })
+        return out
+    }
+
+    private fun Canvas.say(text: String, x: Float, y: Float, size: Float, color: Int, strong: Boolean = false, align: Paint.Align = Paint.Align.LEFT, max: Float = Float.MAX_VALUE, shade: Boolean = false) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+            typeface = if (strong) bold else medium; textSize = size; this.color = color; textAlign = align; fontFeatureSettings = "lnum, tnum"
+            if (shade) setShadowLayer(3f, 0f, 0.6f, 0x99000000.toInt())
+        }
+        val wide = p.measureText(text); if (wide > max) p.textSize = size * max / wide
+        drawText(text, x, y, p)
+    }
+
+    private fun sky(w: Int, h: Int, at: LocalDateTime): Bitmap {
+        val px = 540; val day = SkyDay.of(at.toLocalDate(), s.zone, s.lat, s.lng)
+        return SkyRender.moment(day, at.hour * 60.0 + at.minute, px, s.lat, s.lng, MoonRender.moonTexture(context.resources), px * h / w)
+    }
+
+    /** The sky over your place right now, and the time that comes next. The countdown itself is a live view on top. */
+    fun today(w: Int, h: Int, at: LocalDateTime, t: WidgetWords): Bitmap = card(w, h) {
+        val W = w.toFloat(); val H = h.toFloat(); val small = h < TALL
+        drawBitmap(sky(w, h, at), null, RectF(0f, 0f, W, H), Paint(Paint.FILTER_BITMAP_FLAG))
+        drawRect(0f, 0f, W, H, Paint().apply { shader = LinearGradient(0f, 0f, 0f, H, intArrayOf(0x66000000, 0x2E000000, 0xB3000000.toInt()), floatArrayOf(0f, 0.42f, 1f), Shader.TileMode.CLAMP) })
+        val white = Color.WHITE; val soft = 0xE6FFFFFF.toInt()
+        if (small) {
+            say(t.first, 18f, H / 2 - 8, 14f, soft, shade = true); say(t.firstTime, 18f, H / 2 + 22, 30f, white, true, max = W * 0.5f, shade = true)
+            say(t.second, W - 18, H / 2 - 8, 13f, soft, align = Paint.Align.RIGHT, max = W * 0.42f, shade = true); say(t.secondTime, W - 18, H / 2 + 18, 20f, white, true, Paint.Align.RIGHT, shade = true)
+            return@card
+        }
+        say(t.date, 18f, 29f, 16f, white, true, max = W * 0.6f, shade = true); say(t.place, W - 18, 29f, 13f, soft, align = Paint.Align.RIGHT, max = W * 0.32f, shade = true)
+        say(t.first, 18f, H - 80, 14f, soft, shade = true); say(t.firstTime, 18f, H - 46, 36f, white, true, max = W * 0.52f, shade = true)
+        say(t.second, W - 18, H - 80, 13f, soft, align = Paint.Align.RIGHT, max = W * 0.44f, shade = true); say(t.secondTime, W - 18, H - 57, 19f, white, true, Paint.Align.RIGHT, shade = true)
+        // The day from midnight to midnight; the fast is the bright part and the ring is now.
+        val left = 18f; val wide = W - 36; val y = H - 20; fun x(m: Int) = left + wide * m / 1440f
+        val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 4f; strokeCap = Paint.Cap.ROUND; color = 0x59FFFFFF }
+        drawLine(left, y, left + wide, y, line); line.color = GOLD; drawLine(x(t.sehri), y, x(t.iftar), y, line)
+        val dot = Paint(Paint.ANTI_ALIAS_FLAG)
+        dot.color = 0xFF0D1520.toInt(); drawCircle(x(t.now), y, 8.5f, dot); dot.color = white; drawCircle(x(t.now), y, 6f, dot)
+    }
+
+    /** All five prayers, the next one filled in. */
+    fun prayers(w: Int, h: Int, t: WidgetWords): Bitmap = card(w, h) {
+        val W = w.toFloat(); val H = h.toFloat()
+        val paper = if (dark) 0xFF11181B.toInt() else 0xFFF9FBF8.toInt(); val ink = if (dark) 0xFFE6EBE8.toInt() else 0xFF14211C.toInt(); val soft = if (dark) 0xFFA9B7B5.toInt() else 0xFF55635C.toInt()
+        val rule = if (dark) 0xFF36454A.toInt() else 0xFFC9D3CC.toInt(); val mark = if (dark) 0xFFE3C681.toInt() else 0xFF0E5A47.toInt(); val onMark = if (dark) 0xFF2B2000.toInt() else Color.WHITE
+        drawColor(paper)
+        val top = if (h >= 96) 42f else 0f; val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        if (top > 0) {
+            say(t.date, 18f, 28f, 15f, ink, true, max = W * 0.6f); say(t.place, W - 18, 28f, 13f, soft, align = Paint.Align.RIGHT, max = W * 0.32f)
+            fill.color = rule; drawRect(18f, top - 1, W - 18, top, fill)
+        }
+        val cell = (W - 20) / 5; val mid = top + (H - top) / 2
+        t.prayers.forEachIndexed { i, (name, time) ->
+            val x = 10 + cell * (i + 0.5f); val on = i == t.next
+            if (on) { fill.color = mark; val half = minOf(30f, (H - top) / 2 - 6); drawRoundRect(x - cell / 2 + 2, mid - half, x + cell / 2 - 2, mid + half, 10f, 10f, fill) }
+            say(name, x, mid - 5, 13.5f, if (on) onMark else soft, align = Paint.Align.CENTER, max = cell - 10)
+            say(time, x, mid + 15, 17f, if (on) onMark else ink, true, Paint.Align.CENTER, cell - 10)
+        }
+    }
+
+    /** The moon as it is tonight. */
+    fun moon(w: Int, h: Int, at: LocalDateTime, t: WidgetWords): Bitmap = card(w, h) {
+        val W = w.toFloat(); val H = h.toFloat()
+        drawRect(0f, 0f, W, H, Paint().apply { shader = LinearGradient(0f, 0f, W * 0.3f, H, 0xFF0A1428.toInt(), 0xFF04070F.toInt(), Shader.TileMode.CLAMP) })
+        val star = Paint(Paint.ANTI_ALIAS_FLAG)
+        for (i in 0 until 46) { star.color = Color.argb(60 + i * 37 % 150, 255, 255, 255); drawCircle((i * 97.3f) % W, (i * 53.9f) % (H - 52), 0.35f + i % 4 * 0.16f, star) }
+        val (gap, north, limb) = Crescent.face(at.atZone(s.zone).toInstant(), s.lat, s.lng)
+        val size = minOf(W - 34, H - 64).coerceAtLeast(40f); val px = (size * 3).toInt().coerceIn(120, 480)
+        drawBitmap(MoonRender.disc(MoonRender.moonTexture(context.resources), px, gap, north, limb), null, RectF((W - size) / 2, 12f, (W + size) / 2, 12 + size), Paint(Paint.FILTER_BITMAP_FLAG))
+        say(t.date, W / 2, H - 31, 15.5f, Color.WHITE, true, Paint.Align.CENTER, W - 20)
+        say(t.ramadan, W / 2, H - 13, 13f, GOLD, align = Paint.Align.CENTER, max = W - 20)
+    }
+
+    companion object {
+        /** Under this height, in dp, there is room for the two times and nothing else. */
+        const val TALL = 126
+        private const val GOLD = 0xFFEBC873.toInt()
+    }
+}

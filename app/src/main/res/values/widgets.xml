@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="today_widget">The sky over your place, with a countdown to sehri or iftar</string>
+    <string name="prayers_widget">All five prayer times, with the next one marked</string>
+    <string name="moon_widget">Tonight\'s moon and the days left until Ramadan</string>
+</resources>
