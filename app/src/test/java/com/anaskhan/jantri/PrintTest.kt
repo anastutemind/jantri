@@ -75,7 +75,7 @@ class PrintTest {
     @Test fun drawsTheRamadanSheets() {
         val ink = Ink(context); val art = PageArt(context, urdu = true, times = true); val r = PrintData.ramadan(LocalDate.of(2027, 1, 5), s)
         for (l in com.anaskhan.jantri.print.FastLayout.entries) for (p in Paper.entries) {
-            val page = PrintPage(l.ordinal + 1, Join.MIST) { a, c, scene, _, tall -> com.anaskhan.jantri.print.RamadanArt(a).draw(c, r, scene, tall, l) }
+            val page = PrintPage(listOf(1, 9, 8)[l.ordinal], Join.MIST) { a, c, scene, _, tall -> com.anaskhan.jantri.print.RamadanArt(a).draw(c, r, scene, tall, l) }
             PrintJob.preview(context, page, p, art, ink, 1200).compress(Bitmap.CompressFormat.PNG, 100, File(out, "r-${l.name}-${p.name}.png").outputStream())
         }
     }

@@ -39,10 +39,12 @@ object PrintJob {
 
     private val focus = floatArrayOf(0.04f, 0.5f, 0.5f, 0.75f, 0.45f, 0.45f, 0.45f, 0.45f, 0.45f, 0.45f, 0.45f, 0.45f)
 
+    private val eye = floatArrayOf(0.27f, 0.25f, 0.6f, 0.4f, 0.6f, 0.3f, 0.42f, 0.42f, 0.24f, 0.5f, 0.4f, 0.4f)
+
     /** [small] reads a quarter of the picture, enough for the screen. */
     fun scene(context: Context, n: Int, small: Boolean): Scene {
         val b = BitmapFactory.decodeResource(context.resources, scenes[(n - 1).mod(12)], BitmapFactory.Options().apply { inScaled = false; if (small) inSampleSize = 2 })
-        return Scene(b, PageArt.strongest(b), focus[(n - 1).mod(12)])
+        return Scene(b, PageArt.strongest(b), focus[(n - 1).mod(12)], eye[(n - 1).mod(12)])
     }
 
     /** A different edge from month to month, the same again for the same [seed]. */

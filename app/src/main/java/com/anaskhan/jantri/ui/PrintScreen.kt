@@ -152,7 +152,7 @@ fun PrintScreen(settings: Settings, onClose: () -> Unit, top: Dp = 0.dp, today: 
             })
             ToggleRow("Extra edge for a print shop", "Adds 3 mm on every side, to be cut away", bleed) { bleed = it }
         }
-        if (what == 2) SectionCard(title = "Layout") { Choice(FastLayout.entries.map { it.label }, layout, Modifier.fillMaxWidth()) { layout = it } }
+        if (what == 2) SectionCard(title = "Design") { Choice(FastLayout.entries.map { it.label }, layout, Modifier.fillMaxWidth()) { layout = it } }
         else SectionCard(title = "Picture edge") {
             Choice(listOf("Same every month", "Random"), if (random) 1 else 0, Modifier.fillMaxWidth()) { random = it == 1 }
             Spacer(Modifier.height(8.dp))

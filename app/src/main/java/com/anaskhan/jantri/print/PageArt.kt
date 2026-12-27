@@ -28,7 +28,7 @@ import kotlin.math.sin
 enum class Join(val label: String) { MIST("Mist"), WAVES("Waves"), TORN("Torn paper"), SOFT("Soft wave"), HILLS("Paper hills"), SHEETS("Two torn sheets") }
 
 /** A photograph with its strongest colour, dark enough for type. */
-class Scene(val image: Bitmap, val hue: Int, /** Which part shows when it is cropped: 0 the top, 1 the bottom. */ val focus: Float = 0.45f)
+class Scene(val image: Bitmap, val hue: Int, /** Which part shows when it is cropped: 0 the top, 1 the bottom. */ val focus: Float = 0.45f, /** How far down the mosque stands. */ val eye: Float = 0.3f)
 
 /** Draws a page 1200 units wide; the canvas decides how large that is printed. */
 class PageArt(context: Context, private val urdu: Boolean, private val times: Boolean) {
@@ -39,6 +39,8 @@ class PageArt(context: Context, private val urdu: Boolean, private val times: Bo
     internal val bold = font(R.font.alegreya_bold)
     internal val nastaliq = font(R.font.nastaliq)
     internal val quran = font(R.font.indopak)
+    /** A title face, read only when a page asks for it. */
+    internal fun royal(id: Int): Typeface = font(id)
 
     /** Where the photograph ends, in units: from here on greys are black ink alone. */
     var datesFrom = 0f; internal set
