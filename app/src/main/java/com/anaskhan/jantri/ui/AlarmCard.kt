@@ -112,7 +112,7 @@ fun AlarmCard(settings: Settings, onChange: (Settings) -> Unit, onRequestNotific
                 AlarmActivity.ringing.value = Scheduler.KIND_TEST
                 context.startActivity(AlarmActivity.intent(context, Scheduler.KIND_TEST))
             }) { Text("See the screen") }
-            TextButton(onClick = { open(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS) }) { Text("App settings") }
+            TextButton(contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp), onClick = { open(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS) }) { Text("App settings") }
         }
         Text("Lock the phone after tapping Ring to see the full alarm.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

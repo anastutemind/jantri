@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material3.Icon
@@ -51,13 +52,13 @@ private val shortName = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH
 fun HomeScreen(
     settings: Settings,
     onOpenSettings: () -> Unit,
-    onOpenTable: () -> Unit,
     onOpenMoon: () -> Unit = {},
     onChange: (Settings) -> Unit = {},
     clock: () -> LocalDateTime = { LocalDateTime.now(settings.zone) },
     ticking: Boolean = true,
     /** Room for the clock and battery, which lie over the sky. */
     top: Dp = 0.dp,
+    first: Int = 0,
 ) {
     val read by rememberUpdatedState(clock)
     var now by remember(settings.zoneId) { mutableStateOf(clock().atZone(settings.zone)) }
@@ -88,6 +89,7 @@ fun HomeScreen(
         else -> "Next sehri ends in" to tomorrowSehri
     }
 
+    var part by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(first) }
     Column(Modifier.fillMaxWidth()) {
         LiveSky(settings, now, hijri, day, sehri, iftar, label, next, animate = ticking, fromSpace = !settings.skyFromGround, top = top, place = { PlaceLine(settings, onChange) }) { ViewBar(settings, onChange) }
         Text(
@@ -96,7 +98,9 @@ fun HomeScreen(
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(vertical = 8.dp),
         )
-        SectionCard(title = "Prayer times") {
+        Spacer(Modifier.height(6.dp))
+        Choice(listOf("Prayers", "Makruh times", "Day and night"), part, Modifier.fillMaxWidth()) { part = it }
+        if (part == 0) SectionCard(title = "Prayer times") {
             DayLine(settings, times, sehri, iftar, now.hour * 60 + now.minute)
             DayLineKey()
             Spacer(Modifier.height(8.dp))
@@ -108,14 +112,13 @@ fun HomeScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = onOpenTable, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text("Ramadan timetable") }
                 TextButton(onClick = LocalPrint.current, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text("Print jantri") }
                 TextButton(onClick = onOpenSettings, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text("Adjust times") }
             }
         }
-        AvoidCard(settings, times, now.hour * 60 + now.minute)
+        if (part == 1) AvoidCard(settings, times, now.hour * 60 + now.minute)
+        if (part == 2) LightCard(settings, times, now.hour * 60 + now.minute)
         NextDays(settings, today, onOpenMoon)
-        LightCard(settings, times, now.hour * 60 + now.minute)
         Spacer(Modifier.height(16.dp))
     }
 }
@@ -135,7 +138,8 @@ fun ThemeButton(modifier: Modifier = Modifier, tint: androidx.compose.ui.graphic
 
 /** A page's name, with the light and dark switch beside it. */
 @Composable
-fun PageTitle(title: String) = Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+fun PageTitle(title: String, onBack: (() -> Unit)? = null) = Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
     Text(title, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
     ThemeButton()
 }

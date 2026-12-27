@@ -1,8 +1,8 @@
 package com.anaskhan.jantri.print
 
+import com.anaskhan.jantri.core.Ashras
 import com.anaskhan.jantri.core.HijriCalendar
 import com.anaskhan.jantri.core.PrayerComputer
-import com.anaskhan.jantri.core.Ramadan
 import com.anaskhan.jantri.core.Settings
 import java.time.LocalDate
 import java.time.YearMonth
@@ -10,59 +10,67 @@ import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
-/** One square of a printed month. */
-data class PrintDay(
-    val date: LocalDate, val inside: Boolean, val hijri: Int,
-    /** The Hijri month that begins here, 1 to 12, or 0. */
-    val starts: Int, val ends: Boolean,
-    val fasting: Boolean,
-    val names: List<String>,
+/** One day of a printed jantri. */
+class SheetRow(
+    /** The day of the sheet's own month, and the date beside it in the other calendar. */
+    val number: Int, val beside: String, val date: LocalDate, val sehri: String, val iftar: String,
+    /** A day people wait for, like Ashura or Eid. */
+    val feast: String?,
+    /** A night that begins at this day's iftar, like Shab-e-Barat or the 27th of Ramadan. */
+    val night: String?,
 )
 
-class PrintMonth(val month: YearMonth, val days: List<PrintDay>, val hijri: List<Pair<Int, Int>>, val line: Line) {
-    val title: String = month.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
-    val rows get() = days.size / 7
-}
-
-/** A day of the Ramadan timetable. */
-class FastRow(val day: Int, val date: LocalDate, val sehri: String, val fajr: String, val dhuhr: String, val asr: String, val iftar: String, val isha: String)
-class PrintRamadan(val year: Int, val rows: List<FastRow>, val line: Line, val place: String, val method: String)
+/** A month with when sehri ends and iftar on every day. [ramadan] sheets carry the three ashras. */
+class TimeSheet(val title: String, val urdu: String, val under: String, val rows: List<SheetRow>, val ramadan: Boolean, val line: Line)
 
 object PrintData {
     val URDU = listOf("محرم", "صفر", "ربیع الاول", "ربیع الثانی", "جمادی الاول", "جمادی الثانی", "رجب", "شعبان", "رمضان", "شوال", "ذوالقعدہ", "ذوالحجہ")
+    private val SHORT = listOf("Muharram", "Safar", "Rabi I", "Rabi II", "Jumada I", "Jumada II", "Rajab", "Shaban", "Ramadan", "Shawwal", "Qadah", "Hijjah")
 
     /** Nastaliq packs letters that do not join tightly together. A sliver of space keeps small words readable. */
     fun airy(s: String) = s.replace(Regex("([رزڑژ])(?=[\u0621-\u06d3])"), "$1\u2009").replace(Regex("([اآدذڈو])(?=[\u0621-\u06d3])"), "$1\u200a")
     fun urduDigits(n: Int) = n.toString().map { if (it in '0'..'9') '۰' + (it - '0') else it }.joinToString("")
 
     private fun short(minutes: Int, s: Settings) = PrayerComputer.fmt(minutes, s.use24Hour).substringBefore(" ")
-    private fun method(s: Settings) = s.method.label
 
-    fun month(of: YearMonth, s: Settings, monday: Boolean = false): PrintMonth {
-        val first = of.atDay(1); val lead = if (monday) first.dayOfWeek.value - 1 else first.dayOfWeek.value % 7
-        val count = (lead + of.lengthOfMonth() + 6) / 7 * 7; val from = first.minusDays(lead.toLong())
-        // Every Hijri month that touches the page.
+    private class Hijri(val year: Int, val month: Int, val day: Int)
+
+    private fun rows(from: LocalDate, many: Int, s: Settings, islamic: Boolean): Pair<List<SheetRow>, List<Hijri>> {
+        // Every Hijri month these days touch, and the one after, whose first night may fall on the last day.
         val starts = generateSequence(HijriCalendar.current(s, from)) { (y, m) -> if (m == 12) y + 1 to 1 else y to m + 1 }
-            .map { (y, m) -> Triple(y, m, HijriCalendar.start(y, m, s)) }.takeWhile { !it.third.isAfter(from.plusDays(count + 1L)) }.toList()
-        val key = starts.flatMap { (y, m, at) -> HijriCalendar.keyDaysOf(m).map { (d, title, _) -> at.plusDays(d - 1L) to if (m == 9 && d == 1) "Ramadan begins" else title } }.groupBy({ it.first }, { it.second })
-        val days = (0 until count).map { i ->
-            val date = from.plusDays(i.toLong()); val inside = YearMonth.from(date) == of
-            val run = starts.last { !it.third.isAfter(date) }; val at = ChronoUnit.DAYS.between(run.third, date).toInt() + 1
-            PrintDay(date, inside, at, if (at == 1) run.second else 0, starts.any { it.third == date.plusDays(1) }, run.second == 9, key[date].orEmpty())
-        }
-        val shown = days.filter { it.inside }
-        val spans = starts.filter { (_, _, at) -> !at.isAfter(shown.last().date) }.map { it.first to it.second }.takeLast(starts.count { !it.third.isAfter(shown.last().date) && starts.none { n -> n.third.isAfter(it.third) && !n.third.isAfter(shown.first().date) } })
-        val fasts = shown.count { it.fasting }
-        val line = if (fasts > 0) Lines.RAMADAN[if (shown.first().fasting) 2 else if (fasts > 15) 0 else 1] else Lines.YEAR[(of.monthValue - 1 + of.year) % Lines.YEAR.size]
-        return PrintMonth(of, days, spans, line)
+            .map { (y, m) -> Triple(y, m, HijriCalendar.start(y, m, s)) }.takeWhile { !it.third.isAfter(from.plusDays(many + 1L)) }.toList()
+        fun of(d: LocalDate) = starts.last { !it.third.isAfter(d) }.let { Hijri(it.first, it.second, ChronoUnit.DAYS.between(it.third, d).toInt() + 1) }
+        val days = List(many) { of(from.plusDays(it.toLong())) }
+        return days.mapIndexed { i, h ->
+            val date = from.plusDays(i.toLong()); val t = PrayerComputer.compute(date, s); val next = of(date.plusDays(1))
+            val feast = HijriCalendar.keyDaysOf(h.month).firstOrNull { it.first == h.day && !it.third }?.second
+            val night = if (next.month == 9 && Ashras.oddNight(next.day)) "Night ${next.day}" else HijriCalendar.keyDaysOf(next.month).firstOrNull { it.first == next.day && it.third && next.month != 9 }?.second
+            SheetRow(
+                if (islamic) h.day else date.dayOfMonth,
+                if (islamic) "${date.dayOfMonth} ${date.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)}" else "${h.day} ${SHORT[h.month - 1]}",
+                date, short(PrayerComputer.sehriEnd(t, s), s), short(PrayerComputer.iftar(t, s), s), feast.takeIf { it != "First fast" || !islamic }, night,
+            )
+        } to days
     }
 
-    fun ramadan(today: LocalDate, s: Settings): PrintRamadan {
-        val m = Ramadan.monthOf(today, s); val (y, _) = HijriCalendar.current(s, m.start)
-        val end = HijriCalendar.start(y, 10, s); val many = ChronoUnit.DAYS.between(m.start, end).toInt().coerceIn(29, 30)
-        return PrintRamadan(y, (0 until many).map { i ->
-            val d = m.start.plusDays(i.toLong()); val t = PrayerComputer.compute(d, s)
-            FastRow(i + 1, d, short(PrayerComputer.sehriEnd(t, s), s), short(t.fajr, s), short(t.dhuhr, s), short(t.asr, s), short(PrayerComputer.iftar(t, s), s), short(t.isha, s))
-        }, Lines.RAMADAN[0], s.placeName, method(s))
+    /** An Islamic month, 1 to 12, of a Hijri [year]. */
+    fun islamic(year: Int, month: Int, s: Settings): TimeSheet {
+        val start = HijriCalendar.start(year, month, s); val next = if (month == 12) HijriCalendar.start(year + 1, 1, s) else HijriCalendar.start(year, month + 1, s)
+        val many = ChronoUnit.DAYS.between(start, next).toInt().coerceIn(29, 30); val rows = rows(start, many, s, true).first; val end = rows.last().date
+        fun day(d: LocalDate) = "${d.dayOfMonth} ${d.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)}"
+        val name = airy(if (month == 9) "رمضان المبارک" else URDU[month - 1])
+        return TimeSheet(
+            "${HijriCalendar.names[month - 1]} $year", "$name ${urduDigits(year)}", "${day(start)}${if (start.year != end.year) " ${start.year}" else ""} to ${day(end)} ${end.year}, ${s.placeName}",
+            rows, month == 9, if (month == 9) Lines.RAMADAN[0] else Lines.YEAR[(month - 1 + year) % Lines.YEAR.size],
+        )
+    }
+
+    /** A month of the English year, with the Islamic date beside each day. */
+    fun english(of: YearMonth, s: Settings): TimeSheet {
+        val (rows, days) = rows(of.atDay(1), of.lengthOfMonth(), s, false); val runs = days.distinctBy { it.month }
+        val urdu = runs.mapIndexed { i, r -> airy(URDU[r.month - 1]) + if (i == runs.lastIndex || runs[i + 1].year != r.year) " " + urduDigits(r.year) else "" }.joinToString(" – ")
+        val fasts = days.count { it.month == 9 }
+        return TimeSheet("${of.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)} ${of.year}", urdu, s.placeName, rows, false,
+            if (fasts > 0) Lines.RAMADAN[if (days.first().month == 9) 2 else if (fasts > 15) 0 else 1] else Lines.YEAR[(of.monthValue - 1 + of.year) % Lines.YEAR.size])
     }
 }

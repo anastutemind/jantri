@@ -129,6 +129,7 @@ class Store(context: Context) {
         put("alarmSound", s.alarmSound)
         put("alarmSoundName", s.alarmSoundName)
         put("use24Hour", s.use24Hour)
+        put("fadePast", s.fadePast)
         put("sunMarginMin", s.sunMarginMin)
         put("look", s.look.name)
         put("skyFromGround", s.skyFromGround)
@@ -181,6 +182,7 @@ class Store(context: Context) {
             alarmSound = o.optString("alarmSound", d.alarmSound),
             alarmSoundName = o.optString("alarmSoundName", d.alarmSoundName),
             use24Hour = flag("use24Hour", d.use24Hour),
+            fadePast = flag("fadePast", d.fadePast),
             sunMarginMin = num("sunMarginMin", d.sunMarginMin),
             look = Look.entries.firstOrNull { it.name == str("look") } ?: d.look,
             skyFromGround = flag("skyFromGround", d.skyFromGround),
