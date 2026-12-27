@@ -31,7 +31,7 @@ enum class Join(val label: String) { MIST("Mist"), WAVES("Waves"), TORN("Torn pa
 class Scene(val image: Bitmap, val hue: Int, /** Which part shows when it is cropped: 0 the top, 1 the bottom. */ val focus: Float = 0.45f, /** How far down the mosque stands. */ val eye: Float = 0.3f)
 
 /** Draws a page 1200 units wide; the canvas decides how large that is printed. */
-class PageArt(context: Context, private val urdu: Boolean, private val times: Boolean) {
+class PageArt(context: Context, private val urdu: Boolean) {
     private fun font(id: Int) = ResourcesCompat.getFont(context0, id) ?: Typeface.DEFAULT
     private val context0 = context.applicationContext ?: context
     internal val regular = font(R.font.alegreya_regular)
@@ -59,7 +59,7 @@ class PageArt(context: Context, private val urdu: Boolean, private val times: Bo
         y = saying(c, m.line, y + 16f, scene.hue)
         val foot = 62f
         grid(c, m, RectF(40f, y + 12f, 1160f, tall - foot - 8f))
-        footer(c, tall - foot / 2 - 8f, m.place, m.method, times)
+        footer(c, tall - foot / 2 - 8f)
     }
 
     /** The Hijri months of the page, in Urdu or English. */
@@ -87,45 +87,37 @@ class PageArt(context: Context, private val urdu: Boolean, private val times: Bo
             write(c, d.getDisplayName(java.time.format.TextStyle.SHORT, Locale.ENGLISH), b.left + w * (i + 0.5f), b.top + head / 2 - 2, 30f, dayInk(d), bold)
         }
         val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD9D9D9.toInt(); strokeWidth = 1.2f }
-        val names = m.days.any { it.inside && it.names.isNotEmpty() }
+        val names = m.days.any { it.inside && (it.names.isNotEmpty() || it.starts > 0) }
         // The same places in every square, whatever falls on a day, so rows and columns stay straight.
-        val room = h - 10f; val parts = 0.8f + (if (names) 0.4f else 0f) + (if (times) 0.5f else 0f)
-        val big = min(76f, room / parts); val free = room - big * parts; val number = 6f + free * 0.35f + big * 0.4f
+        val room = h - 10f; val parts = 0.8f + (if (names) 0.56f else 0f)
+        val big = min(70f, room / parts); val free = room - big * parts; val number = 6f + free * 0.35f + big * 0.4f
         m.days.forEachIndexed { i, d ->
             val x = b.left + (i % 7 + 0.5f) * w; val top = b.top + head + (i / 7) * h
             if (i % 7 == 0) c.drawLine(b.left, top, b.right, top, rule)
             if (!d.inside) return@forEachIndexed
             if (d.fasting) c.drawRect(b.left + (i % 7) * w, top + 1f, b.left + (i % 7 + 1) * w, top + h, FAST)
-            write(c, d.date.dayOfMonth.toString(), x - w * 0.2f, top + number, big, dayInk(d.date.dayOfWeek), bold, room = w * 0.5f)
-            hijriDay(c, d, x + w * 0.24f, top + number, big * 0.52f, w * 0.48f)
-            if (names) d.names.firstOrNull()?.let { write(c, it, x, top + number + big * 0.6f, min(23f, max(16f, big * 0.34f)), RED, bold, Paint.Align.CENTER, w - 8f) }
-            if (times) pair(c, d.sehri, d.iftar, x, top + h - 5f - free * 0.25f - big * 0.2f, min(29f, max(18f, big * 0.42f)), w - 10f)
+            write(c, d.date.dayOfMonth.toString(), x - w * 0.23f, top + number, big, dayInk(d.date.dayOfWeek), bold, room = w * 0.5f)
+            hijriDay(c, d, x + w * 0.27f, top + number, big * 0.52f, w * 0.4f)
+            val under = min(23f, max(16f, big * 0.34f))
+            if (d.names.isNotEmpty()) write(c, d.names.first(), x, top + number + big * 0.62f, under, RED, bold, Paint.Align.CENTER, w - 8f)
+            else if (d.starts > 0) write(c, if (urdu) PrintData.airy(PrintData.URDU[d.starts - 1]) else com.anaskhan.jantri.core.HijriCalendar.names[d.starts - 1], x, top + number + big * (if (urdu) 0.76f else 0.62f), under, GREEN, if (urdu) nastaliq else bold, Paint.Align.CENTER, w - 8f)
         }
         c.drawLine(b.left, b.bottom, b.right, b.bottom, rule)
     }
 
-    /** The day a month begins has its name on a filled label; its last day is ringed. */
+    /** The first day of a month is a filled disc, with the month's name under it; its last day is ringed. */
     private fun hijriDay(c: Canvas, d: PrintDay, x: Float, y: Float, size: Float, room: Float) {
         val number = if (urdu) PrintData.urduDigits(d.hijri) else d.hijri.toString()
         val face = if (urdu) nastaliq else bold
-        val text = if (d.starts == 0) number else if (urdu) "$number ${PrintData.airy(PrintData.URDU[d.starts - 1])}" else "$number ${com.anaskhan.jantri.core.HijriCalendar.names[d.starts - 1]}"
-        val z = if (d.starts > 0) size * 0.72f else size
+        val text = number; val z = size
         val wide = measure(text, z, face); val tall = size * 1.2f
-        if (d.starts > 0) { val w = min(room, wide + size * 0.9f); c.drawRoundRect(x - w / 2, y - tall / 2, x + w / 2, y + tall / 2, tall / 2, tall / 2, fill(GREEN)); write(c, text, x, y, z, Color.WHITE, face, Paint.Align.CENTER, w - size * 0.7f); return }
+        if (d.starts > 0) { val w = min(room, max(tall, wide + size * 0.5f)); c.drawRoundRect(x - w / 2, y - tall / 2, x + w / 2, y + tall / 2, tall / 2, tall / 2, fill(GREEN)); write(c, text, x, y, z, Color.WHITE, face, Paint.Align.CENTER, w - size * 0.7f); return }
         if (d.ends) { val w = max(tall, wide + size * 0.5f); c.drawRoundRect(x - w / 2, y - tall / 2, x + w / 2, y + tall / 2, tall / 2, tall / 2, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.8f; color = GREEN }) }
         write(c, text, x, y, z, GREEN, face)
     }
 
-    /** When sehri ends, in blue, and iftar, in brown. */
-    private fun pair(c: Canvas, a: String, b: String, x: Float, y: Float, size: Float, room: Float) {
-        val gap = size * 0.55f; val wa = measure(a, size, medium); val wb = measure(b, size, medium); val all = wa + gap + wb; val k = min(1f, room / all); val left = x - all * k / 2
-        write(c, a, left, y, size * k, BLUE, medium, Paint.Align.LEFT); write(c, b, left + (wa + gap) * k, y, size * k, BROWN, medium, Paint.Align.LEFT)
-    }
-
-    private fun footer(c: Canvas, y: Float, place: String, method: String, key: Boolean) {
-        var x = 40f
-        if (key) for ((color, text) in listOf(BLUE to "Sehri ends", BROWN to "Iftar")) { c.drawCircle(x + 9f, y, 9f, fill(color)); x += 26f; x += write(c, text, x, y, 23f, INK, medium, Paint.Align.LEFT) + 28f }
-        write(c, "Times for $place. ${method.substringBefore(" (")} method. Islamic dates follow the moon and may move by a day.", 1160f, y, 20f, QUIET, regular, Paint.Align.RIGHT, 1160f - x)
+    private fun footer(c: Canvas, y: Float) {
+        write(c, "Islamic dates follow the moon and may move by a day.", 1160f, y, 20f, QUIET, regular, Paint.Align.RIGHT, 1120f)
     }
 
     // The photograph and its edge. Returns where the page may begin.

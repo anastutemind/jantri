@@ -86,10 +86,10 @@ private object Saving {
     var saved by mutableStateOf<Uri?>(null)
     var problem by mutableStateOf<String?>(null)
 
-    fun start(context: Context, name: String, paper: Paper, bleed: Double, pages: List<PrintPage>, urdu: Boolean, times: Boolean) {
+    fun start(context: Context, name: String, paper: Paper, bleed: Double, pages: List<PrintPage>, urdu: Boolean) {
         done = 0f; saved = null; problem = null
         job = scope.launch {
-            try { saved = PrintJob.save(context.applicationContext, name, paper, bleed, pages, PageArt(context.applicationContext, urdu, times)) { done = it } }
+            try { saved = PrintJob.save(context.applicationContext, name, paper, bleed, pages, PageArt(context.applicationContext, urdu)) { done = it } }
             catch (e: CancellationException) { throw e }
             catch (e: Throwable) { problem = "The PDF could not be saved. Check that the phone has space, then try again." }
             finally { done = -1f }
@@ -111,7 +111,6 @@ fun PrintScreen(settings: Settings, onClose: () -> Unit, top: Dp = 0.dp, today: 
     var seed by rememberSaveable { mutableIntStateOf(3) }
     var same by rememberSaveable { mutableIntStateOf(0) }
     var urdu by rememberSaveable { mutableStateOf(true) }
-    var times by rememberSaveable { mutableStateOf(true) }
     var layout by rememberSaveable { mutableIntStateOf(0) }
     var picture by rememberSaveable { mutableIntStateOf(1) }
     var bleed by rememberSaveable { mutableStateOf(false) }
@@ -138,7 +137,7 @@ fun PrintScreen(settings: Settings, onClose: () -> Unit, top: Dp = 0.dp, today: 
             Text(if (what == 2) "Picture $picture of 12" else YearMonth.of(year, month).format(monthName), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             IconButton(onClick = { turn(1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, if (what == 2) "Next picture" else "Next month") }
         }
-        Preview(context, seen, paper, urdu, times, listOf(what, year, month, settings, seen.join, paper, urdu, times, layout, picture))
+        Preview(context, seen, paper, urdu, listOf(what, year, month, settings, seen.join, paper, urdu, layout, picture))
         Text("Colours are shown as they print.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 10.dp))
 
         SectionCard(title = "Paper") {
@@ -162,7 +161,6 @@ fun PrintScreen(settings: Settings, onClose: () -> Unit, top: Dp = 0.dp, today: 
             }
         }
         if (what != 2) SectionCard(title = "On the page") {
-            ToggleRow("Sehri and iftar times", "Under every day, for ${settings.placeName}", times) { times = it }
             ToggleRow("Islamic dates in Urdu", null, urdu) { urdu = it }
         }
 
@@ -175,7 +173,7 @@ fun PrintScreen(settings: Settings, onClose: () -> Unit, top: Dp = 0.dp, today: 
         } else Button(onClick = {
             val pages = when (what) { 0 -> listOf(monthPage(month)); 1 -> (1..12).map { monthPage(it) }; else -> listOf(fastPage()) }
             val name = when (what) { 0 -> "Jantri $year-%02d".format(Locale.ENGLISH, month); 1 -> "Jantri $year"; else -> "Ramadan timetable" }
-            Saving.start(context, "$name ${paper.label}.pdf", paper, if (bleed) 3.0 else 0.0, pages, urdu, times)
+            Saving.start(context, "$name ${paper.label}.pdf", paper, if (bleed) 3.0 else 0.0, pages, urdu)
         }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text(if (what == 1) "Save all twelve months as a PDF" else "Save as a PDF") }
         Saving.problem?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
         Saving.saved?.let { uri ->
@@ -198,10 +196,10 @@ private fun EdgeChoice(text: String, on: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Preview(context: Context, page: PrintPage, paper: Paper, urdu: Boolean, times: Boolean, key: List<Any>) {
+private fun Preview(context: Context, page: PrintPage, paper: Paper, urdu: Boolean, key: List<Any>) {
     val ink = remember { Ink(context) }
     val picture by produceState<Bitmap?>(null, key) {
-        value = withContext(Dispatchers.Default) { PrintJob.preview(context, page, paper, PageArt(context, urdu, times), ink, 900) }
+        value = withContext(Dispatchers.Default) { PrintJob.preview(context, page, paper, PageArt(context, urdu), ink, 900) }
     }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Box(Modifier.width(300.dp).aspectRatio((paper.width / paper.height).toFloat()).shadow(6.dp).background(androidx.compose.ui.graphics.Color.White), contentAlignment = Alignment.Center) {

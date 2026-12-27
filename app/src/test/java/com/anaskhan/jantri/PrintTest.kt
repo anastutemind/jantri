@@ -36,7 +36,7 @@ class PrintTest {
     private fun page(m: Int, join: Join) = PrintPage(m, join) { art, c, scene, j, tall -> art.month(c, PrintData.month(YearMonth.of(2027, m), s), scene, j, tall) }
 
     @Test fun drawsEveryMonth() {
-        val ink = Ink(context); val art = PageArt(context, urdu = true, times = true)
+        val ink = Ink(context); val art = PageArt(context, urdu = true)
         PrintJob.shuffled(3).forEachIndexed { i, j ->
             PrintJob.preview(context, page(i + 1, j), if (i % 3 == 2) Paper.A4 else Paper.WALL, art, ink, 900).compress(Bitmap.CompressFormat.PNG, 100, File(out, "m%02d.png".format(i + 1)).outputStream())
         }
@@ -62,7 +62,7 @@ class PrintTest {
 
     @Test fun pdfIsWellFormed() = runBlocking {
         val sink = ByteArrayOutputStream(); var last = 0f
-        PrintJob.write(context, sink, "Jantri 2027", Paper.A4, 3.0, listOf(page(1, Join.MIST), page(9, Join.TORN)), PageArt(context, true, true), dpi = 100) { assertTrue(it >= last); last = it }
+        PrintJob.write(context, sink, "Jantri 2027", Paper.A4, 3.0, listOf(page(1, Join.MIST), page(9, Join.TORN)), PageArt(context, true), dpi = 100) { assertTrue(it >= last); last = it }
         assertEquals(1f, last); File(out, "two.pdf").writeBytes(sink.toByteArray())
     }
 
@@ -73,7 +73,7 @@ class PrintTest {
     }
 
     @Test fun drawsTheRamadanSheets() {
-        val ink = Ink(context); val art = PageArt(context, urdu = true, times = true); val r = PrintData.ramadan(LocalDate.of(2027, 1, 5), s)
+        val ink = Ink(context); val art = PageArt(context, urdu = true); val r = PrintData.ramadan(LocalDate.of(2027, 1, 5), s)
         for (l in com.anaskhan.jantri.print.FastLayout.entries) for (p in Paper.entries) {
             val page = PrintPage(listOf(1, 9, 8)[l.ordinal], Join.MIST) { a, c, scene, _, tall -> com.anaskhan.jantri.print.RamadanArt(a).draw(c, r, scene, tall, l) }
             PrintJob.preview(context, page, p, art, ink, 1200).compress(Bitmap.CompressFormat.PNG, 100, File(out, "r-${l.name}-${p.name}.png").outputStream())
@@ -116,7 +116,7 @@ class PrintTest {
                 for (j in i + 1 until list.size) { val b = list[j]; val w = minOf(a.box.right, b.box.right) - maxOf(a.box.left, b.box.left); val h = minOf(a.box.bottom, b.box.bottom) - maxOf(a.box.top, b.box.top)
                     if (w > 0.5f && h > 0.5f) bad += "$where: '${a.text}' on '${b.text}' ${w.toInt()}x${h.toInt()}" } }
         }
-        for (urdu in listOf(true, false)) { val art = PageArt(context, urdu, times = true)
+        for (urdu in listOf(true, false)) { val art = PageArt(context, urdu)
             for (tall in listOf(1800f, 1697f)) {
                 for (n in 1..12) check("month $n urdu=$urdu $tall", art, tall) { art.month(it, PrintData.month(java.time.YearMonth.of(2027, n), s), scene, Join.MIST, tall) }
                 for (y in listOf(2027, 2028, 2030, 2033)) for (l in com.anaskhan.jantri.print.FastLayout.entries) check("ramadan $y $l $tall", art, tall) { com.anaskhan.jantri.print.RamadanArt(art).draw(it, PrintData.ramadan(LocalDate.of(y, 1, 5).minusDays(if (y > 2029) 60 else 0), s), scene, tall, l) }

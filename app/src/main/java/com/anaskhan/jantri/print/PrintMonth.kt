@@ -15,11 +15,11 @@ data class PrintDay(
     val date: LocalDate, val inside: Boolean, val hijri: Int,
     /** The Hijri month that begins here, 1 to 12, or 0. */
     val starts: Int, val ends: Boolean,
-    val fasting: Boolean, val sehri: String, val iftar: String,
+    val fasting: Boolean,
     val names: List<String>,
 )
 
-class PrintMonth(val month: YearMonth, val days: List<PrintDay>, val hijri: List<Pair<Int, Int>>, val line: Line, val place: String, val method: String) {
+class PrintMonth(val month: YearMonth, val days: List<PrintDay>, val hijri: List<Pair<Int, Int>>, val line: Line) {
     val title: String = month.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
     val rows get() = days.size / 7
 }
@@ -48,15 +48,13 @@ object PrintData {
         val days = (0 until count).map { i ->
             val date = from.plusDays(i.toLong()); val inside = YearMonth.from(date) == of
             val run = starts.last { !it.third.isAfter(date) }; val at = ChronoUnit.DAYS.between(run.third, date).toInt() + 1
-            val t = if (inside) PrayerComputer.compute(date, s) else null
-            PrintDay(date, inside, at, if (at == 1) run.second else 0, starts.any { it.third == date.plusDays(1) }, run.second == 9,
-                t?.let { short(PrayerComputer.sehriEnd(it, s), s) }.orEmpty(), t?.let { short(PrayerComputer.iftar(it, s), s) }.orEmpty(), key[date].orEmpty())
+            PrintDay(date, inside, at, if (at == 1) run.second else 0, starts.any { it.third == date.plusDays(1) }, run.second == 9, key[date].orEmpty())
         }
         val shown = days.filter { it.inside }
         val spans = starts.filter { (_, _, at) -> !at.isAfter(shown.last().date) }.map { it.first to it.second }.takeLast(starts.count { !it.third.isAfter(shown.last().date) && starts.none { n -> n.third.isAfter(it.third) && !n.third.isAfter(shown.first().date) } })
         val fasts = shown.count { it.fasting }
         val line = if (fasts > 0) Lines.RAMADAN[if (shown.first().fasting) 2 else if (fasts > 15) 0 else 1] else Lines.YEAR[(of.monthValue - 1 + of.year) % Lines.YEAR.size]
-        return PrintMonth(of, days, spans, line, s.placeName, method(s))
+        return PrintMonth(of, days, spans, line)
     }
 
     fun ramadan(today: LocalDate, s: Settings): PrintRamadan {
