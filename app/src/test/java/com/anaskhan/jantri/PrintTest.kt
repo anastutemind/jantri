@@ -14,6 +14,7 @@ import com.anaskhan.jantri.print.PrintJob
 import com.anaskhan.jantri.print.PrintPage
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -84,5 +85,23 @@ class PrintTest {
         for (q in listOf("panaji", "panjim", "bombay", "bengaluru")) assertTrue(q, first(q) != null)
         assertEquals("Asia/Dubai", first("dubai")!!.zone); assertEquals("Europe/London", first("london")!!.zone); assertEquals("Asia/Riyadh", first("makkah")!!.zone); assertEquals("Doha", first("doha")!!.name)
         for (c in com.anaskhan.jantri.core.Cities.all(context)) java.time.ZoneId.of(c.zone)
+    }
+
+    @Test fun theUrduFontHasEveryLetter() {
+        // A letter the font lacks is borrowed from another one and cannot join its neighbours.
+        val b = java.nio.ByteBuffer.wrap(context.resources.openRawResource(R.font.nastaliq).use { it.readBytes() })
+        fun u16(at: Int) = b.getShort(at).toInt() and 0xFFFF
+        val cmap = (0 until u16(4)).map { 12 + 16 * it }.first { b.getInt(it) == 0x636D6170 }.let { b.getInt(it + 8) }
+        val t = (0 until u16(cmap + 2)).map { cmap + b.getInt(cmap + 4 + 8 * it + 4) }.first { u16(it) == 4 }
+        val n = u16(t + 6)
+        fun has(c: Char): Boolean {
+            val i = (0 until n step 2).first { u16(t + 14 + it) >= c.code }; val start = u16(t + 16 + n + i)
+            if (start > c.code) return false
+            val delta = u16(t + 16 + 2 * n + i); val far = t + 16 + 3 * n + i; val range = u16(far)
+            val glyph = if (range == 0) c.code + delta else u16(far + range + 2 * (c.code - start)).let { if (it == 0) 0 else it + delta }
+            return glyph and 0xFFFF != 0
+        }
+        val missing = "ءآأؤئابپتٹثجچحخدڈذرڑزژسشصضطظعغفقکگلمنںوہۂۃھیےۓ۰۱۲۳۴۵۶۷۸۹،؛؟۔".filter { !has(it) }
+        assertEquals("", missing); assertFalse(has('漢'))
     }
 }
