@@ -120,19 +120,31 @@ fun HomeScreen(
 
 private fun Double.short(): String = if (this % 1.0 == 0.0) toInt().toString() else toString()
 
+/** Changes between light and dark; set once at the top of the app. */
+val LocalFlip = androidx.compose.runtime.staticCompositionLocalOf { {} }
+
+@Composable
+fun ThemeButton(modifier: Modifier = Modifier, tint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onBackground) {
+    val dark = isDark()
+    IconButton(onClick = LocalFlip.current, modifier = modifier) {
+        Icon(if (dark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode, if (dark) "Switch to light theme" else "Switch to dark theme", tint = tint)
+    }
+}
+
+/** A page's name, with the light and dark switch beside it. */
+@Composable
+fun PageTitle(title: String) = Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Text(title, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
+    ThemeButton()
+}
+
 /** Earth or sky, and light or dark, one tap each. */
 @Composable
 private fun ViewBar(s: Settings, onChange: (Settings) -> Unit) {
-    val dark = isDark()
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Choice(listOf("Earth", "Sky"), if (s.skyFromGround) 1 else 0, Modifier.width(176.dp)) { onChange(s.copy(skyFromGround = it == 1)) }
         Spacer(Modifier.weight(1f))
-        IconButton(onClick = { onChange(s.copy(look = if (dark) Look.LIGHT else Look.DARK)) }) {
-            Icon(
-                if (dark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                if (dark) "Switch to light theme" else "Switch to dark theme", tint = MaterialTheme.colorScheme.onBackground,
-            )
-        }
+        ThemeButton()
     }
 }
 
