@@ -89,7 +89,7 @@ fun HomeScreen(
     }
 
     Column(Modifier.fillMaxWidth()) {
-        LiveSky(settings, now, hijri, day, sehri, iftar, label, next, animate = ticking, fromSpace = !settings.skyFromGround, top = top) { ViewBar(settings, onChange) }
+        LiveSky(settings, now, hijri, day, sehri, iftar, label, next, animate = ticking, fromSpace = !settings.skyFromGround, top = top, place = { PlaceLine(settings, onChange) }) { ViewBar(settings, onChange) }
         Text(
             if (settings.skyFromGround) "The real paths of the sun and moon today. Below the line they have set. Drag to see other hours."
             else "Two real orbits, seen from space. The gold ring is the sun's path and the silver ring is the moon's. Not to scale. Drag to see other hours.",
@@ -109,6 +109,7 @@ fun HomeScreen(
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = onOpenTable, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text("Ramadan timetable") }
+                TextButton(onClick = LocalPrint.current, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text("Print jantri") }
                 TextButton(onClick = onOpenSettings, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text("Adjust times") }
             }
         }

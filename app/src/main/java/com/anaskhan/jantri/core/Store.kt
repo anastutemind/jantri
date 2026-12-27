@@ -36,21 +36,45 @@ object Cities {
         return out
     }
 
+    /** Old and new names, and other spellings people type. */
+    private val otherNames = mapOf(
+        "bengaluru" to "bangalore", "bangalore" to "bengaluru", "bombay" to "mumbai", "calcutta" to "kolkata",
+        "madras" to "chennai", "gurgaon" to "gurugram", "gurugram" to "gurgaon", "allahabad" to "prayagraj",
+        "prayagraj" to "allahabad", "baroda" to "vadodara", "mysore" to "mysuru", "mysuru" to "mysore",
+        "panjim" to "panaji", "madgaon" to "margao", "trivandrum" to "thiruvananthapuram", "poona" to "pune",
+        "benares" to "varanasi", "banaras" to "varanasi", "kashi" to "varanasi", "cochin" to "kochi",
+        "kochi" to "cochin", "calicut" to "kozhikode", "mangalore" to "mangaluru", "mangaluru" to "mangalore",
+        "pondicherry" to "puducherry", "simla" to "shimla", "vizag" to "visakhapatnam", "makkah" to "mecca",
+        "madinah" to "medina", "panaji" to "panjim",
+    )
+
+    /** Small letters without accents, so "sao paulo" finds São Paulo. */
+    private fun plain(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase().trim()
+    private var names: List<Triple<City, String, String>>? = null
+
+    /** Names that start with what was typed, then names and states that hold it. The list runs from large to small. */
     fun search(context: Context, query: String, limit: Int = 40): List<City> {
-        val q = query.trim().lowercase()
-        val list = all(context)
-        if (q.isEmpty()) return list.take(limit)
-        val starts = ArrayList<City>()
-        val contains = ArrayList<City>()
-        for (c in list) {
-            val n = c.name.lowercase()
-            when {
-                n.startsWith(q) -> starts.add(c)
-                n.contains(q) || c.state.lowercase().startsWith(q) -> contains.add(c)
-            }
-            if (starts.size >= limit) break
+        val q = plain(query)
+        if (q.isEmpty()) return all(context).take(limit)
+        val list = names ?: all(context).map { Triple(it, plain(it.name), plain(it.state)) }.also { names = it }
+        val wanted = listOfNotNull(q, otherNames[q])
+        fun score(name: String, state: String) = wanted.minOf { if (name == it) 0 else if (name.startsWith(it)) 1 else if (state.startsWith(it)) 2 else if (name.contains(it)) 3 else 9 }
+        return list.map { it.first to score(it.second, it.third) }.filter { it.second < 9 }.sortedBy { it.second }.take(limit).map { it.first }
+    }
+
+    /** The town at a place, "Near" the closest one a little way off, or plain coordinates far from any. */
+    fun nameNear(context: Context, lat: Double, lng: Double): String = nameNear(all(context), lat, lng)
+
+    internal fun nameNear(list: List<City>, lat: Double, lng: Double): String {
+        val east = Math.cos(Math.toRadians(lat))
+        fun km(c: City): Double { val across = Math.abs(c.lng - lng).let { if (it > 180) 360 - it else it }; return Math.hypot(c.lat - lat, across * east) * 111.2 }
+        val best = list.minByOrNull(::km)
+        val away = best?.let(::km) ?: Double.MAX_VALUE
+        return when {
+            away < 12 -> best!!.label
+            away < 80 -> "Near ${best!!.label}"
+            else -> "%.2f, %.2f".format(java.util.Locale.ENGLISH, lat, lng)
         }
-        return (starts + contains).take(limit)
     }
 
     fun byLabel(context: Context, label: String): City? = all(context).firstOrNull { it.label == label }
@@ -108,6 +132,8 @@ class Store(context: Context) {
         put("sunMarginMin", s.sunMarginMin)
         put("look", s.look.name)
         put("skyFromGround", s.skyFromGround)
+        put("placeAsked", s.placeAsked)
+        put("placeIsGuess", s.placeIsGuess)
     }
 
     internal fun decode(o: JSONObject): Settings {
@@ -158,6 +184,9 @@ class Store(context: Context) {
             sunMarginMin = num("sunMarginMin", d.sunMarginMin),
             look = Look.entries.firstOrNull { it.name == str("look") } ?: d.look,
             skyFromGround = flag("skyFromGround", d.skyFromGround),
+            // Anyone who had already moved away from the starting place chose theirs.
+            placeAsked = flag("placeAsked", o.has("lat") && o.getDouble("lat") != d.lat),
+            placeIsGuess = flag("placeIsGuess", false),
         )
     }
 

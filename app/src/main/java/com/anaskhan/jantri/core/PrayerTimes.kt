@@ -71,6 +71,11 @@ data class Settings(
     val look: Look = Look.SYSTEM,
     /** Today's panel shows the sky from the ground instead of the Earth from space. */
     val skyFromGround: Boolean = false,
+    /** Whether the question about the place has been answered, or put aside. */
+    val placeAsked: Boolean = false,
+
+    /** The place was put aside, not chosen: the app is guessing. */
+    val placeIsGuess: Boolean = false,
 ) {
     val method: Method get() = Methods.byId(methodId)
     val fajrAngle: Double get() = customFajrAngle ?: method.fajrAngle
