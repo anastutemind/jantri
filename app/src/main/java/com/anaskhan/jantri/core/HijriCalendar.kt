@@ -2,6 +2,7 @@ package com.anaskhan.jantri.core
 
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZonedDateTime
 import java.time.chrono.HijrahDate
 import java.time.temporal.ChronoField
@@ -165,6 +166,12 @@ object HijriCalendar {
         var m = h.get(ChronoField.MONTH_OF_YEAR)
         while (start(y, m, s).isAfter(today)) { val p = previous(y, m); y = p.first; m = p.second }
         return y to m
+    }
+
+    /** The Islamic day that is running: a new one begins at Maghrib, not at midnight. */
+    fun dayAt(at: LocalDateTime, s: Settings): LocalDate {
+        val today = at.toLocalDate()
+        return if (at.hour * 60 + at.minute >= PrayerComputer.compute(today, s).maghrib) today.plusDays(1) else today
     }
 
     fun label(today: LocalDate, s: Settings): String {

@@ -1,0 +1,70 @@
+package com.anaskhan.jantri
+
+import android.app.Application
+import android.graphics.Bitmap
+import androidx.test.core.app.ApplicationProvider
+import com.anaskhan.jantri.core.Look
+import com.anaskhan.jantri.core.PrayerComputer
+import com.anaskhan.jantri.core.Settings
+import com.anaskhan.jantri.notify.WidgetArt
+import com.anaskhan.jantri.notify.WidgetWords
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h731dp-xxhdpi")
+class WidgetTest {
+    private val s = Settings(); private val day = LocalDate.of(2026, 12, 27)
+    private fun at(m: Int) = day.atStartOfDay().plusMinutes(m.toLong())
+    private fun save(name: String, b: Bitmap) = File("build/screenshots").apply { mkdirs() }.resolve("w-$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+
+    @Test fun `the next time is always ahead and never more than a day away`() {
+        for (m in 0 until 1440 step 7) {
+            val t = WidgetWords.of(s, at(m)); val left = ChronoUnit.MINUTES.between(at(m).atZone(s.zone), t.firstAt)
+            assertTrue("$m: $left", left in 1..1440)
+        }
+    }
+
+    @Test fun `it turns over exactly at sehri and iftar`() {
+        val t = PrayerComputer.compute(day, s); val sehri = PrayerComputer.sehriEnd(t, s); val iftar = PrayerComputer.iftar(t, s)
+        assertEquals("Sehri ends", WidgetWords.of(s, at(sehri - 1)).first); assertEquals("Iftar", WidgetWords.of(s, at(sehri)).first)
+        assertEquals("Iftar", WidgetWords.of(s, at(iftar - 1)).first); assertEquals("Sehri ends", WidgetWords.of(s, at(iftar)).first)
+    }
+
+    @Test fun `after Isha the next prayer is Fajr`() {
+        val t = PrayerComputer.compute(day, s)
+        assertEquals(4, WidgetWords.of(s, at(t.isha - 1)).next); assertEquals(0, WidgetWords.of(s, at(t.isha)).next)
+    }
+
+    @Test fun pictures() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        for ((n, m) in listOf("dawn" to 400, "noon" to 760, "dusk" to 1052, "night" to 1300)) save("today-$n", WidgetArt(app, s).today(340, 170, at(m), WidgetWords.of(s, at(m))))
+        save("today-small", WidgetArt(app, s).today(300, 90, at(760), WidgetWords.of(s, at(760))))
+        for (look in listOf(Look.LIGHT, Look.DARK)) { val v = s.copy(look = look); save("prayers-tall-$look", WidgetArt(app, v).prayers(340, 220, WidgetWords.of(v, at(900)))); save("prayers-$look", WidgetArt(app, v).prayers(340, 120, WidgetWords.of(v, at(900)))) }
+        save("moon", WidgetArt(app, s).moon(165, 170, at(1300), WidgetWords.of(s, at(1300))))
+    }
+
+    @Test fun theIslamicDateChangesAtMaghrib() {
+        val day = java.time.LocalDate.of(2026, 12, 27); val s = Settings(); val m = com.anaskhan.jantri.core.PrayerComputer.compute(day, s).maghrib
+        val before = WidgetWords.of(s, day.atTime((m - 1) / 60, (m - 1) % 60)).date; val after = WidgetWords.of(s, day.atTime(m / 60, m % 60)).date
+        val morning = WidgetWords.of(s, day.plusDays(1).atTime(9, 0)).date
+        org.junit.Assert.assertNotEquals(before, after); org.junit.Assert.assertEquals(morning, after)
+    }
+
+    @Test fun theEveOfRamadanSaysSo() {
+        val s = Settings(); val first = com.anaskhan.jantri.core.HijriCalendar.start(1448, 9, s)
+        org.junit.Assert.assertEquals("Ramadan tomorrow", WidgetWords.of(s, first.minusDays(1).atTime(12, 0)).ramadan)
+        org.junit.Assert.assertEquals("First fast tomorrow", WidgetWords.of(s, first.minusDays(1).atTime(21, 0)).ramadan)
+        org.junit.Assert.assertEquals("Ramadan day 1", WidgetWords.of(s, first.atTime(12, 0)).ramadan)
+    }
+}

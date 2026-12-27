@@ -71,7 +71,8 @@ fun HomeScreen(
     // The day's figures change once a day; only the countdown runs every second.
     val times = remember(today, settings) { PrayerComputer.compute(today, settings) }
     val month = remember(today, settings) { Ramadan.monthOf(today, settings) }
-    val hijri = remember(today, settings) { HijriCalendar.label(today, settings) }
+    val islamicDay = if (now.hour * 60 + now.minute >= times.maghrib) today.plusDays(1) else today
+    val hijri = remember(islamicDay, settings) { HijriCalendar.label(islamicDay, settings) }
     val tomorrowSehri = remember(today, settings) {
         val t = PrayerComputer.compute(today.plusDays(1), settings)
         PrayerComputer.at(today.plusDays(1), PrayerComputer.sehriEnd(t, settings), settings.zone)

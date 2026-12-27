@@ -6,55 +6,86 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.os.Bundle
+import android.os.SystemClock
+import android.view.View
 import android.widget.RemoteViews
 import com.anaskhan.jantri.MainActivity
 import com.anaskhan.jantri.R
-import com.anaskhan.jantri.core.HijriCalendar
-import com.anaskhan.jantri.core.PrayerComputer
 import com.anaskhan.jantri.core.Settings
 import com.anaskhan.jantri.core.Store
-import java.time.LocalDate
-import java.time.LocalTime
+import java.time.LocalDateTime
+import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
+import java.util.concurrent.Executors
 
-/** The two times that matter, on the home screen, whichever comes next first. */
-class TodayWidget : AppWidgetProvider() {
+/** Shared by all of Jantri's widgets: each only says what it looks like at its size. */
+abstract class PictureWidget : AppWidgetProvider() {
+    protected abstract fun views(context: Context, s: Settings, w: Int, h: Int): RemoteViews
 
-    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) =
-        refresh(context, Store(context).load())
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = later(context) { show(it, manager, ids) }
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) = later(context) { show(it, manager, intArrayOf(id)) }
+
+    /** A sky takes longer to draw than a receiver may hold up the phone for. */
+    private fun later(context: Context, work: (Context) -> Unit) {
+        val wait = goAsync()
+        worker.execute { try { work(context.applicationContext) } finally { wait?.finish() } }
+    }
+
+    private fun show(context: Context, manager: AppWidgetManager, ids: IntArray, s: Settings = Store(context).load()) {
+        for (id in ids) runCatching {
+            val o = manager.getAppWidgetOptions(id)
+            // Upright, a widget is as narrow and as tall as it gets.
+            val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: 320
+            val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 150
+            manager.updateAppWidget(id, views(context, s, w, h))
+        }
+    }
+
+    protected fun picture(context: Context, art: Bitmap, words: String) = RemoteViews(context.packageName, R.layout.today_widget).apply {
+        setImageViewBitmap(R.id.widget_art, art)
+        setContentDescription(R.id.widget_art, words)
+        setViewVisibility(R.id.widget_count, View.GONE)
+        setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(context, 1, Intent(context, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+    }
 
     companion object {
+        private val worker = Executors.newSingleThreadExecutor()
+        private val all get() = listOf(TodayWidget(), PrayersWidget(), MoonWidget())
+
         fun refresh(context: Context, s: Settings) {
             val manager = AppWidgetManager.getInstance(context) ?: return
-            val self = ComponentName(context, TodayWidget::class.java)
-            if (manager.getAppWidgetIds(self).isEmpty()) return
-
-            val today = LocalDate.now(s.zone)
-            val now = LocalTime.now(s.zone).let { it.hour * 60 + it.minute }
-            val t = PrayerComputer.compute(today, s)
-            val sehri = "Sehri ends" to PrayerComputer.sehriEnd(t, s)
-            val iftar = "Iftar" to PrayerComputer.iftar(t, s)
-            val next = "Sehri ends tomorrow" to
-                PrayerComputer.sehriEnd(PrayerComputer.compute(today.plusDays(1), s), s)
-            val (first, second) = when {
-                now < sehri.second -> sehri to iftar
-                now < iftar.second -> iftar to next
-                else -> next to ("Iftar today" to iftar.second)
-            }
-            val views = RemoteViews(context.packageName, R.layout.today_widget).apply {
-                setTextViewText(R.id.widget_date, "${HijriCalendar.label(today, s)}, ${s.placeName}")
-                setTextViewText(R.id.widget_first_label, first.first)
-                setTextViewText(R.id.widget_first, PrayerComputer.fmt(first.second, s.use24Hour))
-                setTextViewText(R.id.widget_second_label, second.first)
-                setTextViewText(R.id.widget_second, PrayerComputer.fmt(second.second, s.use24Hour))
-                setOnClickPendingIntent(
-                    R.id.widget_root,
-                    PendingIntent.getActivity(
-                        context, 1, Intent(context, MainActivity::class.java),
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                    ),
-                )
-            }
-            manager.updateAppWidget(self, views)
+            for (kind in all) manager.getAppWidgetIds(ComponentName(context, kind.javaClass)).takeIf { it.isNotEmpty() }?.let { kind.show(context, manager, it, s) }
         }
+    }
+}
+
+/** The sky now, and the time to the next of sehri and iftar. */
+class TodayWidget : PictureWidget() {
+    override fun views(context: Context, s: Settings, w: Int, h: Int): RemoteViews {
+        val at = LocalDateTime.now(s.zone); val t = WidgetWords.of(s, at)
+        return picture(context, WidgetArt(context, s).today(w, h, at, t), "${t.date}, ${t.place}. ${t.first} ${t.firstTime}. ${t.second} ${t.secondTime}.").apply {
+            if (h >= WidgetArt.TALL) {
+                setViewVisibility(R.id.widget_count, View.VISIBLE)
+                setChronometer(R.id.widget_count, SystemClock.elapsedRealtime() + ChronoUnit.MILLIS.between(ZonedDateTime.now(s.zone), t.firstAt), "in %s", true)
+                setChronometerCountDown(R.id.widget_count, true)
+                setViewPadding(R.id.widget_count, ((18 + WidgetArt(context, s).wide(t.first, 14f) + 5) * context.resources.displayMetrics.density).toInt(), 0, 0, 0)
+            }
+        }
+    }
+}
+
+class PrayersWidget : PictureWidget() {
+    override fun views(context: Context, s: Settings, w: Int, h: Int): RemoteViews {
+        val t = WidgetWords.of(s, LocalDateTime.now(s.zone))
+        return picture(context, WidgetArt(context, s).prayers(w, h, t), "${t.date}. " + t.prayers.joinToString(", ") { "${it.first} ${it.second}" } + ". Next is ${t.prayers[t.next].first}.")
+    }
+}
+
+class MoonWidget : PictureWidget() {
+    override fun views(context: Context, s: Settings, w: Int, h: Int): RemoteViews {
+        val at = LocalDateTime.now(s.zone); val t = WidgetWords.of(s, at)
+        return picture(context, WidgetArt(context, s).moon(w, h, at, t), "The moon tonight. ${t.date}. ${t.ramadan}.")
     }
 }

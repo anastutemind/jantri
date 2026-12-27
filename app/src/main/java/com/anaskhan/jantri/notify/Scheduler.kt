@@ -101,7 +101,7 @@ object Scheduler {
     @Synchronized
     fun scheduleNext(context: Context, settings: Settings) {
         Notifications.ensureChannels(context)
-        TodayWidget.refresh(context, settings)
+        PictureWidget.refresh(context, settings)
         val am = context.getSystemService(AlarmManager::class.java) ?: return
         val zone = settings.zone
         val now = LocalDateTime.now(zone)
