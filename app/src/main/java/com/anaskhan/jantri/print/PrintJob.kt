@@ -37,9 +37,9 @@ object PrintJob {
         R.drawable.print_07, R.drawable.print_08, R.drawable.print_09, R.drawable.print_10, R.drawable.print_11, R.drawable.print_12,
     )
 
-    private val focus = floatArrayOf(0.04f, 0.5f, 0.5f, 0.75f, 0.45f, 0.45f, 0.45f, 0.45f, 0.45f, 0.45f, 0.45f, 0.45f)
+    private val focus = floatArrayOf(0.04f, 0.5f, 0.85f, 0.75f, 0.6f, 0.45f, 0.45f, 0.45f, 0.15f, 0.45f, 0.2f, 1f)
 
-    private val eye = floatArrayOf(0.27f, 0.25f, 0.6f, 0.4f, 0.6f, 0.3f, 0.42f, 0.42f, 0.24f, 0.5f, 0.4f, 0.4f)
+    private val eye = floatArrayOf(0.27f, 0.25f, 0.76f, 0.4f, 0.68f, 0.3f, 0.42f, 0.42f, 0.24f, 0.5f, 0.32f, 0.84f)
 
     /** [small] reads a quarter of the picture, enough for the screen. */
     fun scene(context: Context, n: Int, small: Boolean): Scene {
