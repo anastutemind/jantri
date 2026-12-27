@@ -75,9 +75,9 @@ class PageArt(context: Context, private val urdu: Boolean, private val times: Bo
     /** The hadith of the page: Arabic first, its meaning, and where it is from. */
     private fun saying(c: Canvas, l: Line, y: Float, hue: Int): Float {
         write(c, l.arabic, 600f, y + 34f, 48f, ink(hue), quran, Paint.Align.CENTER, 1080f)
-        write(c, l.english, 600f, y + 88f, 29f, INK, regular, Paint.Align.CENTER, 1080f)
-        write(c, l.source, 600f, y + 116f, 20f, QUIET, regular, Paint.Align.CENTER)
-        return y + 128f
+        write(c, l.english, 600f, y + 94f, 29f, INK, regular, Paint.Align.CENTER, 1080f)
+        write(c, l.source, 600f, y + 121f, 20f, QUIET, regular, Paint.Align.CENTER)
+        return y + 132f
     }
 
     private fun grid(c: Canvas, m: PrintMonth, b: RectF) {
@@ -190,6 +190,10 @@ class PageArt(context: Context, private val urdu: Boolean, private val times: Bo
     private val box = Rect()
     internal fun measure(text: String, size: Float, face: Typeface): Float { pen.typeface = face; pen.textSize = size; pen.textAlign = Paint.Align.LEFT; return pen.measureText(text) }
 
+    /** Every line and the room it took, kept only when a test asks, to prove that none touch. */
+    internal class Written(val text: String, val box: RectF)
+    internal var written: MutableList<Written>? = null
+
     /** Writes a line around its middle, smaller if it would not fit, and says how wide it came out. */
     internal fun write(c: Canvas, text: String, x: Float, y: Float, size: Float, color: Int, face: Typeface, align: Paint.Align = Paint.Align.CENTER, room: Float = Float.MAX_VALUE): Float {
         val wide = measure(text, size, face); val k = min(1f, room / wide)
@@ -198,6 +202,11 @@ class PageArt(context: Context, private val urdu: Boolean, private val times: Bo
         val plain = face !== nastaliq && face !== quran
         pen.getTextBounds(if (plain) "H0" else text, 0, if (plain) 2 else text.length, box)
         c.drawText(text, x, y - box.exactCenterY(), pen)
+        written?.let { list ->
+            val base = y - box.exactCenterY(); val left = when (align) { Paint.Align.LEFT -> x; Paint.Align.RIGHT -> x - wide * k; else -> x - wide * k / 2 }
+            pen.getTextBounds(text, 0, text.length, box);
+            list += Written(text, RectF(left + max(0f, box.left.toFloat()), base + box.top, left + min(wide * k, box.right.toFloat()), base + box.bottom))
+        }
         return wide * k
     }
 

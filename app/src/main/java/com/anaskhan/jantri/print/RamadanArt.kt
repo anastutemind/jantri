@@ -44,15 +44,15 @@ class RamadanArt(private val art: PageArt) {
     fun draw(c: Canvas, r: PrintRamadan, scene: Scene, tall: Float, look: FastLayout) {
         // Black type on a photograph would lose its halo if greys changed ink half way, so the whole page keeps the full mix.
         art.datesFrom = Float.MAX_VALUE
-        val foot = 74f; val duas = 172f; val from = r.rows.first().date; val to = r.rows.last().date
+        val foot = 74f; val duas = 190f; val from = r.rows.first().date; val to = r.rows.last().date
         val dates = "${from.format(LONG)} to ${to.format(LONG)} ${to.year}, ${r.place}"; val urdu = PrintData.airy("رمضان المبارک") + " " + PrintData.urduDigits(r.year)
         val row = min(92f, (tall * 0.76f - foot - duas - 122f) / 10); val top = tall - foot - duas - 10 * row - 122f
         when (look) {
             FastLayout.CLASSIC -> {
                 photo(c, scene, tall, Color.WHITE, top - 190f, floatArrayOf(0f, 0f, 0.86f, 0.9f), 190f)
                 val y = top - 74f
-                art.write(c, "Ramadan ${r.year}", 40f, y, 82f, ink(scene.hue), art.royal(R.font.royal_decorative), Paint.Align.LEFT, 680f)
-                art.write(c, urdu, 1152f, y - 16f, 42f, GREEN, art.nastaliq, Paint.Align.RIGHT, 400f); art.write(c, dates, 1156f, y + 40f, 22f, INK, art.medium, Paint.Align.RIGHT, 520f)
+                val title = art.write(c, "Ramadan ${r.year}", 40f, y, 82f, ink(scene.hue), art.royal(R.font.royal_decorative), Paint.Align.LEFT, 680f)
+                art.write(c, urdu, 1152f, y - 16f, 42f, GREEN, art.nastaliq, Paint.Align.RIGHT, 400f); art.write(c, dates, 1156f, y + 40f, 22f, INK, art.medium, Paint.Align.RIGHT, 1156f - 40f - title - 26f)
                 lists(c, r, top, row, look, tens.map { it.color }, Color.WHITE); duas(c, tall - foot - duas, tens.map { it.color }, INK)
                 qadr(c, tall - foot / 2 - 8f, INK, NIGHT)
             }
@@ -67,8 +67,8 @@ class RamadanArt(private val art: PageArt) {
                 photo(c, scene, tall, IVORY, top - 60f, floatArrayOf(0f, 0f, 0.1f, 1f), min(300f, top - 200f))
                 // The title keeps to the sky, on a wash of its own: light on a bright photograph, dark on a dark one.
                 val sky = scene.dim(0.5f); val wash = if (sky) 0x10182E else 0xFFFAF0
-                c.drawRect(-40f, -40f, 1240f, 260f, Paint().apply { shader = LinearGradient(0f, 60f, 0f, 260f, ((if (sky) 0xB0 else 0xD8) shl 24) or wash, wash, Shader.TileMode.CLAMP) })
-                art.write(c, "Ramadan ${r.year}", 760f, 84f, 98f, if (sky) 0xFFFFE2A6.toInt() else ink(scene.hue), art.royal(R.font.royal_berkshire), room = 740f); art.write(c, urdu, 760f, 160f, 34f, if (sky) CREAM else GREEN, art.nastaliq); art.write(c, dates, 760f, 208f, 22f, if (sky) CREAM else INK, art.medium)
+                c.drawRect(-40f, -40f, 1240f, 272f, Paint().apply { shader = LinearGradient(0f, 60f, 0f, 272f, ((if (sky) 0xB0 else 0xD8) shl 24) or wash, wash, Shader.TileMode.CLAMP) })
+                art.write(c, "Ramadan ${r.year}", 760f, 80f, 98f, if (sky) 0xFFFFE2A6.toInt() else ink(scene.hue), art.royal(R.font.royal_berkshire), room = 740f); art.write(c, urdu, 760f, 170f, 34f, if (sky) CREAM else GREEN, art.nastaliq); art.write(c, dates, 760f, 218f, 22f, if (sky) CREAM else INK, art.medium)
                 lists(c, r, top, row, look, tens.map { it.color }, 0xFFFFFDF8.toInt()); duas(c, tall - foot - duas, tens.map { it.color }, INK)
                 qadr(c, tall - foot / 2 - 8f, INK, NIGHT)
             }
@@ -140,7 +140,7 @@ class RamadanArt(private val art: PageArt) {
         val each = 1120f / 3
         tens.forEachIndexed { i, t ->
             val d = duaOf(t.dua); val mid = 40f + each * (i + 0.5f); val room = each - 12f
-            var down = y + 14f; for (l in wrap(d.arabic, 30f, art.quran, room)) { art.write(c, l, mid, down + 20f, 30f, colors[i], art.quran, room = room); down += 41f }
+            var down = y + 14f; for (l in wrap(d.arabic, 28f, art.quran, room)) { art.write(c, l, mid, down + 22f, 28f, colors[i], art.quran, room = room); down += 51f }
             down += 6f; for (l in wrap(d.translation, 18f, art.regular, room)) { art.write(c, l, mid, down + 9f, 18f, text, art.regular, room = room); down += 21f }
             art.write(c, d.source.substringBefore(","), mid, down + 9f, 16f, text, art.regular)
         }

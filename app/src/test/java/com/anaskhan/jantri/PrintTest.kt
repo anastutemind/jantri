@@ -104,4 +104,23 @@ class PrintTest {
         val missing = "ءآأؤئابپتٹثجچحخدڈذرڑزژسشصضطظعغفقکگلمنںوہۂۃھیےۓ۰۱۲۳۴۵۶۷۸۹،؛؟۔".filter { !has(it) }
         assertEquals("", missing); assertFalse(has('漢'))
     }
+
+    /** No two lines of any page may touch: every month, both scripts, both papers, and Ramadan starting on different weekdays. */
+    @Test fun nothingWrittenTouches() {
+        val bad = sortedSetOf<String>(); val scene = com.anaskhan.jantri.print.Scene(Bitmap.createBitmap(64, 68, Bitmap.Config.ARGB_8888), 30)
+        fun check(where: String, art: PageArt, tall: Float, draw: (android.graphics.Canvas) -> Unit) {
+            val list = ArrayList<PageArt.Written>(); art.written = list; draw(android.graphics.Canvas(Bitmap.createBitmap(1200, tall.toInt(), Bitmap.Config.ARGB_8888)))
+            assertTrue(where, list.size > 60)
+            for (i in list.indices) { val a = list[i]
+                if (a.box.left < 24f || a.box.right > 1176f || a.box.top < 8f || a.box.bottom > tall - 8f) bad += "$where: '${a.text}' leaves the page"
+                for (j in i + 1 until list.size) { val b = list[j]; val w = minOf(a.box.right, b.box.right) - maxOf(a.box.left, b.box.left); val h = minOf(a.box.bottom, b.box.bottom) - maxOf(a.box.top, b.box.top)
+                    if (w > 0.5f && h > 0.5f) bad += "$where: '${a.text}' on '${b.text}' ${w.toInt()}x${h.toInt()}" } }
+        }
+        for (urdu in listOf(true, false)) { val art = PageArt(context, urdu, times = true)
+            for (tall in listOf(1800f, 1697f)) {
+                for (n in 1..12) check("month $n urdu=$urdu $tall", art, tall) { art.month(it, PrintData.month(java.time.YearMonth.of(2027, n), s), scene, Join.MIST, tall) }
+                for (y in listOf(2027, 2028, 2030, 2033)) for (l in com.anaskhan.jantri.print.FastLayout.entries) check("ramadan $y $l $tall", art, tall) { com.anaskhan.jantri.print.RamadanArt(art).draw(it, PrintData.ramadan(LocalDate.of(y, 1, 5).minusDays(if (y > 2029) 60 else 0), s), scene, tall, l) }
+            } }
+        File(out, "touch.txt").writeText(bad.joinToString("\n")); assertTrue("${bad.size} touch, first: ${bad.take(6)}", bad.isEmpty())
+    }
 }
