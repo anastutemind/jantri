@@ -65,6 +65,8 @@ data class Settings(
     val alarmSoundName: String = "",
 
     val use24Hour: Boolean = false,
+    /** Days that are over are shown in grey. */
+    val fadePast: Boolean = false,
 
     /** How long after sunrise and before sunset prayer is held back. Sheets print 10 to 20. */
     val sunMarginMin: Int = 15,

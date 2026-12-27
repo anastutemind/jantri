@@ -53,6 +53,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawBehind
@@ -131,6 +132,8 @@ fun MoonScreen(
     settings: Settings,
     today: LocalDate = LocalDate.now(settings.zone),
     onChange: (Settings) -> Unit = {},
+    onOpenRules: () -> Unit = {},
+    first: Int = 0,
 ) {
     val context = LocalContext.current
     val months by produceState<List<IslamicMonth>?>(null, settings, today) {
@@ -149,12 +152,15 @@ fun MoonScreen(
     val month = (year + list).firstOrNull { "${it.year}-${it.month}" == chosen }
         ?: list.firstOrNull { it.month in setOf(9, 10, 12) && !it.headline.date.isBefore(today) } ?: running
 
+    var part by rememberSaveable { mutableIntStateOf(first) }
     Column(Modifier.fillMaxWidth()) {
         YearCard(
-            shownYear, year, month, running, { shownYear = it },
+            shownYear, year, month, running, if (settings.fadePast) today else LocalDate.MIN, { shownYear = it },
             onToday = { shownYear = running.year; chosen = "${running.year}-${running.month}" },
         ) { chosen = "${it.year}-${it.month}" }
 
+        Choice(listOf("Seen from Earth", "From your place", "Dates"), part, Modifier.fillMaxWidth()) { part = it }
+        Spacer(Modifier.height(12.dp))
         val evenings = month.evenings
         var picked by remember(month.year, month.month) {
             mutableIntStateOf(evenings.indexOf(month.calculated.minusDays(1)).coerceAtLeast(0))
@@ -176,7 +182,7 @@ fun MoonScreen(
             }
         }
 
-        Column(Modifier.bleed().background(LocalScene.current.let { Brush.verticalGradient(listOf(it.top, it.mid, it.mid)) })) {
+        if (part == 0) Column(Modifier.bleed().background(LocalScene.current.let { Brush.verticalGradient(listOf(it.top, it.mid, it.mid)) })) {
             MonthHero(month, today, disc)
             MapCard(context, settings, month, evenings, here, picked, { MonthSteps(settings, month, today) }) { picked = it }
         }
@@ -187,10 +193,17 @@ fun MoonScreen(
                 MoonRender.disc(t, 200, e.skyElongation, e.northAngle, e.limbAngle, twilight = true)
             }
         }
-        if (evening != null) SkyCard(settings, evening, duskDisc)
-        AdjustCard(settings, month, onChange)
-        MonthsCard(settings, year, month, today) { chosen = "${it.year}-${it.month}" }
-        RulesCard(settings, onChange)
+        if (part == 1) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                evenings.forEachIndexed { i, d -> EveningTab(i, d, here.getOrNull(i), null, null, i == picked, Modifier.weight(1f)) { picked = i } }
+            }
+            if (evening != null) SkyCard(settings, evening, duskDisc)
+        }
+        if (part == 2) {
+            AdjustCard(settings, month, onChange)
+            SettingRow("How a month is decided", settings.monthRule.label, "The same rule for every month", onOpenRules)
+            MonthsCard(settings, year, month, today) { chosen = "${it.year}-${it.month}" }
+        }
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -271,7 +284,7 @@ private fun StepLine(step: MonthStep, s: Settings, first: Boolean, last: Boolean
 /** The whole Islamic year at once, in order, with the month that is running marked. */
 @Composable
 private fun YearCard(
-    year: Int, months: List<IslamicMonth>, selected: IslamicMonth, running: IslamicMonth,
+    year: Int, months: List<IslamicMonth>, selected: IslamicMonth, running: IslamicMonth, over: LocalDate,
     onYear: (Int) -> Unit, onToday: () -> Unit, onPick: (IslamicMonth) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -300,7 +313,7 @@ private fun YearCard(
                     val now = m != null && m.month == running.month && m.year == running.year
                     val text = if (on) scheme.onPrimary else scheme.onSurface
                     Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(6.dp))
+                        Modifier.weight(1f).alpha(if (m != null && !on && m.start.plusDays(m.days.toLong()) <= over) 0.42f else 1f).clip(RoundedCornerShape(6.dp))
                             .background(if (on) scheme.primary else Color.Transparent)
                             .border(2.dp, if (now) JantriGold else Color.Transparent, RoundedCornerShape(6.dp))
                             .clickable(enabled = m != null, role = Role.Button) { m?.let(onPick) }
@@ -437,7 +450,7 @@ private fun EveningTab(
             .clickable(role = Role.Tab, onClick = onClick)
             .semantics { this.selected = selected },
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(MAP_ASPECT)) {
+        if (earth != null) Box(Modifier.fillMaxWidth().aspectRatio(MAP_ASPECT)) {
             for (b in listOf(earth, bands)) if (b != null) {
                 Image(remember(b) { b.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
             }
@@ -587,6 +600,7 @@ private fun MonthsCard(s: Settings, list: List<IslamicMonth>, selected: IslamicM
             Column(
                 Modifier
                     .fillMaxWidth()
+                    .alpha(if (s.fadePast && m.start.plusDays(m.days.toLong()) <= today) 0.42f else 1f)
                     .clip(RoundedCornerShape(10.dp))
                     .background(if (m == selected) JantriGold.copy(alpha = 0.12f) else Color.Transparent)
                     .clickable { onPick(m) }
@@ -594,7 +608,7 @@ private fun MonthsCard(s: Settings, list: List<IslamicMonth>, selected: IslamicM
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("${m.month}. ${m.name}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(m.start.format(midDay), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                    Text(m.start.format(midDay), style = MaterialTheme.typography.titleMedium, color = if (s.fadePast && m.start.plusDays(m.days.toLong()) <= today) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary)
                 }
                 Text(
                     (if (m.start.isAfter(today)) "Moon on ${m.lookOn.format(shortDay)}, begins ${PrayerComputer.fmt(m.opensAt, s.use24Hour)}" else if (m.start.plusDays(m.days.toLong()).isAfter(today)) "This month" else "Past") +
@@ -618,7 +632,7 @@ private fun MonthsCard(s: Settings, list: List<IslamicMonth>, selected: IslamicM
 }
 
 @Composable
-private fun RulesCard(s: Settings, onChange: (Settings) -> Unit) {
+internal fun RulesCard(s: Settings, onChange: (Settings) -> Unit) {
     SectionCard(title = "How a month is decided", subtitle = "Communities differ. Choose the one yours follows.") {
         MonthRule.entries.forEach { r ->
             Row(

@@ -28,13 +28,8 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.WbTwilight
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,6 +50,7 @@ import com.anaskhan.jantri.ui.DuasScreen
 import com.anaskhan.jantri.ui.HomeScreen
 import com.anaskhan.jantri.ui.JantriTheme
 import com.anaskhan.jantri.ui.MoonScreen
+import com.anaskhan.jantri.ui.SettingsPage
 import com.anaskhan.jantri.ui.SettingsScreen
 import com.anaskhan.jantri.ui.TableScreen
 
@@ -94,6 +90,9 @@ class MainActivity : ComponentActivity() {
                 // Each tab keeps its place on the page, and Back leads to Today before it leaves the app.
                 val places = rememberSaveableStateHolder()
                 BackHandler(enabled = tab != 0) { tab = 0 }
+                var page by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+                fun settingsAt(at: SettingsPage?) { page = at; tab = 4 }
+                BackHandler(enabled = tab == 4 && page != null) { page = null }
 
                 val notifLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestPermission()
@@ -123,21 +122,7 @@ class MainActivity : ComponentActivity() {
                 Scaffold(
                     containerColor = MaterialTheme.colorScheme.background,
                     bottomBar = {
-                        NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
-                            tabs.forEachIndexed { i, (label, icon) ->
-                                NavigationBarItem(
-                                    selected = tab == i,
-                                    onClick = { tab = i; printing = false },
-                                    icon = { Icon(icon, contentDescription = null) },
-                                    label = { Text(label, fontSize = MaterialTheme.typography.labelMedium.fontSize / androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f), maxLines = 1, softWrap = false) },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                    ),
-                                )
-                            }
-                        }
+                        com.anaskhan.jantri.ui.BottomBar(tabs, tab) { if (it == tab) page = null; tab = it; printing = false }
                     },
                 ) { inner ->
                     val top = inner.calculateTopPadding()
@@ -151,8 +136,7 @@ class MainActivity : ComponentActivity() {
                             Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp)) {
                                 HomeScreen(
                                     settings = settings,
-                                    onOpenSettings = { tab = 4 },
-                                    onOpenTable = { tab = 1 },
+                                    onOpenSettings = { settingsAt(SettingsPage.TIMES) },
                                     onOpenMoon = { tab = 2 },
                                     onChange = { update(it) },
                                     top = top,
@@ -161,23 +145,24 @@ class MainActivity : ComponentActivity() {
                             com.anaskhan.jantri.ui.StatusStrip(top) { scroll.value }
                             }
                             1 -> Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-                                TableScreen(settings = settings, onOpenSettings = { tab = 4 }, top = top)
+                                TableScreen(settings = settings, onOpenSettings = { settingsAt(SettingsPage.DATES) }, top = top)
                             }
                             2 -> Column(Modifier.fillMaxSize().padding(top = top).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                                 com.anaskhan.jantri.ui.PageTitle("Moon")
                                 MoonScreen(
                                     settings = settings,
                                     onChange = { update(it) },
+                                    onOpenRules = { settingsAt(SettingsPage.DATES) },
                                 )
                             }
                             3 -> Column(Modifier.fillMaxSize().padding(top = top).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                                 DuasScreen()
                             }
-                            else -> Column(Modifier.fillMaxSize().padding(top = top).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-                                com.anaskhan.jantri.ui.PageTitle("Settings")
+                            else -> Column(Modifier.fillMaxSize().padding(top = top).verticalScroll(androidx.compose.runtime.key(page) { rememberScrollState() }).padding(horizontal = 16.dp)) {
                                 SettingsScreen(
                                     settings = settings,
                                     onChange = { update(it) },
+                                    page = page, onPage = { page = it },
                                     onRequestNotifications = {
                                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                             notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)

@@ -101,7 +101,7 @@ class ScreenshotTest {
             val at = androidx.compose.runtime.mutableStateOf(LocalDate.parse(day).atTime(0, 20))
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario -> scenario.onActivity { a ->
                 a.setContent { JantriTheme(dark = false) { Column(Modifier.padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
-                    HomeScreen(settings.copy(skyFromGround = ground), {}, {}, clock = { at.value })
+                    HomeScreen(settings.copy(skyFromGround = ground), {}, clock = { at.value })
                 } } }
                 val w = a.resources.displayMetrics.widthPixels; val h = a.resources.displayMetrics.heightPixels
                 val root: View = a.window.decorView; val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -143,7 +143,6 @@ class ScreenshotTest {
         HomeScreen(
             settings = settings,
             onOpenSettings = {},
-            onOpenTable = {},
             clock = { LocalDateTime.of(2026, 3, 4, 17, 52) },
             ticking = false,
         )
@@ -172,7 +171,7 @@ class ScreenshotTest {
     @Test
     @Config(qualifiers = "w411dp-h2700dp-xhdpi")
     fun homeWhole() = shoot("07-home-whole") {
-        HomeScreen(settings, {}, {}, clock = { LocalDateTime.of(2026, 12, 25, 21, 10) }, ticking = false)
+        HomeScreen(settings, {}, clock = { LocalDateTime.of(2026, 12, 25, 21, 10) }, ticking = false)
     }
 
     @Test
@@ -186,9 +185,9 @@ class ScreenshotTest {
         SettingsScreen(settings = settings, onChange = {}, onRequestNotifications = {})
     }
 
-    private fun sky(name: String, at: LocalDateTime, s: Settings = settings.copy(skyFromGround = true)) = shoot(name) { HomeScreen(s, {}, {}, clock = { at }, ticking = false) }
+    private fun sky(name: String, at: LocalDateTime, s: Settings = settings.copy(skyFromGround = true)) = shoot(name) { HomeScreen(s, {}, clock = { at }, ticking = false) }
 
-    private fun space(name: String, at: LocalDateTime, s: Settings = settings) = shoot(name, dark = true) { HomeScreen(s, {}, {}, clock = { at }, ticking = false) }
+    private fun space(name: String, at: LocalDateTime, s: Settings = settings) = shoot(name, dark = true) { HomeScreen(s, {}, clock = { at }, ticking = false) }
     @Test fun spaceDay() = space("20-space-noon", LocalDateTime.of(2026, 6, 20, 13, 0))
     @Test fun spaceNight() = space("21-space-night", LocalDateTime.of(2026, 12, 25, 23, 50))
     @Test fun spaceDusk() = space("22-space-dusk", LocalDateTime.of(2027, 2, 9, 18, 0))
@@ -211,17 +210,33 @@ class ScreenshotTest {
 
     // Every screen again in the other theme, so nothing stays dark in light or light in dark.
     @Test @Config(qualifiers = "w411dp-h2700dp-xhdpi")
-    fun homeWholeDark() = shoot("30-home-dark", dark = true) { HomeScreen(settings, {}, {}, clock = { LocalDateTime.of(2026, 12, 25, 17, 24) }, ticking = false) }
+    fun homeWholeDark() = shoot("30-home-dark", dark = true) { HomeScreen(settings, {}, clock = { LocalDateTime.of(2026, 12, 25, 17, 24) }, ticking = false) }
     @Test @Config(qualifiers = "w411dp-h4300dp-xhdpi")
     fun moonWholeDark() = shoot("31-moon-dark", dark = true) { MoonScreen(settings, eve) }
     @Test @Config(qualifiers = "w411dp-h1500dp-xhdpi")
     fun waitLight() = shoot("32-wait-light") { TableScreen(Settings(), {}, eve) }
     @Test @Config(qualifiers = "w411dp-h1500dp-xhdpi")
     fun waitDark() = shoot("33-wait-dark", dark = true) { TableScreen(Settings(), {}, eve) }
-    @Test fun spaceLight() = shoot("34-space-light") { HomeScreen(settings, {}, {}, clock = { LocalDateTime.of(2026, 12, 25, 10, 30) }, ticking = false) }
-    @Test fun skyDarkNight() = shoot("35-sky-dark", dark = true) { HomeScreen(settings.copy(skyFromGround = true), {}, {}, clock = { LocalDateTime.of(2026, 12, 25, 21, 40) }, ticking = false) }
-    @Test fun skyDarkDusk() = shoot("36-sky-dark-dusk", dark = true) { HomeScreen(settings.copy(skyFromGround = true), {}, {}, clock = { LocalDateTime.of(2027, 2, 9, 17, 50) }, ticking = false) }
+    @Test fun spaceLight() = shoot("34-space-light") { HomeScreen(settings, {}, clock = { LocalDateTime.of(2026, 12, 25, 10, 30) }, ticking = false) }
+    @Test fun skyDarkNight() = shoot("35-sky-dark", dark = true) { HomeScreen(settings.copy(skyFromGround = true), {}, clock = { LocalDateTime.of(2026, 12, 25, 21, 40) }, ticking = false) }
+    @Test fun skyDarkDusk() = shoot("36-sky-dark-dusk", dark = true) { HomeScreen(settings.copy(skyFromGround = true), {}, clock = { LocalDateTime.of(2027, 2, 9, 17, 50) }, ticking = false) }
 
     @Test fun printPage() = shoot("50-print") { com.anaskhan.jantri.ui.PrintScreen(settings, {}, today = LocalDate.of(2026, 12, 28)) }
     @Test fun printPageDark() = shoot("51-print-dark", dark = true) { com.anaskhan.jantri.ui.PrintScreen(settings, {}, today = LocalDate.of(2026, 12, 28)) }
+
+    // Every part of every page, long enough to see where each ends.
+    private fun part(name: String, dark: Boolean = false, content: @Composable () -> Unit) = shoot("p-$name", dark) { content() }
+    private val late = { LocalDateTime.of(2026, 12, 25, 21, 10) }
+    @Test @Config(qualifiers = "w411dp-h1500dp-xhdpi") fun partToday1() = part("today1") { HomeScreen(settings, {}, clock = late, ticking = false, first = 1) }
+    @Test @Config(qualifiers = "w411dp-h1500dp-xhdpi") fun partToday2() = part("today2", true) { HomeScreen(settings, {}, clock = late, ticking = false, first = 2) }
+    @Test @Config(qualifiers = "w411dp-h1500dp-xhdpi") fun partFast0() = part("fast0") { TableScreen(settings.copy(fadePast = true), {}, LocalDate.of(2026, 3, 1)) }
+    @Test @Config(qualifiers = "w411dp-h1500dp-xhdpi") fun partFast1() = part("fast1", true) { TableScreen(settings, {}, LocalDate.of(2026, 3, 13), first = 1) }
+    @Test @Config(qualifiers = "w411dp-h1500dp-xhdpi") fun partMoon0() = part("moon0") { MoonScreen(settings.copy(fadePast = true), eve) }
+    @Test @Config(qualifiers = "w411dp-h1500dp-xhdpi") fun partMoon1() = part("moon1", true) { MoonScreen(settings, eve, first = 1) }
+    @Test @Config(qualifiers = "w411dp-h1500dp-xhdpi") fun partMoon2() = part("moon2") { MoonScreen(settings.copy(fadePast = true), eve, first = 2) }
+    @Test @Config(qualifiers = "w411dp-h1500dp-xhdpi") fun partDuas1() = part("duas1", true) { DuasScreen(1) }
+    @Test @Config(qualifiers = "w411dp-h1500dp-xhdpi") fun partPrint() = part("print") { com.anaskhan.jantri.ui.PrintScreen(settings, {}, today = LocalDate.of(2026, 12, 28), first = 2) }
+    @Test @Config(qualifiers = "w411dp-h900dp-xhdpi") fun partMenu() = part("set", false) { SettingsScreen(settings, {}, {}) }
+    @Test @Config(qualifiers = "w411dp-h900dp-xhdpi") fun partMenuDark() = part("setdark", true) { SettingsScreen(settings, {}, {}) }
+    @Test @Config(qualifiers = "w411dp-h1500dp-xhdpi") fun partSettings() { for (p in com.anaskhan.jantri.ui.SettingsPage.entries) part("set-${p.name}", p.ordinal % 2 == 1) { SettingsScreen(settings, {}, {}, p) } }
 }

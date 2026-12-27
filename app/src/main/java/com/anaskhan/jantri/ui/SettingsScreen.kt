@@ -3,6 +3,26 @@ package com.anaskhan.jantri.ui
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Print
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -42,13 +62,36 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+private val shortDate = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 private val prettyDate = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH)
 
+/** The pages behind Settings, in the order people need them. */
+enum class SettingsPage(val title: String, val icon: ImageVector) {
+    PLACE("Place", Icons.Outlined.Place), TIMES("Prayer times", Icons.Outlined.Schedule), DATES("Islamic dates", Icons.Outlined.DarkMode),
+    ALERTS("Alerts and alarm", Icons.Outlined.NotificationsActive), LOOK("Look", Icons.Outlined.Palette), ABOUT("About", Icons.Outlined.Info),
+}
+
+/** What a page is set to now, so most questions are answered without opening it. */
+private fun summary(p: SettingsPage, s: Settings): String = when (p) {
+    SettingsPage.PLACE -> s.placeName
+    SettingsPage.TIMES -> "${s.method.label.substringBefore(" (")}, ${if (s.asr == AsrJuristic.HANAFI) "Hanafi" else "Shafi'i"} Asr"
+    SettingsPage.DATES -> "${s.monthRule.label}, Ramadan from ${Ramadan.monthOf(LocalDate.now(s.zone), s).start.format(shortDate)}"
+    SettingsPage.ALERTS -> {
+        val on = listOf(s.notifySehriLeadEnabled, s.notifySehriEndEnabled, s.notifyIftarLeadEnabled, s.notifyIftarEnabled).count { it } + s.prayerAlerts.size
+        (if (on == 0) "All off" else "$on on") + if (s.ringAsAlarm) ", ringing like an alarm" else ""
+    }
+    SettingsPage.LOOK -> listOf("Phone's theme", "Light", "Dark")[s.look.ordinal] + if (s.use24Hour) ", 24 hour clock" else ", 12 hour clock"
+    SettingsPage.ABOUT -> "How it works, and sources"
+}
+
+/** Settings is a short list; each line opens a page of its own. */
 @Composable
 fun SettingsScreen(
     settings: Settings,
     onChange: (Settings) -> Unit,
     onRequestNotifications: () -> Unit,
+    page: SettingsPage? = null,
+    onPage: (SettingsPage?) -> Unit = {},
 ) {
     val context = LocalContext.current
     var showCities by remember { mutableStateOf(false) }
@@ -58,18 +101,16 @@ fun SettingsScreen(
     var editLatLng by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxWidth()) {
-        SectionCard(title = "Appearance") {
-            Text("Theme", style = MaterialTheme.typography.bodyLarge)
-            Spacer(Modifier.height(8.dp))
-            Choice(listOf("Phone's setting", "Light", "Dark"), settings.look.ordinal, Modifier.fillMaxWidth()) {
-                onChange(settings.copy(look = com.anaskhan.jantri.core.Look.entries[it]))
+        PageTitle(page?.title ?: "Settings", if (page != null) ({ onPage(null) }) else null)
+        Spacer(Modifier.height(8.dp))
+        when (page) {
+            null -> {
+                SettingsPage.entries.forEach { p ->
+                    if (p == SettingsPage.ABOUT) PageRow(Icons.Outlined.Print, "Print a jantri", "Ramadan, any month or a whole year", LocalPrint.current)
+                    PageRow(p.icon, p.title, summary(p, settings)) { onPage(p) }
+                }
             }
-        }
-
-        SectionCard(title = "Printed jantri") {
-            SettingRow(title = "Make a calendar to print", description = "A4 or 12 × 18 inches, with mosque pictures and hadith", value = "Open", onClick = LocalPrint.current)
-        }
-
+            SettingsPage.PLACE -> {
         SectionCard(title = "Location") {
             SettingRow(
                 title = settings.placeName,
@@ -84,12 +125,14 @@ fun SettingsScreen(
                 onClick = { editLatLng = true },
             )
             val finder = rememberFinder { onChange(settings.at(context, it)) }
-            TextButton(enabled = !finder.looking, onClick = finder.start) { Text(if (finder.looking) "Finding you" else "Use my current location") }
+            TextButton(contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp), enabled = !finder.looking, onClick = finder.start) { Text(if (finder.looking) "Finding you" else "Use my current location") }
             finder.note?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
             }
         }
 
+            }
+            SettingsPage.TIMES -> {
         SectionCard(title = "Calculation method") {
             SettingRow(
                 title = settings.method.label,
@@ -108,7 +151,7 @@ fun SettingsScreen(
                 value = settings.highLatitudeRule.label.substringBefore(" ("),
                 onClick = { showHighLat = true },
             )
-            TextButton(onClick = { showMethods = true }) { Text("Why the angles differ") }
+            TextButton(contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp), onClick = { showMethods = true }) { Text("Why the angles differ") }
         }
 
         SectionCard(
@@ -126,9 +169,10 @@ fun SettingsScreen(
             Stepper("Asr", settings.adjAsr, { onChange(settings.copy(adjAsr = it)) })
             Stepper("Maghrib", settings.adjMaghrib, { onChange(settings.copy(adjMaghrib = it)) })
             Stepper("Isha", settings.adjIsha, { onChange(settings.copy(adjIsha = it)) })
-            ToggleRow("24 hour clock", null, settings.use24Hour) { onChange(settings.copy(use24Hour = it)) }
         }
 
+            }
+            SettingsPage.DATES -> {
         SectionCard(
             title = "Ramadan start",
             subtitle = "Worked out from the crescent over ${settings.placeName}. If your masjid announces another day, move it here.",
@@ -145,12 +189,16 @@ fun SettingsScreen(
                 suffix = if (offset == 1 || offset == -1) "day" else "days",
             )
             Text(
-                "Calculated: ${calculated.format(prettyDate)}. Every other month can be moved from the Moon tab.",
+                "Calculated: ${calculated.format(prettyDate)}. Move any other month under Moon, Dates.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
+        RulesCard(settings, onChange)
+            }
+            SettingsPage.ALERTS -> {
+        AlarmCard(settings, onChange, onRequestNotifications)
         SectionCard(title = "Fasting alerts") {
             ToggleRow("Sehri warning", "Before sehri ends", settings.notifySehriLeadEnabled) {
                 onChange(settings.copy(notifySehriLeadEnabled = it))
@@ -183,21 +231,35 @@ fun SettingsScreen(
             }
         }
 
-        AlarmCard(settings, onChange, onRequestNotifications)
-
-        SectionCard(title = "About") {
+            }
+            SettingsPage.LOOK -> {
+        SectionCard(title = "Theme") {
+            Choice(listOf("Phone's setting", "Light", "Dark"), settings.look.ordinal, Modifier.fillMaxWidth()) {
+                onChange(settings.copy(look = com.anaskhan.jantri.core.Look.entries[it]))
+            }
+        }
+        SectionCard(title = "Dates and times") {
+            ToggleRow("Grey out past dates", "In the Ramadan timetable and the list of months", settings.fadePast) { onChange(settings.copy(fadePast = it)) }
+            ToggleRow("24 hour clock", "18:30 instead of 6:30 PM", settings.use24Hour) { onChange(settings.copy(use24Hour = it)) }
+        }
+            }
+            SettingsPage.ABOUT -> {
+        SectionCard(title = "How the times are worked out") {
             Text(
                 "Jantri calculates sehri and iftar from the sun's position at your coordinates, the same way a printed timetable is prepared, and keeps the two controls that differ between mosques: the twilight angle and the safety margin. " +
                     "All calculation happens on the phone; nothing is sent anywhere.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(8.dp))
+        }
+        SectionCard(title = "Sources") {
             Text(
                 "City coordinates: GeoNames (CC BY 4.0). Earth and Moon photographs: NASA Earth Observatory Blue Marble and NASA's Scientific Visualization Studio (LRO). Moon positions: Astronomy Engine (MIT). Arabic lettering: based on DigitalKhatt IndoPak, © Amine Anane and Tarteel Inc. (SIL Open Font License 1.1). Azaan: recited by Aaqib Azeez, Wikimedia Commons (CC0). NASA does not endorse this app.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+            }
         }
         Spacer(Modifier.height(20.dp))
     }
@@ -375,4 +437,22 @@ private fun CoordinatesDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+/** One line of the list: a picture of what it holds, its name, and how it is set now. */
+@Composable
+private fun PageRow(icon: ImageVector, title: String, now: String, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme; val hair = scheme.outlineVariant
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).drawBehind { drawLine(hair, Offset(56.dp.toPx(), size.height), Offset(size.width, size.height), 1.dp.toPx()) }.padding(vertical = 15.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(40.dp).background(scheme.primaryContainer, Mihrab), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.padding(top = 6.dp).size(21.dp), tint = scheme.onPrimaryContainer) }
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(now, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant)
+    }
 }

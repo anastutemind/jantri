@@ -6,10 +6,12 @@ import androidx.test.core.app.ApplicationProvider
 import com.anaskhan.jantri.core.HijriCalendar
 import com.anaskhan.jantri.core.Settings
 import com.anaskhan.jantri.print.Ink
-import com.anaskhan.jantri.print.Join
 import com.anaskhan.jantri.print.PageArt
 import com.anaskhan.jantri.print.Paper
+import com.anaskhan.jantri.core.PrayerComputer
 import com.anaskhan.jantri.print.PrintData
+import com.anaskhan.jantri.print.SheetArt
+import com.anaskhan.jantri.print.SheetLook
 import com.anaskhan.jantri.print.PrintJob
 import com.anaskhan.jantri.print.PrintPage
 import kotlinx.coroutines.runBlocking
@@ -33,36 +35,34 @@ class PrintTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val s = Settings()
     private val out = File("build/print").apply { mkdirs() }
-    private fun page(m: Int, join: Join) = PrintPage(m, join) { art, c, scene, j, tall -> art.month(c, PrintData.month(YearMonth.of(2027, m), s), scene, j, tall) }
+    private fun page(m: Int, look: SheetLook, english: Boolean = false): PrintPage {
+        val sheet = if (english) PrintData.english(YearMonth.of(2027, m), s) else PrintData.islamic(1448, m, s)
+        return PrintPage(m) { art, c, scene, tall -> SheetArt(art).draw(c, sheet, scene, tall, look) }
+    }
 
-    @Test fun drawsEveryMonth() {
-        val ink = Ink(context); val art = PageArt(context, urdu = true)
-        PrintJob.shuffled(3).forEachIndexed { i, j ->
-            PrintJob.preview(context, page(i + 1, j), if (i % 3 == 2) Paper.A4 else Paper.WALL, art, ink, 900).compress(Bitmap.CompressFormat.PNG, 100, File(out, "m%02d.png".format(i + 1)).outputStream())
+    @Test fun drawsSheets() {
+        val ink = Ink(context); val art = PageArt(context)
+        fun save(name: String, p: PrintPage, paper: Paper) { PrintJob.preview(context, p, paper, art, ink, 1000).compress(Bitmap.CompressFormat.PNG, 100, File(out, "s-$name.png").outputStream()) }
+        for (l in SheetLook.entries) { save("${l.ordinal}-islamic", page(listOf(1, 8, 12)[l.ordinal], l), Paper.WALL); save("${l.ordinal}-english", page(listOf(5, 2, 3)[l.ordinal], l, true), if (l.ordinal == 1) Paper.A4 else Paper.WALL); save("${l.ordinal}-ramadan", page(9, l), Paper.WALL) }
+    }
+
+    @Test fun sheetsHoldTheAppsOwnTimesAndDates() {
+        for (m in 1..12) {
+            val i = PrintData.islamic(1448, m, s); val e = PrintData.english(YearMonth.of(2027, m), s)
+            assertTrue(i.rows.size in 29..30); assertEquals(YearMonth.of(2027, m).lengthOfMonth(), e.rows.size); assertEquals(m == 9, i.ramadan)
+            for (r in i.rows) assertTrue(HijriCalendar.label(r.date, s).startsWith("${r.number} ${HijriCalendar.names[m - 1]}"))
+            for (r in e.rows) { assertEquals(r.date.dayOfMonth, r.number); assertEquals(HijriCalendar.label(r.date, s).substringBefore(" "), r.beside.substringBefore(" ")) }
+            for (r in i.rows + e.rows) { val t = PrayerComputer.compute(r.date, s)
+                assertEquals(PrayerComputer.fmt(PrayerComputer.sehriEnd(t, s), false).substringBefore(" "), r.sehri); assertEquals(PrayerComputer.fmt(PrayerComputer.iftar(t, s), false).substringBefore(" "), r.iftar) }
         }
-    }
-
-    @Test fun everyDayOfAYearHasTheAppsOwnIslamicDate() {
-        for (m in 1..12) for (d in PrintData.month(YearMonth.of(2027, m), s).days.filter { it.inside }) {
-            assertEquals(HijriCalendar.label(d.date, s).substringBefore(" ").toInt(), d.hijri)
-            assertEquals(d.hijri == 1, d.starts > 0)
-            assertEquals(HijriCalendar.label(d.date.plusDays(1), s).startsWith("1 "), d.ends)
-        }
-    }
-
-    @Test fun ramadanTimetableIsTheWholeMonth() {
-        val r = PrintData.ramadan(LocalDate.of(2027, 1, 5), s)
-        assertTrue(r.rows.size in 29..30)
-        assertTrue(HijriCalendar.label(r.rows.first().date, s).startsWith("1 Ramadan")); assertTrue(HijriCalendar.label(r.rows.last().date.plusDays(1), s).startsWith("1 Shawwal"))
-    }
-
-    @Test fun shufflingUsesEveryStyleAndNeverTwiceRunning() {
-        for (seed in 0..20) { val l = PrintJob.shuffled(seed); assertEquals(Join.entries.toSet(), l.toSet()); assertTrue(l.zipWithNext().none { (a, b) -> a == b }); assertEquals(l, PrintJob.shuffled(seed)) }
+        // A night comes before its day: Shab-e-Barat, the 15th night, begins at the iftar of the 14th.
+        assertEquals("Shab-e-Barat", PrintData.islamic(1448, 8, s).rows[13].night); assertEquals("Ashura", PrintData.islamic(1448, 1, s).rows[9].feast)
+        assertEquals(listOf(20, 22, 24, 26, 28), PrintData.islamic(1448, 9, s).rows.filter { it.night != null }.map { it.number })
     }
 
     @Test fun pdfIsWellFormed() = runBlocking {
         val sink = ByteArrayOutputStream(); var last = 0f
-        PrintJob.write(context, sink, "Jantri 2027", Paper.A4, 3.0, listOf(page(1, Join.MIST), page(9, Join.TORN)), PageArt(context, true), dpi = 100) { assertTrue(it >= last); last = it }
+        PrintJob.write(context, sink, "Jantri 2027", Paper.A4, 3.0, listOf(page(1, SheetLook.CLASSIC), page(9, SheetLook.EMERALD), page(4, SheetLook.ARCHES, true)), PageArt(context), dpi = 100) { assertTrue(it >= last); last = it }
         assertEquals(1f, last); File(out, "two.pdf").writeBytes(sink.toByteArray())
     }
 
@@ -70,14 +70,6 @@ class PrintTest {
         val list = com.anaskhan.jantri.core.Cities.all(context)
         assertTrue(com.anaskhan.jantri.core.Cities.nameNear(list, 23.26, 77.41).startsWith("Bhopal"))
         assertEquals("0.00, -140.00", com.anaskhan.jantri.core.Cities.nameNear(list, 0.0, -140.0))
-    }
-
-    @Test fun drawsTheRamadanSheets() {
-        val ink = Ink(context); val art = PageArt(context, urdu = true); val r = PrintData.ramadan(LocalDate.of(2027, 1, 5), s)
-        for (l in com.anaskhan.jantri.print.FastLayout.entries) for (p in Paper.entries) {
-            val page = PrintPage(listOf(1, 9, 8)[l.ordinal], Join.MIST) { a, c, scene, _, tall -> com.anaskhan.jantri.print.RamadanArt(a).draw(c, r, scene, tall, l) }
-            PrintJob.preview(context, page, p, art, ink, 1200).compress(Bitmap.CompressFormat.PNG, 100, File(out, "r-${l.name}-${p.name}.png").outputStream())
-        }
     }
 
     @Test fun citiesAreFoundByOtherNamesAndAbroad() {
@@ -116,11 +108,12 @@ class PrintTest {
                 for (j in i + 1 until list.size) { val b = list[j]; val w = minOf(a.box.right, b.box.right) - maxOf(a.box.left, b.box.left); val h = minOf(a.box.bottom, b.box.bottom) - maxOf(a.box.top, b.box.top)
                     if (w > 0.5f && h > 0.5f) bad += "$where: '${a.text}' on '${b.text}' ${w.toInt()}x${h.toInt()}" } }
         }
-        for (urdu in listOf(true, false)) { val art = PageArt(context, urdu)
-            for (tall in listOf(1800f, 1697f)) {
-                for (n in 1..12) check("month $n urdu=$urdu $tall", art, tall) { art.month(it, PrintData.month(java.time.YearMonth.of(2027, n), s), scene, Join.MIST, tall) }
-                for (y in listOf(2027, 2028, 2030, 2033)) for (l in com.anaskhan.jantri.print.FastLayout.entries) check("ramadan $y $l $tall", art, tall) { com.anaskhan.jantri.print.RamadanArt(art).draw(it, PrintData.ramadan(LocalDate.of(y, 1, 5).minusDays(if (y > 2029) 60 else 0), s), scene, tall, l) }
-            } }
+        val art = PageArt(context)
+        for (tall in listOf(1800f, 1697f)) for (l in SheetLook.entries) {
+            for (n in 1..12) { check("${l.label} islamic $n $tall", art, tall) { SheetArt(art).draw(it, PrintData.islamic(1448, n, s), scene, tall, l) }; check("${l.label} english $n $tall", art, tall) { SheetArt(art).draw(it, PrintData.english(YearMonth.of(2027, n), s), scene, tall, l) } }
+            // Ramadan beginning on other weekdays, and the longest names a place can have.
+            for (y in listOf(1449, 1450, 1452, 1455)) check("${l.label} ramadan $y $tall", art, tall) { SheetArt(art).draw(it, PrintData.islamic(y, 9, s.copy(placeName = "Thiruvananthapuram, Kerala")), scene, tall, l) }
+        }
         File(out, "touch.txt").writeText(bad.joinToString("\n")); assertTrue("${bad.size} touch, first: ${bad.take(6)}", bad.isEmpty())
     }
 }

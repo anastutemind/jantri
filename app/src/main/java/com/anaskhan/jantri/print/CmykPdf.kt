@@ -6,6 +6,9 @@ import java.util.Locale
 /** A sheet in millimetres; [bleed] is the extra on every side that the printer cuts away. */
 data class Sheet(val width: Double, val height: Double, val bleed: Double)
 
+/** A picture on a page: [top] and [tall] are parts of the page's height, from its upper edge. */
+class Laid(val jpeg: ByteArray, val photo: Boolean, val width: Int, val height: Int, val top: Double, val tall: Double)
+
 /** A PDF of full-page CMYK pictures at their true printed size, marked with the press their colours were made for. */
 class CmykPdf(private val sink: OutputStream, private val sheet: Sheet, private val title: String) {
     private var at = 0L
@@ -32,13 +35,13 @@ class CmykPdf(private val sink: OutputStream, private val sheet: Sheet, private 
         profile = make("<< /N 4 /Alternate /DeviceCMYK /Length ${icc.size} >>", icc)
     }
 
-    fun page(jpeg: ByteArray, width: Int, height: Int) {
+    fun page(laid: List<Laid>) {
         val k = 72 / 25.4; val b = sheet.bleed * k; val w = (sheet.width + sheet.bleed * 2) * k; val h = (sheet.height + sheet.bleed * 2) * k
-        val image = make("<< /Type /XObject /Subtype /Image /Width $width /Height $height /ColorSpace [/ICCBased $profile 0 R] /BitsPerComponent 8 /Filter /DCTDecode /DecodeParms << /ColorTransform 0 >> /Length ${jpeg.size} >>", jpeg)
-        val draw = "q ${n(w)} 0 0 ${n(h)} 0 0 cm /P Do Q".toByteArray()
+        val images = laid.map { l -> make("<< /Type /XObject /Subtype /Image /Width ${l.width} /Height ${l.height} /ColorSpace [/ICCBased $profile 0 R] /BitsPerComponent 8 /Filter /DCTDecode /DecodeParms << /ColorTransform ${if (l.photo) 1 else 0} >> /Length ${l.jpeg.size} >>", l.jpeg) }
+        val draw = laid.mapIndexed { i, l -> "q ${n(w)} 0 0 ${n(h * l.tall)} 0 ${n(h * (1 - l.top - l.tall))} cm /P$i Do Q" }.joinToString("\n").toByteArray()
         val content = make("<< /Length ${draw.size} >>", draw)
         val all = "[0 0 ${n(w)} ${n(h)}]"; val trim = "[${n(b)} ${n(b)} ${n(w - b)} ${n(h - b)}]"
-        pages += make("<< /Type /Page /Parent 2 0 R /MediaBox $all /BleedBox $all /TrimBox $trim /Resources << /XObject << /P $image 0 R >> >> /Contents $content 0 R >>")
+        pages += make("<< /Type /Page /Parent 2 0 R /MediaBox $all /BleedBox $all /TrimBox $trim /Resources << /XObject << ${images.withIndex().joinToString(" ") { (i, o) -> "/P$i $o 0 R" }} >> >> /Contents $content 0 R >>")
     }
 
     fun end() {

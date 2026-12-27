@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -54,7 +55,7 @@ private val rowDate = DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ENGL
 
 /** The printed sheet, rebuilt for the real sighting date and for this exact location. */
 @Composable
-fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: LocalDate? = null, top: androidx.compose.ui.unit.Dp = 0.dp) {
+fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: LocalDate? = null, top: androidx.compose.ui.unit.Dp = 0.dp, first: Int = 0) {
     val context = LocalContext.current
     val today = todayOverride ?: LocalDate.now(settings.zone)
     val month = Ramadan.monthOf(today, settings)
@@ -70,6 +71,7 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
     val nowIn = todayDay?.let { Ashras.of(it) }
     var open by rememberSaveable(month.year) { mutableIntStateOf(nowIn?.number ?: 1) }
 
+    var part by rememberSaveable { mutableIntStateOf(first) }
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     Box {
     LazyColumn(Modifier.fillMaxWidth(), state = list) {
@@ -105,11 +107,17 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
                         context.startActivity(Intent.createChooser(send, "Share timetable"))
                     }) { Text("Share") }
                 }
+                Choice(listOf("Timetable", "The three ashras"), part, Modifier.fillMaxWidth()) { part = it }
             }
         }
-        Ashras.all.forEach { ashra ->
+        if (part == 1) Ashras.all.forEach { ashra ->
+            item(key = "about${ashra.number}") { AshraCard(ashra, month.start, open == ashra.number, nowIn == ashra, speaker) { open = if (open == ashra.number) 0 else ashra.number } }
+        } else Ashras.all.forEach { ashra ->
             item(key = "ashra${ashra.number}") {
-                AshraCard(ashra, month.start, open == ashra.number, nowIn == ashra, speaker) { open = if (open == ashra.number) 0 else ashra.number }
+                Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
+                    Text(ashra.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    Text("Days ${ashra.days.first} to ${ashra.days.last}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -124,10 +132,11 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
                 }
             }
             items(days.filter { it.first in ashra.days }, key = { it.first }) { (dayNo, date, times) ->
-                val isToday = todayDay == dayNo; val hair = MaterialTheme.colorScheme.outlineVariant
+                val isToday = todayDay == dayNo; val over = settings.fadePast && date.isBefore(today); val hair = MaterialTheme.colorScheme.outlineVariant
                 Row(
                     Modifier
                         .fillMaxWidth()
+                        .alpha(if (over) 0.42f else 1f)
                         .drawBehind { if (!isToday) drawLine(hair, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
                         .clip(RoundedCornerShape(8.dp))
                         .background(if (isToday) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
@@ -164,7 +173,7 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
                         Text(
                             PrayerComputer.fmt(PrayerComputer.sehriEnd(times, settings), settings.use24Hour),
                             style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = if (over) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
                         )
                     }
                     FastBar(PrayerComputer.sehriEnd(times, settings), PrayerComputer.iftar(times, settings), reach, if (isToday) 1f else 0.5f, Modifier.weight(1f))
@@ -172,14 +181,14 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
                         Text(
                             PrayerComputer.fmt(PrayerComputer.iftar(times, settings), settings.use24Hour),
                             style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.secondary,
+                            color = if (over) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.secondary,
                         )
                     }
                 }
             }
         }
         item(key = "note") {
-            SectionCard(title = "About the three ashras") {
+            if (part == 1) SectionCard(title = "About the three ashras") {
                 Text(Ashras.HONEST, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(20.dp))
