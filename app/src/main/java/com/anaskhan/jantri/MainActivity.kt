@@ -64,10 +64,25 @@ private val tabs = listOf(
 
 class MainActivity : ComponentActivity() {
 
+    /** Lets one of this app's widgets be chosen, and asks the home screen to take it. */
+    private fun offerWidget() {
+        val widgets = getSystemService(android.appwidget.AppWidgetManager::class.java)
+        val all = widgets.getInstalledProvidersForPackage(packageName, null)
+        fun byHand() = android.widget.Toast.makeText(this, "Hold an empty part of the home screen, then choose Widgets", android.widget.Toast.LENGTH_LONG).show()
+        if (!widgets.isRequestPinAppWidgetSupported || all.isEmpty()) return byHand()
+        val look = if (!com.anaskhan.jantri.notify.WidgetArt(this, Store(this).load()).dark) android.R.style.Theme_DeviceDefault_Light_Dialog_Alert else android.R.style.Theme_DeviceDefault_Dialog_Alert
+        android.app.AlertDialog.Builder(this, look).setTitle("Add a widget").setItems(all.map { it.loadLabel(packageManager) }.toTypedArray()) { _, i ->
+            if (!runCatching { widgets.requestPinAppWidget(all[i].provider, null, null) }.getOrDefault(false)) byHand()
+        }.setNegativeButton("Cancel", null).show()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val store = Store(this)
+        // What was chosen by a long press on the app's icon.
+        val go = if (savedInstanceState == null) intent.getStringExtra("go") else null
+        if (go == "widget") offerWidget()
         setContent {
             var settings by remember { mutableStateOf(store.load()) }
             val dark = when (settings.look) {
@@ -84,8 +99,8 @@ class MainActivity : ComponentActivity() {
             JantriTheme(dark) { androidx.compose.runtime.CompositionLocalProvider(com.anaskhan.jantri.ui.LocalFlip provides {
                 settings = settings.copy(look = if (dark) Look.LIGHT else Look.DARK); store.save(settings)
             }) {
-                var tab by rememberSaveable { mutableIntStateOf(0) }
-                var printing by rememberSaveable { mutableStateOf(false) }
+                var tab by rememberSaveable { mutableIntStateOf(when (go) { "ramadan" -> 1; "duas" -> 3; else -> 0 }) }
+                var printing by rememberSaveable { mutableStateOf(go == "print") }
                 androidx.compose.runtime.CompositionLocalProvider(com.anaskhan.jantri.ui.LocalPrint provides { printing = true }) {
                 // Each tab keeps its place on the page, and Back leads to Today before it leaves the app.
                 val places = rememberSaveableStateHolder()

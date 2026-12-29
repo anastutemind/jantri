@@ -52,7 +52,7 @@ abstract class PictureWidget : AppWidgetProvider() {
 
     companion object {
         private val worker = Executors.newSingleThreadExecutor()
-        private val all get() = listOf(TodayWidget(), PrayersWidget(), MoonWidget())
+        private val all get() = listOf(TodayWidget(), PrayersWidget(), MoonWidget(), NextWidget(), WeekWidget(), RamadanWidget())
 
         fun refresh(context: Context, s: Settings) {
             val manager = AppWidgetManager.getInstance(context) ?: return
@@ -87,5 +87,26 @@ class MoonWidget : PictureWidget() {
     override fun views(context: Context, s: Settings, w: Int, h: Int): RemoteViews {
         val at = LocalDateTime.now(s.zone); val t = WidgetWords.of(s, at)
         return picture(context, WidgetArt(context, s).moon(w, h, at, t), "The moon tonight. ${t.date}. ${t.ramadan}.")
+    }
+}
+
+class NextWidget : PictureWidget() {
+    override fun views(context: Context, s: Settings, w: Int, h: Int): RemoteViews {
+        val t = WidgetWords.of(s, LocalDateTime.now(s.zone)); val (name, time) = t.prayers[t.next]
+        return picture(context, WidgetArt(context, s).next(w, h, t), "Next prayer: $name at $time. ${t.date}.")
+    }
+}
+
+class WeekWidget : PictureWidget() {
+    override fun views(context: Context, s: Settings, w: Int, h: Int): RemoteViews {
+        val days = WidgetWords.week(s, LocalDateTime.now(s.zone))
+        return picture(context, WidgetArt(context, s).week(w, h, days), days.joinToString(". ") { "${it.day} ${it.date}: sehri ends ${it.sehri}, iftar ${it.iftar}" })
+    }
+}
+
+class RamadanWidget : PictureWidget() {
+    override fun views(context: Context, s: Settings, w: Int, h: Int): RemoteViews {
+        val r = WidgetWords.countdown(s, LocalDateTime.now(s.zone))
+        return picture(context, WidgetArt(context, s).ramadan(w, h, r), "${r.top} ${r.big} ${r.under}. ${r.foot}.")
     }
 }

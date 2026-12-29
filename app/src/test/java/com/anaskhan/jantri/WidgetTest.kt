@@ -46,11 +46,24 @@ class WidgetTest {
         assertEquals(4, WidgetWords.of(s, at(t.isha - 1)).next); assertEquals(0, WidgetWords.of(s, at(t.isha)).next)
     }
 
+    @Test fun `the countdown reaches one and then counts the fasts`() {
+        val start = (0L..400L).map { day.plusDays(it) }.first { WidgetWords.countdown(s, it.atTime(12, 0)).under == "first day" }
+        assertEquals("1 day to go", WidgetWords.countdown(s, start.minusDays(1).atTime(12, 0)).let { "${it.big} ${it.under}" })
+        assertEquals("2 day of Ramadan", WidgetWords.countdown(s, start.plusDays(1).atTime(12, 0)).let { "${it.big} ${it.under}" })
+    }
+
+    @Test fun `the week moves on after iftar`() {
+        val iftar = PrayerComputer.iftar(PrayerComputer.compute(day, s), s)
+        assertEquals("27 Dec", WidgetWords.week(s, at(iftar - 1))[0].date); assertEquals("28 Dec", WidgetWords.week(s, at(iftar))[0].date); assertEquals(7, WidgetWords.week(s, at(iftar)).size)
+    }
+
     @Test fun pictures() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         for ((n, m) in listOf("dawn" to 400, "noon" to 760, "dusk" to 1052, "night" to 1300)) save("today-$n", WidgetArt(app, s).today(340, 170, at(m), WidgetWords.of(s, at(m))))
         save("today-small", WidgetArt(app, s).today(300, 90, at(760), WidgetWords.of(s, at(760))))
         for (look in listOf(Look.LIGHT, Look.DARK)) { val v = s.copy(look = look); save("prayers-tall-$look", WidgetArt(app, v).prayers(340, 220, WidgetWords.of(v, at(900)))); save("prayers-$look", WidgetArt(app, v).prayers(340, 120, WidgetWords.of(v, at(900)))) }
+        for (look in listOf(Look.LIGHT, Look.DARK)) { val v = s.copy(look = look); val days = WidgetWords.week(v, at(900)); save("week-$look", WidgetArt(app, v).week(340, 200, days)); save("week-low-$look", WidgetArt(app, v).week(300, 110, days)) }
+        save("next", WidgetArt(app, s).next(165, 170, WidgetWords.of(s, at(900)))); save("ramadan", WidgetArt(app, s).ramadan(165, 170, WidgetWords.countdown(s, at(900))))
         save("moon", WidgetArt(app, s).moon(165, 170, at(1300), WidgetWords.of(s, at(1300))))
     }
 

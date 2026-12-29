@@ -5,6 +5,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.DashPathEffect
+import android.graphics.Paint
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -27,6 +29,9 @@ enum class Paper(val label: String, val note: String, val width: Double, val hei
     A4("A4", "21 × 29.7 cm", 210.0, 297.0), WALL("Wall", "12 × 18 inches", 304.8, 457.2);
 
     val tall get() = (PageArt.WIDE * height / width).toFloat()
+
+    /** The sheet with [edge] millimetres more on every side, as people say it: "21.6 × 30.3 cm". */
+    fun size(edge: Double) = listOf(width, height).joinToString(" × ") { java.math.BigDecimal((it + edge * 2) / 10).setScale(1, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString() } + " cm"
 }
 
 /** One page: its picture, 1 to 12, and what is on it. */
@@ -49,12 +54,23 @@ object PrintJob {
         return Scene(b, PageArt.strongest(b), focus[(n - 1).mod(12)], eye[(n - 1).mod(12)])
     }
 
-    /** A page as its inks will look on paper. */
-    fun preview(context: Context, page: PrintPage, paper: Paper, art: PageArt, ink: Ink, width: Int): Bitmap {
-        val b = Bitmap.createBitmap(width, (width * paper.height / paper.width).roundToInt(), Bitmap.Config.ARGB_8888); val c = Canvas(b)
-        val k = width / PageArt.WIDE; c.scale(k, k)
-        page.draw(art, c, scene(context, page.scene, true), paper.tall)
+    private fun markEdge(c: Canvas, b: Bitmap, d: Float) {
+        val w = b.width.toFloat(); val h = b.height.toFloat(); val line = w / 300
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x4DD6243C }
+        c.drawRect(0f, 0f, w, d, p); c.drawRect(0f, h - d, w, h, p); c.drawRect(0f, d, d, h - d, p); c.drawRect(w - d, d, w, h - d, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = line; p.color = 0xFFFFFFFF.toInt(); c.drawRect(d, d, w - d, h - d, p)
+        p.pathEffect = DashPathEffect(floatArrayOf(line * 5, line * 4), 0f); p.color = 0xFFB8202F.toInt(); c.drawRect(d, d, w - d, h - d, p)
+    }
+
+    /** A page as its inks will look on paper. With an [edge], the part that is cut away lies under a red veil outside a dashed line. */
+    fun preview(context: Context, page: PrintPage, paper: Paper, art: PageArt, ink: Ink, width: Int, edge: Double = 0.0): Bitmap {
+        val b = Bitmap.createBitmap(width, (width * (paper.height + edge * 2) / (paper.width + edge * 2)).roundToInt(), Bitmap.Config.ARGB_8888); val c = Canvas(b)
+        // Grown just as the file is.
+        val k = max(width / PageArt.WIDE, b.height / paper.tall)
+        c.save(); c.translate((width - PageArt.WIDE * k) / 2, (b.height - paper.tall * k) / 2); c.scale(k, k)
+        page.draw(art, c, scene(context, page.scene, true), paper.tall); c.restore()
         val px = IntArray(b.width * b.height); b.getPixels(px, 0, b.width, 0, 0, b.width, b.height); ink.showAsPrinted(px); b.setPixels(px, 0, b.width, 0, 0, b.width, b.height)
+        if (edge > 0) markEdge(c, b, (edge / (paper.width + edge * 2) * width).toFloat())
         return b
     }
 
