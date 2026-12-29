@@ -60,6 +60,17 @@ class PrintTest {
         assertEquals(listOf(20, 22, 24, 26, 28), PrintData.islamic(1448, 9, s).rows.filter { it.night != null }.map { it.number })
     }
 
+    @Test fun thePreviewShowsTheExtraEdge() {
+        assertEquals(listOf("21 × 29.7 cm", "21.6 × 30.3 cm"), listOf(0.0, 3.0).map { Paper.A4.size(it) })
+        val ink = Ink(context); val art = PageArt(context); val p = page(1, SheetLook.CLASSIC)
+        val (plain, edged) = listOf(0.0, 3.0).map { PrintJob.preview(context, p, Paper.A4, art, ink, 1080, it) }
+        assertEquals(303.0 / 216, edged.height / 1080.0, 0.001); assertEquals(297.0 / 210, plain.height / 1080.0, 0.001)
+        // 3 of 216 mm is 15 of 1080 dots: red outside the line, untouched inside it.
+        val y = edged.height - 60; fun red(x: Int) = edged.getPixel(x, y).let { (it shr 16 and 255) - (it shr 8 and 255) }
+        assertTrue(red(5) > 30); assertTrue(red(24) < 30)
+        edged.compress(Bitmap.CompressFormat.PNG, 100, File(out, "edge.png").outputStream())
+    }
+
     @Test fun pdfIsWellFormed() = runBlocking {
         val sink = ByteArrayOutputStream(); var last = 0f
         PrintJob.write(context, sink, "Jantri 2027", Paper.A4, 3.0, listOf(page(1, SheetLook.CLASSIC), page(9, SheetLook.EMERALD), page(4, SheetLook.ARCHES, true)), PageArt(context), dpi = 100) { assertTrue(it >= last); last = it }

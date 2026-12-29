@@ -117,6 +117,7 @@ fun PrintScreen(settings: Settings, onClose: () -> Unit, top: Dp = 0.dp, today: 
     var picture by rememberSaveable { mutableIntStateOf(0) }
     var bleed by rememberSaveable { mutableStateOf(false) }
 
+    val edge = if (bleed) 3.0 else 0.0
     val paper = Paper.entries[paperAt]; val fast = what == 0; val whole = what == 2
     val y = if (fast) fastYear else if (english) year else hijriYear; val m = if (fast) 9 else if (english) month else hijriMonth; val inEnglish = english && !fast
     fun page(m: Int): PrintPage {
@@ -139,8 +140,8 @@ fun PrintScreen(settings: Settings, onClose: () -> Unit, top: Dp = 0.dp, today: 
         if (!fast) { Spacer(Modifier.height(8.dp)); Choice(listOf("Islamic months", "English months"), if (english) 1 else 0, Modifier.fillMaxWidth()) { english = it == 1 } }
         Spacer(Modifier.height(12.dp))
         Turner("$name $y", if (fast) "Ramadan before" else "Previous month", if (fast) "Next Ramadan" else "Next month", if (inEnglish) y > 1940 else y > 1360, if (inEnglish) y < 2075 else y < 1500) { turn(it) }
-        Preview(context, page(m), paper, listOf(inEnglish, y, m, settings, paper, look, picture))
-        Text("Colours are shown as they print.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 10.dp))
+        Preview(context, page(m), paper, edge, listOf(inEnglish, y, m, settings, paper, look, picture, edge))
+        Text(if (bleed) "Colours are shown as they print. The print shop cuts along the dashed line." else "Colours are shown as they print.", textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 10.dp))
 
         SectionCard(title = "Style") {
             Choice(SheetLook.entries.map { it.label } + if (fast) emptyList() else listOf("Mixed"), if (fast && look == 3) 0 else look, Modifier.fillMaxWidth()) { look = it }
@@ -157,7 +158,7 @@ fun PrintScreen(settings: Settings, onClose: () -> Unit, top: Dp = 0.dp, today: 
                     IconButton(onClick = { if (english) year++ else hijriYear++ }, enabled = if (english) y < 2075 else y < 1500) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Year after") }
                 }
             })
-            ToggleRow("Extra edge for a print shop", "Adds 3 mm on every side, to be cut away", bleed) { bleed = it }
+            ToggleRow("Extra edge for a print shop", if (bleed) "The PDF is ${paper.size(edge)}. They cut it to ${paper.size(0.0)} along the dashed line in the preview." else "Adds 3 mm on every side, to be cut away", bleed) { bleed = it }
         }
 
         val making = Saving.done >= 0
@@ -168,7 +169,7 @@ fun PrintScreen(settings: Settings, onClose: () -> Unit, top: Dp = 0.dp, today: 
             }
         } else Button(onClick = {
             val pages = if (whole) (1..12).map { page(it) } else listOf(page(m)); val file = if (whole) "Jantri $y" else "Jantri $name $y"
-            Saving.start(context, "$file ${paper.label}.pdf", paper, if (bleed) 3.0 else 0.0, pages)
+            Saving.start(context, "$file ${paper.label}.pdf", paper, edge, pages)
         }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text(if (whole) "Save all twelve months as a PDF" else "Save as a PDF") }
         Saving.problem?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
         Saving.saved?.let { uri ->
@@ -192,13 +193,13 @@ private fun Turner(text: String, before: String, after: String, back: Boolean = 
 }
 
 @Composable
-private fun Preview(context: Context, page: PrintPage, paper: Paper, key: List<Any>) {
+private fun Preview(context: Context, page: PrintPage, paper: Paper, edge: Double, key: List<Any>) {
     val ink = remember { Ink(context) }
     val picture by produceState<Bitmap?>(null, key) {
-        value = withContext(Dispatchers.Default) { PrintJob.preview(context, page, paper, PageArt(context), ink, 900) }
+        value = withContext(Dispatchers.Default) { PrintJob.preview(context, page, paper, PageArt(context), ink, 900, edge) }
     }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Box(Modifier.width(300.dp).aspectRatio((paper.width / paper.height).toFloat()).shadow(6.dp).background(androidx.compose.ui.graphics.Color.White), contentAlignment = Alignment.Center) {
+        Box(Modifier.width(300.dp).aspectRatio(((paper.width + edge * 2) / (paper.height + edge * 2)).toFloat()).shadow(6.dp).background(androidx.compose.ui.graphics.Color.White), contentAlignment = Alignment.Center) {
             picture?.let { Image(it.asImageBitmap(), "The printed page", Modifier.fillMaxSize()) } ?: CircularProgressIndicator()
         }
     }
