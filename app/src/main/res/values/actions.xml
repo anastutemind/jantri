@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="action_paper">#E3F1EB</color>
+    <string name="action_ramadan">Ramadan table</string>
+    <string name="action_ramadan_long">Sehri and iftar in Ramadan</string>
+    <string name="action_duas">Duas</string>
+    <string name="action_duas_long">Duas</string>
+    <string name="action_print">Print</string>
+    <string name="action_print_long">Print a month or a year</string>
+    <string name="action_widget">Add widget</string>
+    <string name="action_widget_long">Add a widget to the home screen</string>
+</resources>

@@ -29,6 +29,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
 
         <activity
@@ -75,6 +76,42 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/moon_widget" />
+        </receiver>
+
+        <receiver
+            android:name=".notify.NextWidget"
+            android:exported="false"
+            android:label="Next prayer">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/next_widget" />
+        </receiver>
+
+        <receiver
+            android:name=".notify.WeekWidget"
+            android:exported="false"
+            android:label="Sehri and iftar this week">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/week_widget" />
+        </receiver>
+
+        <receiver
+            android:name=".notify.RamadanWidget"
+            android:exported="false"
+            android:label="Countdown to Ramadan">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/ramadan_widget" />
         </receiver>
 
         <provider

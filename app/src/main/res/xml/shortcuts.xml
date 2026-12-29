@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a long press on the app's icon offers. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="ramadan"
+        android:enabled="true"
+        android:icon="@drawable/action_ramadan"
+        android:shortcutShortLabel="@string/action_ramadan"
+        android:shortcutLongLabel="@string/action_ramadan_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.anaskhan.jantri"
+            android:targetClass="com.anaskhan.jantri.MainActivity">
+            <extra android:name="go" android:value="ramadan" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="duas"
+        android:enabled="true"
+        android:icon="@drawable/action_duas"
+        android:shortcutShortLabel="@string/action_duas"
+        android:shortcutLongLabel="@string/action_duas_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.anaskhan.jantri"
+            android:targetClass="com.anaskhan.jantri.MainActivity">
+            <extra android:name="go" android:value="duas" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="print"
+        android:enabled="true"
+        android:icon="@drawable/action_print"
+        android:shortcutShortLabel="@string/action_print"
+        android:shortcutLongLabel="@string/action_print_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.anaskhan.jantri"
+            android:targetClass="com.anaskhan.jantri.MainActivity">
+            <extra android:name="go" android:value="print" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="widget"
+        android:enabled="true"
+        android:icon="@drawable/action_widget"
+        android:shortcutShortLabel="@string/action_widget"
+        android:shortcutLongLabel="@string/action_widget_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.anaskhan.jantri"
+            android:targetClass="com.anaskhan.jantri.MainActivity">
+            <extra android:name="go" android:value="widget" />
+        </intent>
+    </shortcut>
+</shortcuts>

@@ -22,7 +22,9 @@ import com.anaskhan.jantri.ui.MoonRender
 import com.anaskhan.jantri.ui.SkyRender
 import java.time.LocalDateTime
 import java.time.ZonedDateTime
+import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 /** What a widget says at one moment: worked out apart from how it is drawn. */
 data class WidgetWords(
@@ -54,6 +56,26 @@ data class WidgetWords(
                 HijriCalendar.label(HijriCalendar.dayAt(at, s), s), s.placeName, first.first, PrayerComputer.at(first.second, first.third, s.zone), time(first.third),
                 second.first, second.second, sehri, iftar, now, times, if (coming < 0) 0 else coming, ramadan(s, at),
             )
+        }
+
+        class Fast(val day: String, val date: String, val sehri: String, val iftar: String)
+        /** Today, or tomorrow once today's iftar has passed, and the six days after it. */
+        fun week(s: Settings, at: LocalDateTime): List<Fast> {
+            val today = at.toLocalDate(); val over = at.hour * 60 + at.minute >= PrayerComputer.iftar(PrayerComputer.compute(today, s), s)
+            return (0L..6L).map { n ->
+                val d = today.plusDays(if (over) n + 1 else n); val t = PrayerComputer.compute(d, s)
+                Fast(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH), "${d.dayOfMonth} ${d.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)}", PrayerComputer.fmt(PrayerComputer.sehriEnd(t, s), s.use24Hour), PrayerComputer.fmt(PrayerComputer.iftar(t, s), s.use24Hour))
+            }
+        }
+
+        class Count(val top: String, val big: String, val under: String, val foot: String)
+        fun countdown(s: Settings, at: LocalDateTime): Count {
+            val today = at.toLocalDate(); val running = HijriCalendar.dayAt(at, s); val (year, month) = HijriCalendar.current(s, running); val here = HijriCalendar.start(year, month, s)
+            val day = ChronoUnit.DAYS.between(here, running).toInt() + 1
+            fun long(d: java.time.LocalDate) = "${d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)}, ${d.dayOfMonth} ${d.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)}"
+            if (month == 9 && !(day == 1 && running != today)) return Count("Ramadan", "$day", if (day == 1) "first day" else "day of Ramadan", HijriCalendar.label(running, s))
+            val start = if (month == 9) here else HijriCalendar.start(if (month > 9) year + 1 else year, 9, s); val away = ChronoUnit.DAYS.between(today, start)
+            return Count("Ramadan", if (away == 1L) "1" else "$away", if (away == 1L) "day to go" else "days to go", "Expected ${long(start)}")
         }
 
         private fun ramadan(s: Settings, at: LocalDateTime): String {
@@ -158,6 +180,40 @@ class WidgetArt(private val context: Context, private val s: Settings) {
             say(name, x, mid - 5, 13.5f, if (on) onMark else soft, align = Paint.Align.CENTER, max = cell - 10)
             say(time, x, mid + 15, 17f, if (on) onMark else ink, true, Paint.Align.CENTER, cell - 10)
         }
+    }
+
+    /** The next prayer, large enough to read at a glance. */
+    fun next(w: Int, h: Int, t: WidgetWords): Bitmap = card(w, h) {
+        val W = w.toFloat(); val H = h.toFloat(); val (name, time) = t.prayers[t.next]; val soft = 0xFFD3E6DD.toInt(); val mid = W / 2; val size = minOf(38f, H * 0.23f)
+        drawRect(0f, 0f, W, H, Paint().apply { shader = LinearGradient(0f, 0f, W * 0.3f, H, 0xFF0F6650.toInt(), 0xFF073A2E.toInt(), Shader.TileMode.CLAMP) })
+        say("Next prayer", mid, 27f, 14f, soft, align = Paint.Align.CENTER, max = W - 24)
+        say(name, mid, H / 2 + 1, size, Color.WHITE, true, Paint.Align.CENTER, W - 24)
+        say(time, mid, H / 2 + size * 0.86f, size * 0.74f, GOLD, true, Paint.Align.CENTER, W - 24)
+        say(t.date, mid, H - 14, 13.5f, soft, align = Paint.Align.CENTER, max = W - 24)
+    }
+
+    /** The coming days' fasts in rows, as many as there is room for. */
+    fun week(w: Int, h: Int, days: List<WidgetWords.Companion.Fast>): Bitmap = card(w, h) {
+        val W = w.toFloat(); val H = h.toFloat(); val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        val paper = if (dark) 0xFF11181B.toInt() else 0xFFF9FBF8.toInt(); val ink = if (dark) 0xFFE6EBE8.toInt() else 0xFF14211C.toInt(); val soft = if (dark) 0xFFA9B7B5.toInt() else 0xFF55635C.toInt(); val rule = if (dark) 0xFF36454A.toInt() else 0xFFC9D3CC.toInt()
+        drawColor(paper); val top = 33f; val b = W * 0.68f; val c = W - 18
+        say("Sehri ends", b, 23f, 13f, soft, align = Paint.Align.RIGHT); say("Iftar", c, 23f, 13f, soft, align = Paint.Align.RIGHT)
+        val shown = days.take(((H - top - 6) / 21).toInt().coerceIn(1, 7)); val row = (H - top - 6) / shown.size; val size = minOf(17f, row * 0.64f)
+        shown.forEachIndexed { i, d ->
+            val y = top + row * i; val base = y + row / 2 + size * 0.34f; fill.color = rule; drawRect(18f, y - 0.4f, W - 18, y + 0.4f, fill)
+            say(d.day, 18f, base, size, ink, i == 0); say(d.date, 18 + size * 2.5f, base, size * 0.9f, soft, max = W * 0.22f)
+            say(d.sehri, b, base, size, ink, true, Paint.Align.RIGHT); say(d.iftar, c, base, size, ink, true, Paint.Align.RIGHT)
+        }
+    }
+
+    fun ramadan(w: Int, h: Int, r: WidgetWords.Companion.Count): Bitmap = card(w, h) {
+        val W = w.toFloat(); val H = h.toFloat(); val mid = W / 2; val size = minOf(62f, H * 0.36f); val star = Paint(Paint.ANTI_ALIAS_FLAG)
+        drawRect(0f, 0f, W, H, Paint().apply { shader = LinearGradient(0f, 0f, W * 0.3f, H, 0xFF1B1A45.toInt(), 0xFF0A0A20.toInt(), Shader.TileMode.CLAMP) })
+        for (i in 0 until 40) { star.color = Color.argb(50 + i * 37 % 130, 255, 255, 255); drawCircle((i * 97.3f) % W, (i * 53.9f) % (H - 34), 0.35f + i % 4 * 0.16f, star) }
+        say(r.top, mid, 28f, 16f, GOLD, true, Paint.Align.CENTER, W - 24)
+        say(r.big, mid, H / 2 + size * 0.3f, size, Color.WHITE, true, Paint.Align.CENTER, W - 24)
+        say(r.under, mid, H / 2 + size * 0.3f + 18, 14f, 0xFFD6D8EA.toInt(), align = Paint.Align.CENTER, max = W - 24)
+        say(r.foot, mid, H - 13, 13f, 0xFFD6D8EA.toInt(), align = Paint.Align.CENTER, max = W - 20)
     }
 
     /** The moon as it is tonight. */
