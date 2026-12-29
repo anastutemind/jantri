@@ -41,9 +41,15 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.anaskhan.jantri.core.DayTimes
 import com.anaskhan.jantri.core.PrayerComputer
 import com.anaskhan.jantri.core.Ramadan
 import com.anaskhan.jantri.core.Settings
@@ -55,7 +61,7 @@ private val rowDate = DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ENGL
 
 /** The printed sheet, rebuilt for the real sighting date and for this exact location. */
 @Composable
-fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: LocalDate? = null, top: androidx.compose.ui.unit.Dp = 0.dp, first: Int = 0) {
+fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: LocalDate? = null, top: androidx.compose.ui.unit.Dp = 0.dp, first: Int = 0, onAdjust: () -> Unit = {}) {
     val context = LocalContext.current
     val today = todayOverride ?: LocalDate.now(settings.zone)
     val month = Ramadan.monthOf(today, settings)
@@ -67,11 +73,13 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
     // Every fast is drawn to one scale, so the month shows how the days are growing or shrinking.
     val reach = remember(days) { days.minOf { PrayerComputer.sehriEnd(it.third, settings) } to days.maxOf { PrayerComputer.iftar(it.third, settings) } }
 
-    val speaker = rememberSpeaker()
+    val roomy = roomy(); val speaker = rememberSpeaker()
     val nowIn = todayDay?.let { Ashras.of(it) }
     var open by rememberSaveable(month.year) { mutableIntStateOf(nowIn?.number ?: 1) }
 
     var part by rememberSaveable { mutableIntStateOf(first) }
+    // The day whose five prayers are showing; 0 is none.
+    var shown by rememberSaveable(month.year) { mutableIntStateOf(0) }
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     Box {
     LazyColumn(Modifier.fillMaxWidth(), state = list) {
@@ -108,6 +116,10 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
                     }) { Text("Share") }
                 }
                 Choice(listOf("Timetable", "The three ashras"), part, Modifier.fillMaxWidth()) { part = it }
+                if (part == 0) Text(
+                    "Tap a day to see all five prayers", style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp),
+                )
             }
         }
         if (part == 1) Ashras.all.forEach { ashra ->
@@ -127,22 +139,24 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
                 ) {
                     HeaderCell("Day", 0.5f)
                     HeaderCell("Date", 1.05f)
-                    HeaderCell("Sehri ends", 2f)
-                    HeaderCell("Iftar", 0.95f)
+                    HeaderCell("Sehri ends", if (roomy) 2f else 1.6f)
+                    HeaderCell("Iftar", if (roomy) 0.95f else 1.3f, Modifier.padding(start = 8.dp))
                 }
             }
             items(days.filter { it.first in ashra.days }, key = { it.first }) { (dayNo, date, times) ->
                 val isToday = todayDay == dayNo; val over = settings.fadePast && date.isBefore(today); val hair = MaterialTheme.colorScheme.outlineVariant
-                Row(
+                val wide = shown == dayNo
+                Column(
                     Modifier
                         .fillMaxWidth()
                         .alpha(if (over) 0.42f else 1f)
                         .drawBehind { if (!isToday) drawLine(hair, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
                         .clip(RoundedCornerShape(8.dp))
                         .background(if (isToday) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-                        .padding(horizontal = 12.dp, vertical = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .clickable(onClickLabel = if (wide) "Hide the prayers" else "Show the five prayers", role = Role.Button) { shown = if (wide) 0 else dayNo }
+                        .semantics { stateDescription = if (wide) "Open" else "Closed" },
                 ) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(0.5f)) {
                         Text(
                             dayNo.toString(),
@@ -169,21 +183,23 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
                             )
                         }
                     }
-                    Box(Modifier.weight(1f)) {
+                    Box(Modifier.weight(if (roomy) 1f else 1.25f)) {
                         Text(
                             PrayerComputer.fmt(PrayerComputer.sehriEnd(times, settings), settings.use24Hour),
                             style = MaterialTheme.typography.bodyLarge,
                             color = if (over) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
                         )
                     }
-                    FastBar(PrayerComputer.sehriEnd(times, settings), PrayerComputer.iftar(times, settings), reach, if (isToday) 1f else 0.5f, Modifier.weight(1f))
-                    Box(Modifier.weight(0.95f).padding(start = 8.dp)) {
+                    FastBar(PrayerComputer.sehriEnd(times, settings), PrayerComputer.iftar(times, settings), reach, if (isToday) 1f else 0.5f, Modifier.weight(if (roomy) 1f else 0.35f))
+                    Box(Modifier.weight(if (roomy) 0.95f else 1.3f).padding(start = 8.dp)) {
                         Text(
                             PrayerComputer.fmt(PrayerComputer.iftar(times, settings), settings.use24Hour),
                             style = MaterialTheme.typography.bodyLarge,
                             color = if (over) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.secondary,
                         )
                     }
+                }
+                AnimatedVisibility(wide) { FivePrayers(times, settings, onAdjust) }
                 }
             }
         }
@@ -196,6 +212,35 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
     }
     Box(Modifier.bleed()) { StatusStrip(top) { if (list.firstVisibleItemIndex > 0) 9999 else list.firstVisibleItemScrollOffset } }
     }
+}
+
+/** Whether a row of times fits across the screen with letters of the chosen size. */
+@Composable
+private fun roomy() = LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale >= 350f
+
+/** The five prayers of a day: side by side, or one under another where the letters are too large for that. */
+@Composable
+private fun FivePrayers(t: DayTimes, settings: Settings, onAdjust: () -> Unit) = Column(Modifier.padding(horizontal = 12.dp)) {
+    val five = listOf("Fajr" to t.fajr, "Dhuhr" to t.dhuhr, "Asr" to t.asr, "Maghrib" to t.maghrib, "Isha" to t.isha)
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant; val ink = MaterialTheme.colorScheme.onSurface
+    if (roomy()) {
+        Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            five.forEach { (name, at) ->
+                Column {
+                    Text(name, style = MaterialTheme.typography.bodySmall, color = quiet, maxLines = 1)
+                    Text(PrayerComputer.fmt(at, settings.use24Hour), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1)
+                }
+            }
+        }
+    } else Column(Modifier.fillMaxWidth()) {
+        five.forEach { (name, at) ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                Text(name, style = MaterialTheme.typography.bodyMedium, color = quiet, modifier = Modifier.weight(1f))
+                Text(PrayerComputer.fmt(at, settings.use24Hour), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = ink)
+            }
+        }
+    }
+    TextButton(onClick = onAdjust, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text("Adjust times") }
 }
 
 /** One day's fast between the longest reach either side: the same gold line as on Today. The differences between days are stretched, or a minute a day would not show. */
@@ -266,11 +311,11 @@ private fun AshraCard(a: Ashra, start: LocalDate, open: Boolean, now: Boolean, s
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.HeaderCell(text: String, weight: Float) {
+private fun androidx.compose.foundation.layout.RowScope.HeaderCell(text: String, weight: Float, inner: Modifier = Modifier) {
     Text(
         text,
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.weight(weight),
+        modifier = Modifier.weight(weight).then(inner),
     )
 }
