@@ -23,13 +23,21 @@ jobs:
         with:
           persist-credentials: false
 
-      # Maven Central turns some GitHub machines away for asking too often, and the tests need this from it.
-      - name: Keep the Android test runtime between runs
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.m2/repository/org/robolectric
-          key: robolectric-${{ hashFiles('**/build.gradle.kts') }}
-          restore-keys: robolectric-
+      # Robolectric fetches this file from Maven Central while the tests run, and Maven Central often turns
+      # GitHub's shared machines away. Google's copy of it, held to Maven Central's own checksum, comes first.
+      # The version belongs to Robolectric 4.14.1 and sdk 34. After a change there, the tests fetch their own.
+      - name: Get the Android runtime the tests use
+        env:
+          VERSION: 14-robolectric-10818077-i7
+          SHA512: 7cdc0b1306e7865f1acd25a363073149654caee5b8e278c5ae37ff4724185724eff39f0b0111800b521e640bb28698d9d2e655134a801569a0f07470e7b5f455
+        run: |
+          folder="org/robolectric/android-all-instrumented/$VERSION"
+          file="android-all-instrumented-$VERSION.jar"
+          mkdir -p "$HOME/.m2/repository/$folder"
+          curl --fail --silent --show-error --location --retry 5 --retry-all-errors --max-time 300 --output "$RUNNER_TEMP/$file" \
+            "https://maven-central.storage-download.googleapis.com/maven2/$folder/$file"
+          echo "$SHA512  $RUNNER_TEMP/$file" | sha512sum --check --quiet
+          mv "$RUNNER_TEMP/$file" "$HOME/.m2/repository/$folder/$file"
 
       - name: Test and build the Android app
         run: |
