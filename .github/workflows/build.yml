@@ -23,6 +23,14 @@ jobs:
         with:
           persist-credentials: false
 
+      # Maven Central turns some GitHub machines away for asking too often, and the tests need this from it.
+      - name: Keep the Android test runtime between runs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('**/build.gradle.kts') }}
+          restore-keys: robolectric-
+
       - name: Test and build the Android app
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
