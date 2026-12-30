@@ -246,32 +246,7 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w411dp-h900dp-xhdpi") fun partMenuDark() = part("setdark", true) { SettingsScreen(settings, {}, {}) }
     @Test @Config(qualifiers = "w411dp-h1500dp-xhdpi") fun partSettings() { for (p in com.anaskhan.jantri.ui.SettingsPage.entries) part("set-${p.name}", p.ordinal % 2 == 1) { SettingsScreen(settings, {}, {}, p) } }
 
-    // The whole app, bar and all, on the phones people have: both designs, both dresses, a small screen, large letters and a phone turned on its side.
-    private fun app(name: String, tab: Int, s: Settings) {
-        val app = ApplicationProvider.getApplicationContext<Application>()
-        com.anaskhan.jantri.core.Store(app).save(s)
-        ActivityScenario.launch(MainActivity::class.java).use { scenario -> scenario.onActivity { a ->
-            fun settle(n: Int) = repeat(n) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50)); Thread.sleep(20) }
-            settle(60)
-            val w = a.resources.displayMetrics.widthPixels; val h = a.resources.displayMetrics.heightPixels; val root: View = a.window.decorView
-            if (tab > 0) {
-                val y = h - 40 * a.resources.displayMetrics.density; val x = w * (tab + 0.5f) / 5; val at = android.os.SystemClock.uptimeMillis()
-                for (e in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) root.dispatchTouchEvent(android.view.MotionEvent.obtain(at, at + 40, e, x, y, 0))
-                settle(80)
-            }
-            val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); root.draw(Canvas(bitmap)); outDir.mkdirs()
-            FileOutputStream(File(outDir, "app-$name-$tab.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        } }
-    }
-    private fun tabs(name: String, s: Settings) = (0..4).forEach { app(name, it, s) }
-    private fun his(design: Design, look: com.anaskhan.jantri.core.Look) = settings.copy(design = design, look = look, placeAsked = true, ramadanStartOverride = null)
-    @Test fun appSkyDark() = tabs("sky-dark", his(Design.AASMAN, com.anaskhan.jantri.core.Look.DARK))
-    @Test fun appSkyLight() = tabs("sky-light", his(Design.AASMAN, com.anaskhan.jantri.core.Look.LIGHT))
-    @Test fun appGardenDark() = tabs("garden-dark", his(Design.BAGH, com.anaskhan.jantri.core.Look.DARK))
-    @Test fun appGardenLight() = tabs("garden-light", his(Design.BAGH, com.anaskhan.jantri.core.Look.LIGHT))
-    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f) fun appSmall() { app("small-sky", 0, his(Design.AASMAN, com.anaskhan.jantri.core.Look.DARK)); app("small-garden", 0, his(Design.BAGH, com.anaskhan.jantri.core.Look.DARK)) }
-    @Test @Config(qualifiers = "w800dp-h360dp-land-xhdpi") fun appSideways() { app("side-sky", 0, his(Design.AASMAN, com.anaskhan.jantri.core.Look.DARK)); app("side-garden", 0, his(Design.BAGH, com.anaskhan.jantri.core.Look.DARK)) }
-
+    // Bagh again on the pages where it is drawn in its own way. The whole app, bar and all, is walked through on a virtual phone.
     @Test fun gardenAlarm() = shoot("43-alarm-garden", dark = true, design = Design.BAGH) { com.anaskhan.jantri.ui.AlarmScreen("iftar", settings.copy(design = Design.BAGH), LocalDateTime.of(2026, 3, 4, 18, 26), {}, {}) }
     @Test @Config(qualifiers = "w411dp-h2700dp-xhdpi") fun gardenWhole() = shoot("70-garden-home", dark = true, design = Design.BAGH) { HomeScreen(settings.copy(design = Design.BAGH), {}, clock = { LocalDateTime.of(2026, 12, 25, 16, 52) }, ticking = false) }
     @Test @Config(qualifiers = "w411dp-h2700dp-xhdpi") fun gardenWholeLight() = shoot("71-garden-home-light", design = Design.BAGH) { HomeScreen(settings.copy(design = Design.BAGH), {}, clock = { LocalDateTime.of(2026, 12, 25, 16, 52) }, ticking = false) }

@@ -78,6 +78,8 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            // Names each test as it starts, so one that never ends can be found.
+            all { it.testLogging { events("started", "failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } }
         }
     }
 }
