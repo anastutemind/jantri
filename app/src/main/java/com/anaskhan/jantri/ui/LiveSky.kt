@@ -311,7 +311,7 @@ private fun SkyCanvas(
     tags: (Double) -> Pair<Tag, Tag>, clockAt: (Double) -> String, modifier: Modifier,
 ) {
     val scene = LocalScene.current
-    val font = MaterialTheme.typography.labelSmall
+    val font = MaterialTheme.typography.labelSmall.let { it.copy(fontSize = it.fontSize * 0.95f, lineHeight = it.lineHeight * 0.95f) }
     val measurer = rememberTextMeasurer(48)
     val south = lat < 0
     val orbit = remember(lat, lng) { Orbit(lat, lng) }
@@ -395,7 +395,7 @@ private fun SkyCanvas(
         val (sunTag, moonTag) = tags(at)
         for ((tag, p) in listOf(sunTag to sunAt, moonTag to moonAt)) {
             val t = words("${tag.name}\n${tag.next}"); val pad = 5.dp.toPx()
-            val box = labels.place(tag.name, p, t.size.width + pad * 2, t.size.height + pad * 2 / 3, 20.dp.toPx())
+            val box = labels.place(tag.name, p, t.size.width + pad * 2, t.size.height + pad * 2 / 3, 20.dp.toPx(), reach = 30)
             drawRoundRect(scene.card.copy(alpha = 0.72f), box.topLeft, box.size, CornerRadius(8.dp.toPx()))
             drawText(t, topLeft = Offset(box.left + pad, box.top + pad / 3))
         }

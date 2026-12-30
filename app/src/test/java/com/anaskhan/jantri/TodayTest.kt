@@ -94,9 +94,9 @@ class TodayTest {
     }
 
     /** A bell on Today is the same alert as the one in Settings. */
-    @Test fun aBellTurnsItsAlertOn() = Design.entries.first().let { design ->
+    @Test fun aBellTurnsItsAlertOn() {
         val now = mutableStateOf(s.copy(prayerAlerts = emptySet()))
-        show(dark = true, design = design) { HomeScreen(now.value, {}, onChange = { now.value = it }, clock = { LocalDateTime.of(2026, 12, 30, 9, 8) }, ticking = false) }
+        show(dark = true) { HomeScreen(now.value, {}, onChange = { now.value = it }, clock = { LocalDateTime.of(2026, 12, 30, 9, 8) }, ticking = false) }
         rule.onNodeWithContentDescription("Alert for Asr, off").performClick(); rule.waitForIdle()
         assertTrue(now.value.prayerAlerts == setOf(PrayerAlert.ASR))
         rule.onNodeWithContentDescription("Alert for Asr, on").assertIsDisplayed()
