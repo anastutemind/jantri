@@ -60,7 +60,14 @@ def words():
         if found:
             return [(t or d, tuple(map(int, b))) for t, d, *b in found if t or d]
         time.sleep(1)
+    wrong.append("the words on a page could not be read")
     return []
+
+
+def only(seen):
+    """The words that stand in one place alone, so that a place can be told from another."""
+    names = [n for n, _ in seen]
+    return {n: b for n, b in seen if names.count(n) == 1}
 
 
 def press(text, wait=1.8):
@@ -94,6 +101,13 @@ def alive(where):
         launch()
 
 
+def front(where):
+    """The app is what is on the screen, not the phone's own home."""
+    if APP not in shell("dumpsys activity activities | grep -m1 -i ResumedActivity", check=False):
+        wrong.append(f"{where}: the app is no longer in front")
+        launch()
+
+
 def launch():
     print("open", flush=True)
     shell(f"am start -W -n {APP}/com.anaskhan.jantri.MainActivity")
@@ -111,10 +125,10 @@ def edges(where):
 
 def sideways(where):
     """A page that only scrolls up and down must not move when it is pushed to the side."""
-    before = [(n, b) for n, b in words() if not re.search(r"\d:\d\d", n)]
+    before = {n: b for n, b in only(words()).items() if not re.search(r"\d:\d\d", n)}
     swipe(0.9, 0.5, 0.2, 0.52, 220)
-    after = {n: b for n, b in words()}
-    moved = [n for n, b in before if n in after and abs(after[n][0] - b[0]) > 2]
+    after = only(words())
+    moved = [n for n, b in before.items() if n in after and abs(after[n][0] - b[0]) > 2]
     if moved:
         wrong.append(f"{where}: pushed to the side, these moved: {moved[:4]}")
 
@@ -124,7 +138,9 @@ def pages(design, look):
         tab(n, 3.5)
         shot(f"{design}-{look}-{n}-{name}")
         alive(f"{design} {name}")
-        edges(f"{design} {look} {name}")
+        front(f"{design} {look} {name}")
+        seen = edges(f"{design} {look} {name}")
+        print(f"   {len(seen)} words:", "; ".join(f"{t} {x0},{y0},{x1},{y1}" for t, (x0, y0, x1, y1) in seen), flush=True)
         if n < 3:
             sideways(f"{design} {look} {name}")
         for part in range(1, 4 if n in (0, 1, 2) else 2):
@@ -202,7 +218,19 @@ found = {n: b for n, b in words()}
 BAR = next(((b[1] + b[3]) / 2 / H for n, b in found.items() if n == "Settings"), 0.94)
 open(f"{OUT}/words.txt", "w").write("\n".join(f"{b} {n}" for n, b in found.items()))
 
+
+def like(name, drawing):
+    """How far the phone's Today is from the drawing of it, band by band. The drawing is of the same minute."""
+    from PIL import Image, ImageChops, ImageStat
+    phone = Image.open(f"{OUT}/{name}.png").convert("RGB")
+    phone = phone.resize((412, round(phone.height * 412 / phone.width)), Image.LANCZOS)
+    drawn = Image.open(drawing).convert("RGB")
+    apart = [round(sum(ImageStat.Stat(ImageChops.difference(phone.crop((0, y, 412, y + 40)), drawn.crop((0, y, 412, y + 40)))).mean) / 3) for y in range(0, min(phone.height, drawn.height) - 40, 40)]
+    print(f"{name}, {phone.size}: apart from the drawing by, of 255, every 40 down: {apart}", flush=True)
+
+
 pages("aasman", "dark")
+like("aasman-dark-0-today", "app/src/main/res/drawable-nodpi/design_aasman.webp")
 duas("aasman")
 
 
@@ -219,6 +247,7 @@ def switch():
 film("film-switch", switch)
 alive("the switch")
 pages("bagh", "dark")
+like("bagh-dark-0-today", "app/src/main/res/drawable-nodpi/design_bagh.webp")
 duas("bagh")
 
 
@@ -226,8 +255,8 @@ def tour():
     for n in range(5):
         tab(n, 2.4)
     tab(0, 2)
-    tap(0.5, 0.62, 3)
-    shell("input keyevent 4")
+    if press("Dhuhr", 4):
+        shell("input keyevent 4")
     time.sleep(2)
 
 
@@ -277,7 +306,10 @@ time.sleep(4)
 shot("side-aasman")
 alive("on its side")
 
-open(f"{OUT}/frames.txt", "w").write(shell(f"dumpsys gfxinfo {APP}", check=False)[:6000])
+frames = shell(f"dumpsys gfxinfo {APP}", check=False)[:6000]
+open(f"{OUT}/frames.txt", "w").write(frames)
+print("\n".join(l for l in frames.splitlines() if re.search("Total frames|Janky|percentile|TOTAL", l)))
+print(shell(f"dumpsys meminfo {APP} | grep -E 'TOTAL|Graphics|Native Heap'", check=False))
 open(f"{OUT}/wrong.txt", "w").write("\n".join(wrong) or "Nothing wrong.")
 print("\n".join(wrong) or "Nothing wrong.")
 sys.exit(1 if wrong else 0)

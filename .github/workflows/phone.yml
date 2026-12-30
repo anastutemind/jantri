@@ -31,6 +31,9 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Get what compares pictures
+        run: sudo apt-get install -y -q python3-pil > /dev/null
+
       - name: Start a virtual phone
         env:
           ANDROID_AVD_HOME: ${{ runner.temp }}/avd
@@ -45,7 +48,7 @@ jobs:
           bash .github/phone/start.sh walk/jantri-trial.apk
 
       - name: Walk through the app
-        run: PATH="$ANDROID_HOME/platform-tools:$PATH" python3 -u .github/phone/walk.py walk/jantri-trial.apk walk
+        run: PATH="$ANDROID_HOME/platform-tools:$PATH" /usr/bin/python3 -u .github/phone/walk.py walk/jantri-trial.apk walk
 
       - name: Say why the virtual phone stopped
         if: failure()

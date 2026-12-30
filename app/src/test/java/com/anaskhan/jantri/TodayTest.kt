@@ -85,8 +85,8 @@ class TodayTest {
         for (z in AvoidTimes.of(PrayerComputer.compute(LocalDate.of(2026, 12, 30), s), s)) {
             val tag = rule.onNodeWithText("Makruh ${Moments.span(z, s)}", useUnmergedTree = true).assertIsDisplayed()
             val at = tag.fetchSemanticsNode().boundsInRoot; val mid = at.center.y.toInt()
-            // The words begin eight in from the edge, so three in is the bare colour.
-            val inside = picture.getPixel((at.left + 6).toInt(), mid); val beside = listOf(picture.getPixel((at.left - 8).toInt(), mid), picture.getPixel((at.right + 8).toInt(), mid))
+            // The words begin eight in from the edge of the colour, so four before them is colour and thirteen is past it.
+            val inside = picture.getPixel((at.left - 8).toInt(), mid); val beside = listOf(picture.getPixel((at.left - 26).toInt(), mid), picture.getPixel((at.right + 26).toInt(), mid))
             println("makruh $design ${z.name} %06X beside %06X %06X".format(inside and 0xFFFFFF, beside[0] and 0xFFFFFF, beside[1] and 0xFFFFFF))
             assertTrue("${z.name}: white on it is hard to read", ColorUtils.calculateContrast(Color.WHITE, inside or (0xFF shl 24)) >= 4.5)
             beside.forEach { assertTrue("${z.name} is too close to what is beside it", apart(inside, it) > 70) }
