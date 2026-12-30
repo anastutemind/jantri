@@ -28,15 +28,17 @@ internal fun Modifier.turns(back: Boolean, on: Boolean, turn: (Int) -> Unit): Mo
     val rest = spring<Float>(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow)
     return pointerInput(Unit) {
         val far = 64.dp.toPx(); val flick = 420.dp.toPx(); val speed = VelocityTracker()
+        // A turn that is under way; a new swipe finishes it at once, so none is lost.
+        var owed = 0
+        fun settle() { val by = owed; owed = 0; if (by != 0) now.third(by) }
         detectHorizontalDragGestures(
-            onDragStart = { speed.resetTracking() }, onDragCancel = { scope.launch { at.animateTo(0f, rest) } },
+            onDragStart = { speed.resetTracking(); if (owed != 0) { settle(); scope.launch { at.snapTo(0f) } } }, onDragCancel = { scope.launch { at.animateTo(0f, rest) } },
             onDragEnd = {
                 val v = speed.calculateVelocity().x; val x = at.value
                 val by = if (x < -far || (x < 0 && v < -flick)) 1 else if (x > far || (x > 0 && v > flick)) -1 else 0
+                if (by != 0 && (if (by > 0) now.second else now.first)) owed = by
                 scope.launch {
-                    if (by != 0 && (if (by > 0) now.second else now.first)) {
-                        at.animateTo(-by * size.width * 0.6f, tween(130)); now.third(by); at.snapTo(by * size.width * 0.3f)
-                    }
+                    if (owed != 0) { at.animateTo(-by * size.width * 0.6f, tween(130)); settle(); at.snapTo(by * size.width * 0.3f) }
                     at.animateTo(0f, rest)
                 }
             },
