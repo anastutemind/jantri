@@ -34,6 +34,7 @@ import com.anaskhan.jantri.core.AsrJuristic
 import com.anaskhan.jantri.core.Look
 import com.anaskhan.jantri.core.HijriCalendar
 import com.anaskhan.jantri.core.KeyDay
+import com.anaskhan.jantri.core.NextTimes
 import com.anaskhan.jantri.core.PrayerComputer
 import com.anaskhan.jantri.core.Ramadan
 import com.anaskhan.jantri.core.Settings
@@ -74,20 +75,11 @@ fun HomeScreen(
     val month = remember(today, settings) { Ramadan.monthOf(today, settings) }
     val islamicDay = if (now.hour * 60 + now.minute >= times.maghrib) today.plusDays(1) else today
     val hijri = remember(islamicDay, settings) { HijriCalendar.label(islamicDay, settings) }
-    val tomorrowSehri = remember(today, settings) {
-        val t = PrayerComputer.compute(today.plusDays(1), settings)
-        PrayerComputer.at(today.plusDays(1), PrayerComputer.sehriEnd(t, settings), settings.zone)
-    }
     val day = Ramadan.dayOf(today, month.start)
     val sehri = PrayerComputer.sehriEnd(times, settings)
     val iftar = PrayerComputer.iftar(times, settings)
-    val sehriAt = PrayerComputer.at(today, sehri, settings.zone)
-    val iftarAt = PrayerComputer.at(today, iftar, settings.zone)
-    val (label, next) = when {
-        now.isBefore(sehriAt) -> "Sehri ends in" to sehriAt
-        now.isBefore(iftarAt) -> "Iftar in" to iftarAt
-        else -> "Next sehri ends in" to tomorrowSehri
-    }
+    val ahead = remember(today, settings) { NextTimes.around(today, settings, fasting = day != null) }
+    val (label, next) = NextTimes.after(now, ahead)
 
     var part by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(first) }
     Column(Modifier.fillMaxWidth()) {

@@ -221,6 +221,15 @@ class ScreenshotTest {
     @Test fun skyDarkNight() = shoot("35-sky-dark", dark = true) { HomeScreen(settings.copy(skyFromGround = true), {}, clock = { LocalDateTime.of(2026, 12, 25, 21, 40) }, ticking = false) }
     @Test fun skyDarkDusk() = shoot("36-sky-dark-dusk", dark = true) { HomeScreen(settings.copy(skyFromGround = true), {}, clock = { LocalDateTime.of(2027, 2, 9, 17, 50) }, ticking = false) }
 
+    // The counter on Today at the hours that are easy to get wrong, one of them past midnight.
+    private val panjim = Settings(placeName = "Panjim, Goa", lat = 15.4989, lng = 73.8278, skyFromGround = true, placeAsked = true)
+    private fun counter(name: String, at: LocalDateTime, dark: Boolean) = shoot("60-counter-$name-${if (dark) "dark" else "light"}", dark) { HomeScreen(panjim, {}, clock = { at }, ticking = false) }
+    @Test fun counterMorning() = counter("morning", LocalDateTime.of(2026, 12, 30, 9, 8, 34), true)
+    @Test fun counterMorningLight() = counter("morning", LocalDateTime.of(2026, 12, 30, 9, 8, 34), false)
+    @Test fun counterMaghrib() = counter("maghrib", LocalDateTime.of(2026, 12, 30, 17, 40), true)
+    @Test fun counterRamadan() = counter("ramadan", LocalDateTime.of(2027, 2, 20, 17, 40), false)
+    @Test fun counterPastMidnight() = counter("past-midnight", LocalDateTime.of(2026, 12, 31, 0, 30), true)
+
     @Test fun printPage() = shoot("50-print") { com.anaskhan.jantri.ui.PrintScreen(settings, {}, today = LocalDate.of(2026, 12, 28)) }
     @Test fun printPageDark() = shoot("51-print-dark", dark = true) { com.anaskhan.jantri.ui.PrintScreen(settings, {}, today = LocalDate.of(2026, 12, 28)) }
 

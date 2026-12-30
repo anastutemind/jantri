@@ -93,6 +93,7 @@ internal fun AvoidCard(s: Settings, t: DayTimes, minute: Int) {
     val on = times.firstOrNull { it.holds(minute) }
     val next = times.firstOrNull { it.from > minute }
     var open by rememberSaveable { mutableStateOf(false) }
+    val bad = LocalScene.current.makruh
     fun fmt(m: Int) = PrayerComputer.fmt(m, s.use24Hour)
     SectionCard(title = "Makruh times") {
         Text("When to hold back from prayer", style = type.bodyMedium, color = scheme.onSurfaceVariant)
@@ -103,9 +104,9 @@ internal fun AvoidCard(s: Settings, t: DayTimes, minute: Int) {
                 next != null -> "Next: ${next.name} at ${fmt(next.from)}"
                 else -> "None left today"
             },
-            style = type.titleMedium, color = if (on != null) scheme.error else scheme.primary,
+            style = type.titleMedium, color = if (on != null) bad else scheme.primary,
         )
-        val grid = scheme.outlineVariant; val soft = scheme.onSurfaceVariant; val bad = scheme.error; val card = scheme.surface
+        val grid = scheme.outlineVariant; val soft = scheme.onSurfaceVariant; val card = scheme.surface
         val measurer = rememberTextMeasurer()
         Canvas(Modifier.fillMaxWidth().height(138.dp).padding(top = 10.dp).semantics { contentDescription = "The sun's path with three times marked" }) {
             val rise = times.first().from.toFloat(); val set = times.last().to.toFloat()

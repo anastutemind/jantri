@@ -102,3 +102,5 @@ Store screenshots are real renders of the real composables on the Android runtim
 
 - `JantriFixtureTest` — the astronomy against a printed 1447 Bhopal sheet (60 values, ≤1 min), prayer ordering, Hanafi vs Shafi'i Asr, 18° vs 15° sehri difference, exact offset arithmetic.
 - `RamadanAndScheduleTest` — Umm al-Qura start dates, one-day sighting shift, month boundaries, alert planning order and de-duplication, alerts turned off.
+- `NextTimeTest` — the counter on Today over whole days: every time in turn, across midnight, and to the second where sehri meets Fajr and maghrib meets iftar.
+- `TodayTest` — the counter's words and figures as Today draws them, and the makruh stretches held apart from the sky beside them in both themes.

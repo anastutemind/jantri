@@ -98,10 +98,12 @@ internal fun DayLine(s: Settings, t: DayTimes, sehri: Int, iftar: Int, minute: I
             val rail = Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, Size(wide, size.height)), round)) }
             clipPath(rail) {
                 if (colours != null) drawRect(Brush.verticalGradient(colours), size = Size(wide, size.height)) else drawRect(scheme.surfaceVariant, size = Size(wide, size.height))
-                // The stretches when prayer is held back.
+                // The stretches when prayer is held back, edged in white so that no hour of the sky runs into them.
                 for (h in held) {
                     val a = y(h.from).toPx(); val b = maxOf(y(h.to).toPx(), a + 5.dp.toPx())
-                    drawRect(scheme.error, Offset(0f, a), Size(wide, b - a))
+                    val edge = 1.5.dp.toPx()
+                    drawRect(Color.White, Offset(0f, a - edge), Size(wide, b - a + edge * 2))
+                    drawRect(scene.makruh, Offset(0f, a), Size(wide, b - a))
                 }
             }
             // The fast, from the last bite to the first.
@@ -143,7 +145,7 @@ private fun wait(m: Int) = if (m < 60) "$m min" else "${m / 60} h ${m % 60} min"
 internal fun DayLineKey() {
     val scene = LocalScene.current; val scheme = MaterialTheme.colorScheme
     Column(Modifier.padding(top = 12.dp)) {
-        for ((colour, text) in listOf(scene.sunRing to "The fast, from sehri to iftar", scheme.error to "Makruh times, explained below")) Row(verticalAlignment = Alignment.CenterVertically) {
+        for ((colour, text) in listOf(scene.sunRing to "The fast, from sehri to iftar", scene.makruh to "Makruh times, explained below")) Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.padding(end = 10.dp).drawBehind { drawLine(colour, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), 5.dp.toPx(), StrokeCap.Round) }.layout { m, c -> val p = m.measure(c); layout(18.dp.roundToPx(), 18.dp.roundToPx()) { p.place(0, 0) } })
             Text(text, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
         }
