@@ -100,6 +100,13 @@ class WidgetArt(private val context: Context, private val s: Settings) {
         Look.SYSTEM -> context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
     }
 
+    /** The colours of the design picked in the app: night blue and dawn gold for the sky, dark leaf and rose for the garden. */
+    private val sky = s.design == com.anaskhan.jantri.core.Design.AASMAN
+    private fun pick(skyDark: Long, skyLight: Long, gardenDark: Long, gardenLight: Long) = (if (sky) (if (dark) skyDark else skyLight) else (if (dark) gardenDark else gardenLight)).toInt()
+    private val paper = pick(0xFF0E1534, 0xFFFFFFFF, 0xFF0F1D16, 0xFFFFF7EF); private val ink = pick(0xFFF7F8FF, 0xFF0D1836, 0xFFF6F1E4, 0xFF1E1A12)
+    private val soft = pick(0xFFBFC7E6, 0xFF4C587A, 0xFFC6D3C7, 0xFF5E564A); private val rule = pick(0xFF344072, 0xFFD6DDEE, 0xFF2E463A, 0xFFE6D9CA)
+    private val mark = pick(0xFFFFD98C, 0xFF14306E, 0xFFFFB6CF, 0xFFA81F54); private val onMark = pick(0xFF2A1B00, 0xFFFFFFFF, 0xFF3A0A1E, 0xFFFFFFFF)
+
     /** Draws in dp on a [w] by [h] dp card with rounded corners. */
     private fun card(w: Int, h: Int, draw: Canvas.() -> Unit): Bitmap {
         // Large widgets on dense screens are drawn a little under full sharpness, to stay inside what a launcher accepts.
@@ -154,8 +161,6 @@ class WidgetArt(private val context: Context, private val s: Settings) {
     /** All five prayers, the next one filled in. */
     fun prayers(w: Int, h: Int, t: WidgetWords): Bitmap = card(w, h) {
         val W = w.toFloat(); val H = h.toFloat()
-        val paper = if (dark) 0xFF11181B.toInt() else 0xFFF9FBF8.toInt(); val ink = if (dark) 0xFFE6EBE8.toInt() else 0xFF14211C.toInt(); val soft = if (dark) 0xFFA9B7B5.toInt() else 0xFF55635C.toInt()
-        val rule = if (dark) 0xFF36454A.toInt() else 0xFFC9D3CC.toInt(); val mark = if (dark) 0xFFE3C681.toInt() else 0xFF0E5A47.toInt(); val onMark = if (dark) 0xFF2B2000.toInt() else Color.WHITE
         drawColor(paper)
         val top = if (h >= 96) 42f else 0f; val fill = Paint(Paint.ANTI_ALIAS_FLAG)
         if (top > 0) {
@@ -184,8 +189,8 @@ class WidgetArt(private val context: Context, private val s: Settings) {
 
     /** The next prayer, large enough to read at a glance. */
     fun next(w: Int, h: Int, t: WidgetWords): Bitmap = card(w, h) {
-        val W = w.toFloat(); val H = h.toFloat(); val (name, time) = t.prayers[t.next]; val soft = 0xFFD3E6DD.toInt(); val mid = W / 2; val size = minOf(38f, H * 0.23f)
-        drawRect(0f, 0f, W, H, Paint().apply { shader = LinearGradient(0f, 0f, W * 0.3f, H, 0xFF0F6650.toInt(), 0xFF073A2E.toInt(), Shader.TileMode.CLAMP) })
+        val W = w.toFloat(); val H = h.toFloat(); val (name, time) = t.prayers[t.next]; val soft = (if (sky) 0xFFD5DDF8 else 0xFFDCE6DC).toInt(); val mid = W / 2; val size = minOf(38f, H * 0.23f)
+        drawRect(0f, 0f, W, H, Paint().apply { shader = LinearGradient(0f, 0f, W * 0.3f, H, (if (sky) 0xFF1C3A86 else 0xFF1F4A33).toInt(), (if (sky) 0xFF0A1440 else 0xFF0A1A11).toInt(), Shader.TileMode.CLAMP) })
         say("Next prayer", mid, 27f, 14f, soft, align = Paint.Align.CENTER, max = W - 24)
         say(name, mid, H / 2 + 1, size, Color.WHITE, true, Paint.Align.CENTER, W - 24)
         say(time, mid, H / 2 + size * 0.86f, size * 0.74f, GOLD, true, Paint.Align.CENTER, W - 24)
@@ -195,7 +200,6 @@ class WidgetArt(private val context: Context, private val s: Settings) {
     /** The coming days' fasts in rows, as many as there is room for. */
     fun week(w: Int, h: Int, days: List<WidgetWords.Companion.Fast>): Bitmap = card(w, h) {
         val W = w.toFloat(); val H = h.toFloat(); val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-        val paper = if (dark) 0xFF11181B.toInt() else 0xFFF9FBF8.toInt(); val ink = if (dark) 0xFFE6EBE8.toInt() else 0xFF14211C.toInt(); val soft = if (dark) 0xFFA9B7B5.toInt() else 0xFF55635C.toInt(); val rule = if (dark) 0xFF36454A.toInt() else 0xFFC9D3CC.toInt()
         drawColor(paper); val top = 33f; val b = W * 0.68f; val c = W - 18
         say("Sehri ends", b, 23f, 13f, soft, align = Paint.Align.RIGHT); say("Iftar", c, 23f, 13f, soft, align = Paint.Align.RIGHT)
         val shown = days.take(((H - top - 6) / 21).toInt().coerceIn(1, 7)); val row = (H - top - 6) / shown.size; val size = minOf(17f, row * 0.64f)
@@ -208,7 +212,7 @@ class WidgetArt(private val context: Context, private val s: Settings) {
 
     fun ramadan(w: Int, h: Int, r: WidgetWords.Companion.Count): Bitmap = card(w, h) {
         val W = w.toFloat(); val H = h.toFloat(); val mid = W / 2; val size = minOf(62f, H * 0.36f); val star = Paint(Paint.ANTI_ALIAS_FLAG)
-        drawRect(0f, 0f, W, H, Paint().apply { shader = LinearGradient(0f, 0f, W * 0.3f, H, 0xFF1B1A45.toInt(), 0xFF0A0A20.toInt(), Shader.TileMode.CLAMP) })
+        drawRect(0f, 0f, W, H, Paint().apply { shader = LinearGradient(0f, 0f, W * 0.3f, H, (if (sky) 0xFF14245E else 0xFF17352A).toInt(), (if (sky) 0xFF070C26 else 0xFF07110C).toInt(), Shader.TileMode.CLAMP) })
         for (i in 0 until 40) { star.color = Color.argb(50 + i * 37 % 130, 255, 255, 255); drawCircle((i * 97.3f) % W, (i * 53.9f) % (H - 34), 0.35f + i % 4 * 0.16f, star) }
         say(r.top, mid, 28f, 16f, GOLD, true, Paint.Align.CENTER, W - 24)
         say(r.big, mid, H / 2 + size * 0.3f, size, Color.WHITE, true, Paint.Align.CENTER, W - 24)

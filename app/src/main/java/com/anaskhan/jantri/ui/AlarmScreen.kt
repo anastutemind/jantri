@@ -1,12 +1,15 @@
 package com.anaskhan.jantri.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,101 +19,128 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.anaskhan.jantri.R
+import com.anaskhan.jantri.core.Design
 import com.anaskhan.jantri.core.HijriCalendar
 import com.anaskhan.jantri.core.PrayerComputer
 import com.anaskhan.jantri.core.Settings
-import com.anaskhan.jantri.core.SkyDay
 import com.anaskhan.jantri.notify.AlarmWords
 import com.anaskhan.jantri.notify.Scheduler
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import kotlin.math.roundToInt
 
-private val dateLine = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH)
+/** The time an alert belongs to, which decides its sky or its flower. */
+private fun markOf(kind: String): Mark = when (kind) {
+    Scheduler.KIND_SEHRI_LEAD, Scheduler.KIND_SEHRI_END -> Mark.SEHRI
+    Scheduler.KIND_IFTAR_LEAD, Scheduler.KIND_IFTAR, Scheduler.KIND_TEST -> Mark.IFTAR
+    else -> Mark.entries.firstOrNull { it.prayer?.name == kind } ?: Mark.IFTAR
+}
 
-/** The whole screen is the sky outside at this minute, with the alert over it and one large way to stop it. */
+/** The alert over its own sky, or its own flower wide open, with one thing to slide to stop it. */
 @Composable
 fun AlarmScreen(kind: String, settings: Settings, at: LocalDateTime? = null, onStop: () -> Unit, onSnooze: () -> Unit) {
-    val res = LocalContext.current.resources
     var now by remember { mutableStateOf(at ?: LocalDateTime.now(settings.zone)) }
     LaunchedEffect(at) { while (at == null) { delay(1000); now = LocalDateTime.now(settings.zone) } }
-    val minute = now.hour * 60 + now.minute
+    val minute = now.hour * 60 + now.minute; val mark = markOf(kind); val moving = at == null
     val words = remember(kind, minute) { AlarmWords.of(kind, now, settings) }
-    val scene = remember { now }
+    val skin = LocalSkin.current; val type = MaterialTheme.typography; val sky = skin.design == Design.AASMAN
+    val open = remember { Animatable(if (moving) 0.55f else 1f) }
+    LaunchedEffect(Unit) { open.animateTo(1f, tween(1900, easing = FastOutSlowInEasing)) }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF0B1326))) {
-        val shape = maxWidth / maxHeight
-        val sky by produceState<ImageBitmap?>(null) {
-            value = withContext(Dispatchers.Default) {
-                val day = SkyDay.of(scene.toLocalDate(), settings.zone, settings.lat, settings.lng)
-                val w = if (shape < 1f) 420 else 760
-                SkyRender.moment(day, scene.hour * 60.0 + scene.minute, w, settings.lat, settings.lng, MoonRender.moonTexture(res), (w / shape).toInt()).asImageBitmap()
-            }
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF050B08))) {
+        val flat = maxWidth > maxHeight
+        if (sky) when (mark) {
+            Mark.MAGHRIB, Mark.IFTAR -> Picture(R.drawable.aasman_alarm, Modifier.fillMaxSize(), ContentScale.Crop, Alignment.Center)
+            Mark.SEHRI, Mark.FAJR, Mark.ISHA -> Picture(R.drawable.aasman_dusk, Modifier.fillMaxSize(), ContentScale.Crop, Alignment.Center)
+            else -> SkyBehind(mark)
+        } else {
+            Backdrop(0)
+            if (!flat) Bloom(mark.flower, Modifier.align(Alignment.Center).offset(y = 6.dp).size(maxWidth * 0.98f).scale(open.value), moving)
         }
-        sky?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-        // Keeps white words readable over a noon sky as well as a night one.
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x99060B18), 0.5f to Color(0x33060B18), 1f to Color(0xCC060B18))))
-
+        // Keeps the words readable over a noon sky as well as a night one.
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x66060B18), 0.42f to Color.Transparent, 0.62f to Color.Transparent, 0.86f to Color(0xD905080F), 1f to Color(0xF205080F))))
         Column(
-            Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).heightIn(min = maxHeight - 72.dp).padding(horizontal = 28.dp, vertical = 28.dp),
+            Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).heightIn(min = maxHeight - 72.dp).padding(horizontal = 20.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Spacer(Modifier.height(20.dp))
-                Text(PrayerComputer.fmt(minute, settings.use24Hour), color = Color.White, fontSize = 64.sp, lineHeight = 68.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.5).sp, maxLines = 1)
-                Text(now.format(dateLine), color = Color.White, fontSize = 17.sp)
-                Text("${HijriCalendar.label(HijriCalendar.dayAt(now, settings), settings)}, ${settings.placeName}", color = Color(0xFFE8EDF8), fontSize = 15.sp, textAlign = TextAlign.Center)
+                Text("${HijriCalendar.label(HijriCalendar.dayAt(now, settings), settings)}, ${settings.placeName.substringBefore(',')}", Modifier.padding(top = 10.dp), style = type.titleMedium.lifted(), color = skin.ink, textAlign = TextAlign.Center)
+                Text(words?.title.orEmpty(), Modifier.padding(top = 4.dp), style = type.displayMedium.lifted(), color = if (sky) skin.ink else Color(0xFFFFC2B4), textAlign = TextAlign.Center)
+                Figures(PrayerComputer.fmt(minute, settings.use24Hour).substringBefore(' '), figures(if (flat) 64f else 104f))
             }
-            Column(Modifier.padding(vertical = 32.dp).widthIn(max = 460.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(words?.title.orEmpty(), color = Color(0xFFFFDF9A), fontSize = 38.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                Spacer(Modifier.height(10.dp))
-                Text(words?.body.orEmpty(), color = Color.White, fontSize = 18.sp, lineHeight = 26.sp, textAlign = TextAlign.Center)
-            }
-            Column(Modifier.widthIn(max = 460.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                val beat by if (at == null) rememberInfiniteTransition(label = "ring").animateFloat(1f, 1.03f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "beat")
-                else remember { mutableStateOf(1f) }
+            Column(Modifier.widthIn(max = 480.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(words?.body.orEmpty(), Modifier.padding(horizontal = 14.dp, vertical = 8.dp), style = type.titleMedium.lifted(), color = skin.ink, textAlign = TextAlign.Center)
                 if (words?.canSnooze == true) {
-                    OutlinedButton(onSnooze, Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = CircleShape, colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
-                        Text("Snooze ${Scheduler.SNOOZE_MINUTES} minutes", fontSize = 17.sp)
+                    OutlinedButton(onSnooze, Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = CircleShape, colors = ButtonDefaults.outlinedButtonColors(containerColor = skin.glass, contentColor = skin.ink)) {
+                        Text("Snooze ${Scheduler.SNOOZE_MINUTES} minutes", style = type.titleMedium)
                     }
                 }
-                Button(onStop, Modifier.fillMaxWidth().heightIn(min = 72.dp).scale(beat), shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF2C462), contentColor = Color(0xFF241A03))) {
-                    Text("Stop", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                }
+                SlideToStop(moving, onStop)
             }
         }
+    }
+}
+
+/** Slid across, so that a half-asleep touch or a pocket cannot silence it. A screen reader stops it with one press. */
+@Composable
+private fun SlideToStop(moving: Boolean, onStop: () -> Unit) {
+    val skin = LocalSkin.current; val scope = rememberCoroutineScope(); val x = remember { Animatable(0f) }
+    val beat by if (moving) rememberInfiniteTransition(label = "ring").animateFloat(0f, 1f, infiniteRepeatable(tween(1000), RepeatMode.Reverse), label = "beat") else remember { mutableStateOf(0f) }
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().height(84.dp).background(if (skin.design == Design.AASMAN) Color(0xE6262A33) else Color(0xE60F322F), CircleShape).border(1.5.dp, skin.rim, CircleShape)
+            .clearAndSetSemantics { contentDescription = "Stop"; role = Role.Button; onClick("Stop") { onStop(); true } },
+    ) {
+        val far = constraints.maxWidth - with(androidx.compose.ui.platform.LocalDensity.current) { 84.dp.toPx() }
+        Text("Slide to stop", Modifier.align(Alignment.Center).padding(start = 48.dp), style = MaterialTheme.typography.titleLarge, color = skin.ink.copy(alpha = (1f - x.value / far * 1.6f).coerceIn(0f, 1f)))
+        Box(
+            Modifier.offset { IntOffset((x.value + if (x.value == 0f) beat * 9.dp.toPx() else 0f).roundToInt(), 0) }.padding(7.dp).size(70.dp)
+                .background(if (skin.design == Design.AASMAN) Color(0xFFFFC45C) else Color(0xFFFF6A4A), CircleShape)
+                .pointerInput(far) {
+                    detectHorizontalDragGestures(
+                        onDragEnd = { scope.launch { if (x.value > far * 0.72f) { x.animateTo(far, tween(120)); onStop() } else x.animateTo(0f, tween(260)) } },
+                        onDragCancel = { scope.launch { x.animateTo(0f, tween(260)) } },
+                    ) { c, dx -> c.consume(); scope.launch { x.snapTo((x.value + dx).coerceIn(0f, far)) } }
+                },
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(34.dp), tint = Color(0xFF2A1000)) }
     }
 }

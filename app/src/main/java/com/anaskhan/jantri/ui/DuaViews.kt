@@ -37,7 +37,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
@@ -58,7 +57,7 @@ import com.anaskhan.jantri.core.TajweedRule
 private val IndoPak = FontFamily(Font(R.font.indopak))
 
 @Composable
-internal fun isDark() = MaterialTheme.colorScheme.background.luminance() < 0.5f
+internal fun isDark() = LocalScene.current.dark
 
 private fun ink(rule: TajweedRule, dark: Boolean): Color = when (rule) {
     TajweedRule.GHUNNAH -> if (dark) Color(0xFFFF9B6A) else Color(0xFFC2410C)

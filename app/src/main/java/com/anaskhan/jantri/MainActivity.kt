@@ -13,12 +13,31 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import com.anaskhan.jantri.ui.BAR
+import com.anaskhan.jantri.ui.Backdrop
+import com.anaskhan.jantri.ui.LocalPage
+import com.anaskhan.jantri.ui.LocalSkin
+import com.anaskhan.jantri.ui.Mark
+import com.anaskhan.jantri.ui.Page
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -28,8 +47,6 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.WbTwilight
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -90,13 +107,15 @@ class MainActivity : ComponentActivity() {
                 Look.LIGHT -> false
                 Look.DARK -> true
             }
-            // The clock and battery must stay readable whatever the phone itself is set to.
-            DisposableEffect(dark) {
+            // The clock and battery lie over a picture, which is dark at the top except where the live sky is shown in the light theme.
+            var showSky by rememberSaveable { mutableStateOf(false) }
+            val pale = showSky && !dark
+            DisposableEffect(pale) {
                 val clear = android.graphics.Color.TRANSPARENT
-                enableEdgeToEdge(SystemBarStyle.auto(clear, clear) { dark }, SystemBarStyle.auto(clear, clear) { dark })
+                enableEdgeToEdge(if (pale) SystemBarStyle.light(clear, clear) else SystemBarStyle.dark(clear), SystemBarStyle.dark(clear))
                 onDispose { }
             }
-            JantriTheme(dark) { androidx.compose.runtime.CompositionLocalProvider(com.anaskhan.jantri.ui.LocalFlip provides {
+            JantriTheme(dark, settings.design) { com.anaskhan.jantri.ui.Restyling({ settings = settings.copy(design = it); store.save(settings); Scheduler.refresh(this@MainActivity, settings) }) { androidx.compose.runtime.CompositionLocalProvider(com.anaskhan.jantri.ui.LocalFlip provides {
                 settings = settings.copy(look = if (dark) Look.LIGHT else Look.DARK); store.save(settings)
             }) {
                 var tab by rememberSaveable { mutableIntStateOf(when (go) { "ramadan" -> 1; "duas" -> 3; else -> 0 }) }
@@ -132,64 +151,100 @@ class MainActivity : ComponentActivity() {
                     Scheduler.refresh(this@MainActivity, newSettings)
                 }
 
+                fun askNotifications() {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+
+                // An alert that has just been turned on is no use to a phone that may not show it.
+                fun ringing(newSettings: Settings) {
+                    fun count(s: Settings) = s.prayerAlerts.size + listOf(s.notifySehriEndEnabled, s.notifyIftarEnabled).count { it }
+                    if (count(newSettings) > count(settings) && !com.anaskhan.jantri.notify.Notifications.allowed(this@MainActivity)) askNotifications()
+                    update(newSettings)
+                }
+
                 if (!settings.placeAsked) com.anaskhan.jantri.ui.PlaceQuestion(settings) { update(it) }
 
-                Scaffold(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    bottomBar = {
-                        com.anaskhan.jantri.ui.BottomBar(tabs, tab) { if (it == tab) page = null; tab = it; printing = false }
-                    },
-                ) { inner ->
-                    val top = inner.calculateTopPadding()
-                    if (printing) {
-                        BackHandler { printing = false }
-                        Box(Modifier.fillMaxSize().padding(bottom = inner.calculateBottomPadding())) { com.anaskhan.jantri.ui.PrintScreen(settings, { printing = false }, top) }
-                    } else Box(Modifier.fillMaxSize().padding(bottom = inner.calculateBottomPadding())) {
-                        Crossfade(tab, animationSpec = tween(220), label = "tab") { shown -> places.SaveableStateProvider(shown) { when (shown) {
-                            0 -> Box {
-                            val scroll = rememberScrollState()
-                            Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp)) {
-                                HomeScreen(
-                                    settings = settings,
-                                    onOpenSettings = { settingsAt(SettingsPage.TIMES) },
-                                    onOpenMoon = { tab = 2 },
-                                    onChange = { update(it) },
-                                    top = top,
+                // One time opened from Today, by its name and its date.
+                var time by rememberSaveable { mutableStateOf<String?>(null) }
+                fun leave() { printing = false; showSky = false; time = null }
+                val bars = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + BAR
+                val top = WindowInsets.safeDrawing.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
+                BoxWithConstraints(Modifier.fillMaxSize()) { androidx.compose.runtime.CompositionLocalProvider(
+                    LocalPage provides Page(maxHeight, bars), LocalContentColor provides LocalSkin.current.ink,
+                ) {
+                    Backdrop(tab)
+                    val at = time
+                    val over = if (printing) "print" else if (showSky) "sky" else if (at != null) "time" else ""
+                    AnimatedContent(
+                        over to tab, Modifier.fillMaxSize(), label = "page",
+                        transitionSpec = { (fadeIn(tween(260)) + scaleIn(tween(320), 0.97f)) togetherWith fadeOut(tween(160)) },
+                    ) { (cover, shown) ->
+                        val side = Modifier.fillMaxSize()
+                        when (cover) {
+                            "print" -> { BackHandler { printing = false }; com.anaskhan.jantri.ui.PrintScreen(settings, { printing = false }, top) }
+                            "sky" -> {
+                                BackHandler { showSky = false }
+                                Column(side.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = bars)) { com.anaskhan.jantri.ui.SkyScreen(settings, { update(it) }, { showSky = false }, top = top) }
+                            }
+                            "time" -> {
+                                BackHandler { time = null }
+                                // Kept while the page fades away.
+                                val last = remember { at ?: "ASR ${java.time.LocalDate.now(settings.zone)}" }; val (name, day) = (time ?: last).split(" ")
+                                val now by produceState(java.time.LocalDateTime.now(settings.zone), settings.zoneId) { while (true) { value = java.time.LocalDateTime.now(settings.zone); kotlinx.coroutines.delay(15_000) } }
+                                com.anaskhan.jantri.ui.PrayerPage(
+                                    Mark.valueOf(name), java.time.LocalDate.parse(day), settings, now, { time = "${it.name} $day" }, { time = null }, { ringing(it) }, { time = null; settingsAt(SettingsPage.ALERTS) }, top,
                                 )
                             }
-                            com.anaskhan.jantri.ui.StatusStrip(top) { scroll.value }
-                            }
-                            1 -> Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-                                TableScreen(settings = settings, onOpenSettings = { settingsAt(SettingsPage.DATES) }, top = top, onAdjust = { settingsAt(SettingsPage.TIMES) })
-                            }
-                            2 -> Column(Modifier.fillMaxSize().padding(top = top).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-                                com.anaskhan.jantri.ui.PageTitle("Moon")
-                                MoonScreen(
-                                    settings = settings,
-                                    onChange = { update(it) },
-                                    onOpenRules = { settingsAt(SettingsPage.DATES) },
-                                )
-                            }
-                            3 -> Column(Modifier.fillMaxSize().padding(top = top).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-                                DuasScreen()
-                            }
-                            else -> Column(Modifier.fillMaxSize().padding(top = top).verticalScroll(androidx.compose.runtime.key(page) { rememberScrollState() }).padding(horizontal = 16.dp)) {
-                                SettingsScreen(
-                                    settings = settings,
-                                    onChange = { update(it) },
-                                    page = page, onPage = { page = it },
-                                    onRequestNotifications = {
-                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                            notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                        }
-                                    },
-                                )
-                            }
-                        } } }
+                            else -> places.SaveableStateProvider(shown) { when (shown) {
+                                0 -> Box {
+                                    val scroll = rememberScrollState()
+                                    Column(side.verticalScroll(scroll).padding(horizontal = 16.dp).padding(bottom = bars)) {
+                                        HomeScreen(
+                                            settings = settings,
+                                            onOpenSettings = { settingsAt(SettingsPage.TIMES) },
+                                            onOpenMoon = { tab = 2 },
+                                            onChange = { ringing(it) },
+                                            top = top,
+                                            onOpenTime = { mark, day -> time = "${mark.name} $day" },
+                                            onOpenSky = { showSky = true },
+                                        )
+                                    }
+                                    com.anaskhan.jantri.ui.StatusStrip(top) { scroll.value }
+                                }
+                                1 -> Column(side.padding(horizontal = 16.dp)) {
+                                    TableScreen(settings = settings, onOpenSettings = { settingsAt(SettingsPage.DATES) }, top = top, onAdjust = { settingsAt(SettingsPage.TIMES) })
+                                }
+                                2 -> Box {
+                                    val scroll = rememberScrollState()
+                                    Column(side.verticalScroll(scroll).padding(horizontal = 16.dp).padding(bottom = bars)) {
+                                        MoonScreen(settings = settings, onChange = { update(it) }, onOpenRules = { settingsAt(SettingsPage.DATES) }, top = top)
+                                    }
+                                    com.anaskhan.jantri.ui.StatusStrip(top) { scroll.value }
+                                }
+                                3 -> Box {
+                                    val scroll = rememberScrollState()
+                                    Column(side.verticalScroll(scroll).padding(top = top, bottom = bars).padding(horizontal = 16.dp)) { DuasScreen() }
+                                    com.anaskhan.jantri.ui.StatusStrip(top) { scroll.value }
+                                }
+                                else -> Box {
+                                    val scroll = androidx.compose.runtime.key(page) { rememberScrollState() }
+                                    Column(side.verticalScroll(scroll).padding(top = top, bottom = bars).padding(horizontal = 16.dp)) {
+                                        SettingsScreen(
+                                            settings = settings,
+                                            onChange = { update(it) },
+                                            page = page, onPage = { page = it },
+                                            onRequestNotifications = { askNotifications() },
+                                        )
+                                    }
+                                    com.anaskhan.jantri.ui.StatusStrip(top) { scroll.value }
+                                }
+                            } }
+                        }
                     }
+                    com.anaskhan.jantri.ui.BottomBar(tabs, tab, Modifier.align(Alignment.BottomCenter)) { if (it == tab) page = null; tab = it; leave() }
+                } }
                 }
-                }
-            } }
+            } } }
         }
     }
 }

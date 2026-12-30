@@ -53,9 +53,18 @@ The defaults are not guesses. They are the margins a real sheet uses: with 18°/
 
 Ramadan day 1 defaults to the date the new crescent should first be visible to the eye from your own place. The printed Saudi Umm al-Qura calendar is there as a choice, but it can run a day ahead of India: for 1447 it says 18 February 2026, one day before India actually began. Any month can be moved by up to two days either way, so the day number, the date column and the alerts all follow what your masjid announced rather than what a printed sheet had to assume.
 
-## The sky on Today
+## Two designs
 
-The top of the Today tab is the sky over your place right now: the sun and moon at their calculated positions, the moon's real phase, and light that follows the sun's height. The gold line fills from the end of sehri to iftar. Drag it sideways to see any other hour of the day.
+Settings > Design changes how the whole app looks. The times, alerts and pages are the same in both.
+
+- **Aasman** shows the whole day as one sky. The sun moves down past each time, and at night the moon does.
+- **Bagh** shows a garden. Each prayer has a flower that opens when its time comes.
+
+Makruh times are marked with a colour, a pattern and the word, so they never depend on colour alone. The skies and flowers are pictures made for this app. The typefaces, Hanken Grotesk and Laila, are under the Open Font License.
+
+## The sun and moon now
+
+The globe button on Today opens the sky over your place: the sun and moon at their calculated positions, the moon's real phase, and light that follows the sun's height. The gold line fills from the end of sehri to iftar. Drag it sideways to see any other hour of the day.
 
 ## The Moon tab
 

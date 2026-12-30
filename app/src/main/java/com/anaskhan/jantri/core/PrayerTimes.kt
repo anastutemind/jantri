@@ -71,6 +71,7 @@ data class Settings(
     /** How long after sunrise and before sunset prayer is held back. Sheets print 10 to 20. */
     val sunMarginMin: Int = 15,
     val look: Look = Look.SYSTEM,
+    val design: Design = Design.AASMAN,
     /** Today's panel shows the sky from the ground instead of the Earth from space. */
     val skyFromGround: Boolean = false,
     /** Whether the question about the place has been answered, or put aside. */
@@ -85,6 +86,12 @@ data class Settings(
     val fajrAngle: Double get() = customFajrAngle ?: method.fajrAngle
     val ishaAngle: Double? get() = customIshaAngle ?: method.ishaAngle
     val zone: ZoneId get() = runCatching { ZoneId.of(zoneId) }.getOrDefault(ZoneId.of("Asia/Kolkata"))
+}
+
+/** The two ways the whole app can look: the day as one sky, or a garden with a flower for each prayer. */
+enum class Design(val label: String, val title: String, val about: String) {
+    AASMAN("Aasman", "Aasman, the sky", "The whole day as one sky, with the sun moving down past each time."),
+    BAGH("Bagh", "Bagh, the garden", "A flower for each prayer. It opens when its time comes."),
 }
 
 enum class Look(val label: String) { SYSTEM("Phone's setting"), LIGHT("Light"), DARK("Dark") }

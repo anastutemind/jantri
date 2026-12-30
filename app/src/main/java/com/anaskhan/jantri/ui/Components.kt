@@ -24,8 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -40,14 +38,7 @@ fun SectionCard(
     container: Color = MaterialTheme.colorScheme.surface,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // A rule across the page starts each section; only a tinted one gets a block of its own.
-    val rule = MaterialTheme.colorScheme.primary; val block = container != MaterialTheme.colorScheme.surface
-    Column(
-        Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp).then(
-            if (block) Modifier.clip(RoundedCornerShape(12.dp)).background(container).padding(16.dp)
-            else Modifier.drawBehind { drawLine(rule, Offset(0f, 0f), Offset(size.width, 0f), 1.5.dp.toPx()) }.padding(top = 14.dp, bottom = 8.dp)
-        ),
-    ) {
+    Panel(container = container) {
             if (title != null) {
                 Text(title, style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(10.dp))
@@ -134,18 +125,18 @@ fun Stepper(
 }
 
 @Composable
-private fun StepButton(up: Boolean, enabled: Boolean, onClick: () -> Unit) {
+internal fun StepButton(up: Boolean, enabled: Boolean, says: String = if (up) "Increase" else "Decrease", onClick: () -> Unit) {
     Box(
         Modifier
-            .size(48.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .size(46.dp)
+            .clip(androidx.compose.foundation.shape.CircleShape)
             .background(if (enabled) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
             .clickable(enabled = enabled) { onClick() },
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             if (up) Icons.Filled.Add else Icons.Filled.Remove,
-            contentDescription = if (up) "Increase" else "Decrease",
+            contentDescription = says,
             modifier = Modifier.size(18.dp),
             tint = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
         )
@@ -172,11 +163,11 @@ fun Chip(
 @Composable
 fun Choice(options: List<String>, selected: Int, modifier: Modifier = Modifier, onPick: (Int) -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Row(modifier.clip(RoundedCornerShape(10.dp)).background(scheme.surfaceVariant).padding(3.dp)) {
+    Row(modifier.clip(RoundedCornerShape(22.dp)).background(scheme.surfaceVariant).padding(4.dp)) {
         options.forEachIndexed { i, text ->
             val on = i == selected
             Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
+                Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
                     .background(if (on) scheme.primary else Color.Transparent)
                     .clickable(role = Role.RadioButton) { onPick(i) }
                     .semantics { this.selected = on }

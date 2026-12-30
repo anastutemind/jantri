@@ -4,25 +4,22 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.view.View
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.performClick
+import androidx.core.graphics.ColorUtils
 import com.anaskhan.jantri.core.AvoidTimes
+import com.anaskhan.jantri.core.Design
+import com.anaskhan.jantri.core.PrayerAlert
 import com.anaskhan.jantri.core.PrayerComputer
 import com.anaskhan.jantri.core.Settings
-import com.anaskhan.jantri.ui.DayLine
 import com.anaskhan.jantri.ui.HomeScreen
-import com.anaskhan.jantri.ui.JantriTheme
+import com.anaskhan.jantri.ui.Moments
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -35,7 +32,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlin.math.sqrt
 
-/** What Today really draws: the words over the counter, and the makruh stretches on the day line. */
+/** What Today really draws: the words over the counter, the makruh times beside their prayers, and the bells. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w411dp-h900dp-xhdpi")
@@ -44,15 +41,17 @@ class TodayTest {
     private val s = Settings(placeName = "Panjim, Goa", lat = 15.4989, lng = 73.8278, skyFromGround = true, placeAsked = true, ramadanStartOverride = "2026-02-19")
     private lateinit var view: View
 
-    private fun show(dark: Boolean, content: @Composable () -> Unit) = rule.setContent {
+    private fun show(dark: Boolean, design: Design = Design.AASMAN, content: @Composable () -> Unit) = rule.setContent {
         view = LocalView.current
-        JantriTheme(dark = dark) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Box(Modifier.padding(horizontal = 16.dp)) { content() } } }
+        Stage(dark, design) { content() }
     }
 
-    @Test
-    fun `the screen counts down to the closest time all day`() {
+    @Test fun `the sky counts down to the closest time all day`() = countsDown(Design.AASMAN)
+    @Test fun `the garden counts down to the closest time all day`() = countsDown(Design.BAGH)
+
+    private fun countsDown(design: Design) {
         val at = mutableStateOf(LocalDateTime.of(2026, 12, 30, 0, 30))
-        show(dark = true) { androidx.compose.runtime.key(at.value) { HomeScreen(s, {}, clock = { at.value }, ticking = false) } }
+        show(dark = true, design = design) { androidx.compose.runtime.key(at.value) { HomeScreen(s, {}, clock = { at.value }, ticking = false) } }
         fun check(now: LocalDateTime, label: String, minute: Int, date: LocalDate = now.toLocalDate()) {
             at.value = now; rule.waitForIdle()
             val left = Duration.between(now, date.atStartOfDay().plusMinutes(minute.toLong())).seconds
@@ -71,39 +70,35 @@ class TodayTest {
         check(fast.atTime(17, 52), "Ramadan day 14. Iftar in", PrayerComputer.iftar(PrayerComputer.compute(fast, s), s))
     }
 
-    @Test fun makruhStandsOutInLight() = makruhStandsOut(dark = false)
-    @Test fun makruhStandsOutInDark() = makruhStandsOut(dark = true)
+    @Test fun makruhStandsOutInTheSky() = makruhStandsOut(Design.AASMAN)
+    @Test fun makruhStandsOutInTheGarden() = makruhStandsOut(Design.BAGH)
 
-    /** At sunrise and sunset the sky is orange, so the makruh colour must be far from it on both sides. */
-    private fun makruhStandsOut(dark: Boolean) {
-        val day = LocalDate.of(2026, 12, 30); val t = PrayerComputer.compute(day, s)
-        val sehri = PrayerComputer.sehriEnd(t, s)
-        show(dark) { DayLine(s, t, sehri, PrayerComputer.iftar(t, s), t.dhuhr + 120) }
-        val px = view.resources.displayMetrics.density
-        val from = sehri - 45; val to = t.isha + 45
-        fun y(minute: Int, dp: Int = 0) = ((470f * (minute - from) / (to - from) + dp) * px).toInt()
+    /** Every makruh time is named on Today, in white that can be read, on a colour far from the picture around it. */
+    private fun makruhStandsOut(design: Design) {
+        show(dark = true, design = design) { HomeScreen(s, {}, clock = { LocalDateTime.of(2026, 12, 30, 9, 8) }, ticking = false) }
         val picture = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-        fun colour(y: Int) = picture.getPixel((31 * px).toInt(), y)
-        // The sky is worked out off the screen's own thread; the night at the top is dark blue once it is there.
-        for (i in 0 until 100) {
-            rule.waitForIdle(); view.draw(Canvas(picture))
-            if (colour(y(from, 12)).let { Color.blue(it) < 90 && Color.blue(it) > Color.red(it) + 20 }) break
-            Thread.sleep(50)
-        }
+        repeat(20) { rule.waitForIdle(); view.draw(Canvas(picture)); Thread.sleep(50) }
         fun apart(a: Int, b: Int): Double {
             val r = Color.red(a) - Color.red(b); val g = Color.green(a) - Color.green(b); val l = Color.blue(a) - Color.blue(b)
             return sqrt((r * r + g * g + l * l).toDouble())
         }
-        val seen = AvoidTimes.of(t, s).associate { z ->
-            // Midday is so short that it is drawn at least five high, so look just under its first minute.
-            val mark = colour(y(z.from, 3)); val end = maxOf(y(z.to), y(z.from, 5))
-            // Three away is the first of the sky past the white edge, which is one and a half wide.
-            z.name to listOf(mark, colour(y(z.from, -3)), colour(end + (3 * px).toInt()), colour(y(z.from, -1)))
+        for (z in AvoidTimes.of(PrayerComputer.compute(LocalDate.of(2026, 12, 30), s), s)) {
+            val tag = rule.onNodeWithText("Makruh ${Moments.span(z, s)}", useUnmergedTree = true).assertIsDisplayed()
+            val at = tag.fetchSemanticsNode().boundsInRoot; val mid = at.center.y.toInt()
+            // The words begin eight in from the edge of the colour, so four before them is colour and thirteen is past it.
+            val inside = picture.getPixel((at.left - 8).toInt(), mid); val beside = listOf(picture.getPixel((at.left - 26).toInt(), mid), picture.getPixel((at.right + 26).toInt(), mid))
+            println("makruh $design ${z.name} %06X beside %06X %06X".format(inside and 0xFFFFFF, beside[0] and 0xFFFFFF, beside[1] and 0xFFFFFF))
+            assertTrue("${z.name}: white on it is hard to read", ColorUtils.calculateContrast(Color.WHITE, inside or (0xFF shl 24)) >= 4.5)
+            beside.forEach { assertTrue("${z.name} is too close to what is beside it", apart(inside, it) > 70) }
         }
-        println("makruh dark=$dark " + seen.map { (n, c) -> n + c.joinToString(" ", " ") { "%06X".format(it and 0xFFFFFF) } + " apart %.0f %.0f".format(apart(c[0], c[1]), apart(c[0], c[2])) })
-        for ((name, c) in seen) {
-            assertTrue("$name is too close to the sky beside it", apart(c[0], c[1]) > 120 && apart(c[0], c[2]) > 120)
-            assertTrue("$name has no white edge", apart(c[3], Color.WHITE) < 10)
-        }
+    }
+
+    /** A bell on Today is the same alert as the one in Settings. */
+    @Test fun aBellTurnsItsAlertOn() {
+        val now = mutableStateOf(s.copy(prayerAlerts = emptySet()))
+        show(dark = true) { HomeScreen(now.value, {}, onChange = { now.value = it }, clock = { LocalDateTime.of(2026, 12, 30, 9, 8) }, ticking = false) }
+        rule.onNodeWithContentDescription("Alert for Asr, off").performClick(); rule.waitForIdle()
+        assertTrue(now.value.prayerAlerts == setOf(PrayerAlert.ASR))
+        rule.onNodeWithContentDescription("Alert for Asr, on").assertIsDisplayed()
     }
 }

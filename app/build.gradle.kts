@@ -27,8 +27,8 @@ android {
         applicationId = "com.anaskhan.jantri"
         minSdk = 26
         targetSdk = 36
-        versionCode = 18
-        versionName = "2.7.3"
+        versionCode = 19
+        versionName = "3.0.0"
         resourceConfigurations += listOf("en")
     }
 
@@ -50,6 +50,14 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (hasKey) signingConfig = signingConfigs.getByName("upload")
         }
+        // The release build under a name of its own, so it can be tried on a phone beside the one from Google Play.
+        create("trial") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".trial"
+            versionNameSuffix = "-trial"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+        }
     }
 
     compileOptions {
@@ -70,6 +78,8 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            // Names each test as it starts, so one that never ends can be found.
+            all { it.testLogging { events("started", "failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } }
         }
     }
 }
