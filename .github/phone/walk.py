@@ -76,7 +76,7 @@ def press(text, wait=1.8):
             shell(f"input tap {(x0 + x1) // 2} {(y0 + y1) // 2}")
             time.sleep(wait)
             return True
-    wrong.append(f"could not find '{text}'")
+    wrong.append(f"could not find '{text}' among {[n for n, _ in words()][:12]}")
     return False
 
 
@@ -260,7 +260,12 @@ duas("bagh")
 def tour():
     for n in range(5):
         tab(n, 2.4)
-    top()
+    # Filming makes this phone slower still, and a tap can get lost.
+    for _ in range(4):
+        if any(n == "Tahajjud" for n, _ in words()):
+            break
+        tab(0, 4)
+        top()
     if press("Dhuhr", 4):
         shell("input keyevent 4")
     time.sleep(2)

@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: phone-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   phone:
     runs-on: ubuntu-24.04
