@@ -47,15 +47,17 @@ private val DarkColors = darkColorScheme(
 class Scene(
     val dark: Boolean, val top: Color, val mid: Color, val low: Color, val card: Color, val chip: Color, val chipOn: Color,
     val ink: Color, val soft: Color, val accent: Color, val moonRing: Color, val sunRing: Color,
+    /** The makruh times. Violet, because the sky itself is orange when the sun rises and sets. */
+    val makruh: Color,
 )
 
 private val NightScene = Scene(
     true, Color(0xFF04070F), Color(0xFF0A1428), Color(0xFF101D33), Color(0xFF192225), Color(0xFF232E31), Color(0xFF2F3D40),
-    Color(0xFFF4F6FA), Color(0xFFB3BFCE), JantriGoldLight, Color(0xFFBCD0F0), Color(0xFFF0C666),
+    Color(0xFFF4F6FA), Color(0xFFB3BFCE), JantriGoldLight, Color(0xFFBCD0F0), Color(0xFFF0C666), Color(0xFFC65BE8),
 )
 private val DayScene = Scene(
     false, Color(0xFFCFE0F5), Color(0xFFE3ECF8), Color(0xFFF8F1E4), Color.White, Color(0xFFF1F4F6), Color(0xFFE1ECE7),
-    Color(0xFF14233A), Color(0xFF4D5D74), Color(0xFF8A5F00), Color(0xFF5B7198), Color(0xFFC08400),
+    Color(0xFF14233A), Color(0xFF4D5D74), Color(0xFF8A5F00), Color(0xFF5B7198), Color(0xFFC08400), Color(0xFF8E24AA),
 )
 
 val LocalScene = staticCompositionLocalOf { NightScene }
