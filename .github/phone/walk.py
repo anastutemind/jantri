@@ -13,7 +13,13 @@ wrong = []
 
 
 def adb(*args, check=True, raw=False):
-    done = subprocess.run(["adb", *args], capture_output=True, timeout=240)
+    # The line to a virtual phone drops now and then; a second try gets through.
+    for _ in range(6):
+        done = subprocess.run(["adb", *args], capture_output=True, timeout=240)
+        if not done.returncode or not re.search(rb"closed|offline|not found|no devices", done.stderr):
+            break
+        time.sleep(3)
+        subprocess.run(["adb", "wait-for-device"], timeout=240)
     if check and done.returncode:
         raise SystemExit(f"adb {args}: {done.stderr.decode()}{done.stdout.decode()}")
     return done.stdout if raw else done.stdout.decode()
