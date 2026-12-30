@@ -47,7 +47,12 @@ jobs:
           timeout 420 bash -c 'until [ "$("$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
 
       - name: Walk through the app
-        run: PATH="$ANDROID_HOME/platform-tools:$PATH" python3 .github/phone/walk.py walk/jantri-trial.apk walk
+        run: PATH="$ANDROID_HOME/platform-tools:$PATH" python3 -u .github/phone/walk.py walk/jantri-trial.apk walk
+
+      - name: Say why the virtual phone stopped
+        if: failure()
+        run: |
+          tail -n 60 emulator.log; pgrep -a qemu || echo "It is no longer running."; free -m; sudo dmesg | tail -n 15
 
       - name: Keep the pictures and films
         if: always()

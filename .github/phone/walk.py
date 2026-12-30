@@ -19,7 +19,8 @@ def adb(*args, check=True, raw=False):
         if not done.returncode or not re.search(rb"closed|offline|not found|no devices", done.stderr):
             break
         time.sleep(3)
-        subprocess.run(["adb", "wait-for-device"], timeout=240)
+        if subprocess.run(["timeout", "60", "adb", "wait-for-device"]).returncode:
+            raise SystemExit(f"The virtual phone is gone, at {args}")
     if check and done.returncode:
         raise SystemExit(f"adb {args}: {done.stderr.decode()}{done.stdout.decode()}")
     return done.stdout if raw else done.stdout.decode()
@@ -30,6 +31,7 @@ def shell(line, check=True):
 
 
 def shot(name):
+    print(time.strftime("%H:%M:%S"), name, flush=True)
     picture = adb("exec-out", "screencap", "-p", raw=True)
     if name:
         open(f"{OUT}/{name}.png", "wb").write(picture)
@@ -93,6 +95,7 @@ def alive(where):
 
 
 def launch():
+    print("open", flush=True)
     shell(f"am start -W -n {APP}/com.anaskhan.jantri.MainActivity")
     time.sleep(6)
 
