@@ -94,6 +94,12 @@ def film(name, act):
     adb("pull", f"/sdcard/{name}.mp4", f"{OUT}/{name}.mp4")
 
 
+def top():
+    for _ in range(6):
+        swipe(0.5, 0.3, 0.5, 0.88, 250, 0.5)
+    time.sleep(1)
+
+
 def alive(where):
     if not shell(f"pidof {APP}", check=False).strip():
         wrong.append(f"the app closed itself: {where}")
@@ -137,6 +143,7 @@ def pages(design, look):
     for n, name in enumerate(("today", "ramadan", "moon", "duas", "settings")):
         tab(n, 3.5)
         shot(f"{design}-{look}-{n}-{name}")
+        colours(f"{design}-{look}-{n}-{name}")
         alive(f"{design} {name}")
         front(f"{design} {look} {name}")
         seen = edges(f"{design} {look} {name}")
@@ -147,8 +154,7 @@ def pages(design, look):
             swipe(0.5, 0.75, 0.5, 0.25, 500)
             shot(f"{design}-{look}-{n}-{name}-{part}")
         edges(f"{design} {look} {name}, further down")
-        for _ in range(4):
-            swipe(0.5, 0.3, 0.5, 0.85, 120, 0.4)
+        top()
 
 
 def dua():
@@ -171,6 +177,8 @@ def duas(design):
         if home is not None and rest and centre is not None and abs(rest[0] - centre) > 2:
             wrong.append(f"{design} duas, {name}: the page rests {rest[0] - centre} away from its place")
 
+    while dua() > 1:
+        press("Dua before", 1.5)
     centre = next((b[0] for n, b in words() if re.fullmatch(r"\d+ of \d+", n)), None)
     y = 0.45
     swipe(0.85, y, 0.2, y, 180); check("quick swipe", 2)
@@ -184,7 +192,7 @@ def duas(design):
     time.sleep(1.4)
     check("swipe taken back", 3)
     # A second swipe while the first is still settling.
-    shell(f"input swipe {int(0.2 * W)} {int(y * H)} {int(0.8 * W)} {int(y * H)} 120; input swipe {int(0.2 * W)} {int(y * H)} {int(0.8 * W)} {int(y * H)} 120")
+    shell(f"input swipe {int(0.2 * W)} {int(y * H)} {int(0.8 * W)} {int(y * H)} 300; input swipe {int(0.2 * W)} {int(y * H)} {int(0.8 * W)} {int(y * H)} 300")
     time.sleep(1.6)
     check("two swipes in a row", 1)
     shot(f"{design}-dua-after-swipes")
@@ -206,11 +214,13 @@ adb("root")
 time.sleep(3)
 adb("wait-for-device")
 shell("settings put global auto_time 0")
+shell("cmd uimode night yes")
 shell("cmd alarm set-timezone Asia/Kolkata", check=False)
 shell("setprop persist.sys.timezone Asia/Kolkata")
 shell("date 123016522026.00")
 adb("install", "-r", "-g", APK)
 launch()
+print(shell("dumpsys window displays | grep -m1 -o 'cutout.*Rect([^)]*)'", check=False), shell("wm density"))
 shot("0-first-open")
 shell("input keyevent 4")
 time.sleep(2)
@@ -219,18 +229,15 @@ BAR = next(((b[1] + b[3]) / 2 / H for n, b in found.items() if n == "Settings"),
 open(f"{OUT}/words.txt", "w").write("\n".join(f"{b} {n}" for n, b in found.items()))
 
 
-def like(name, drawing):
-    """How far the phone's Today is from the drawing of it, band by band. The drawing is of the same minute."""
-    from PIL import Image, ImageChops, ImageStat
-    phone = Image.open(f"{OUT}/{name}.png").convert("RGB")
-    phone = phone.resize((412, round(phone.height * 412 / phone.width)), Image.LANCZOS)
-    drawn = Image.open(drawing).convert("RGB")
-    apart = [round(sum(ImageStat.Stat(ImageChops.difference(phone.crop((0, y, 412, y + 40)), drawn.crop((0, y, 412, y + 40)))).mean) / 3) for y in range(0, min(phone.height, drawn.height) - 40, 40)]
-    print(f"{name}, {phone.size}: apart from the drawing by, of 255, every 40 down: {apart}", flush=True)
+def colours(name):
+    """The mean colour of three columns, every 40 down, so that the phone's page can be held against the drawing."""
+    from PIL import Image
+    page = Image.open(f"{OUT}/{name}.png").convert("RGB").resize((3, H // 40), Image.BOX)
+    rows = ["".join("%02x%02x%02x" % page.getpixel((x, y)) for x in range(3)) for y in range(page.height)]
+    print(f"   colours {name}:", " ".join(rows), flush=True)
 
 
 pages("aasman", "dark")
-like("aasman-dark-0-today", "app/src/main/res/drawable-nodpi/design_aasman.webp")
 duas("aasman")
 
 
@@ -247,14 +254,13 @@ def switch():
 film("film-switch", switch)
 alive("the switch")
 pages("bagh", "dark")
-like("bagh-dark-0-today", "app/src/main/res/drawable-nodpi/design_bagh.webp")
 duas("bagh")
 
 
 def tour():
     for n in range(5):
         tab(n, 2.4)
-    tab(0, 2)
+    top()
     if press("Dhuhr", 4):
         shell("input keyevent 4")
     time.sleep(2)
@@ -277,10 +283,12 @@ settings_page("Design")
 choose(False)
 film("film-aasman", tour)
 tab(0)
+top()
 press("Asr")
 shot("aasman-asr")
 shell("input keyevent 4")
 time.sleep(1)
+top()
 press("Switch to light theme")
 pages("aasman", "light")
 settings_page("Design")

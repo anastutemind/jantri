@@ -109,7 +109,7 @@ class Skin(
 private val SkySkin = Skin(
     Design.AASMAN, Color.White, Color(0xD9FFFFFF), Color(0xFFFFD98C), Color(0xFFFFD98C),
     Color(0x8C0A0E22), Color(0x24FFFFFF), Color.White, Color(0xFF0B1440), Color.White, Color(0xFF0B1440),
-    Color(0xFFA8361C), Color(0xFF8E2A15), FontWeight.Light, FontWeight.Bold,
+    Color(0xFF942612), Color(0xFF7A1C0E), FontWeight.Light, FontWeight.Bold,
 )
 private val GardenSkin = Skin(
     Design.BAGH, Color(0xFFF6F1E4), Color(0xFFDCE6DC), Color(0xFFFFB3A6), Color(0xFFFFD45A),
