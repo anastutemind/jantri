@@ -1,109 +1,145 @@
 package com.anaskhan.jantri.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Print
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.anaskhan.jantri.R
 import com.anaskhan.jantri.core.Ashras
+import com.anaskhan.jantri.core.DayTimes
+import com.anaskhan.jantri.core.Design
+import com.anaskhan.jantri.core.PrayerComputer
+import com.anaskhan.jantri.core.Settings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
-import kotlin.math.PI
-import kotlin.math.sin
 
-private val full = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH)
+private val longDay = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)
+private val midDay = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
 
-private val spots = java.util.Random(5).let { r -> List(46) { Offset(r.nextFloat(), r.nextFloat()) } }
+/** Mercy, forgiveness and freedom from the Fire. */
+private val tens = listOf(Color(0xFF8BE0BE), Color(0xFFFFD27A), Color(0xFFFFA184))
 
-/** The month at a glance: how long to wait, or which day it is, and how far through the three tens. */
+/** Where each day's bud grows on the painted tree, 412 wide. */
+private val buds = intArrayOf(
+    38, 519, 86, 539, 134, 531, 182, 551, 230, 537, 278, 545, 326, 525, 374, 533, 34, 452, 83, 472, 132, 465, 181, 485, 230, 471, 279, 479, 328, 459, 377, 466,
+    58, 389, 107, 410, 156, 402, 205, 422, 254, 402, 303, 410, 352, 390, 80, 328, 129, 348, 178, 340, 227, 355, 276, 335, 325, 343, 198, 284,
+)
+
+/** The month at a glance: how long to wait or which day it is, thirty fasts to tap, and the one that is picked. */
 @Composable
-internal fun RamadanHero(year: Int, start: LocalDate, length: Int, today: LocalDate, day: Int?, place: String, meals: Pair<String, String>?, top: androidx.compose.ui.unit.Dp = 0.dp) {
-    val scene = LocalScene.current; val type = MaterialTheme.typography
+internal fun RamadanHero(
+    year: Int, start: LocalDate, today: LocalDate, day: Int?, settings: Settings, days: List<Triple<Int, LocalDate, DayTimes>>,
+    picked: Int, onPick: (Int) -> Unit, onStart: () -> Unit, onShare: () -> Unit, onAdjust: () -> Unit, top: Dp = 0.dp,
+) {
+    val skin = LocalSkin.current; val type = MaterialTheme.typography; val sky = skin.design == Design.AASMAN
     val wait = ChronoUnit.DAYS.between(today, start)
-    val res = LocalContext.current.resources
-    val moon by produceState<ImageBitmap?>(null) {
-        value = withContext(Dispatchers.Default) { MoonRender.disc(MoonRender.moonTexture(res), 260, 62.0, -35.0, 118.0).asImageBitmap() }
-    }
-    Surface(
-        color = MaterialTheme.colorScheme.background, contentColor = scene.ink, modifier = Modifier.bleed(),
-    ) {
-        Column {
-            Box(Modifier.fillMaxWidth().height(top + 236.dp)) {
-                Canvas(Modifier.matchParentSize()) { dusk(scene, moon) }
-                ThemeButton(Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(top = top + 4.dp, end = 4.dp), scene.ink)
-                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = top + 16.dp, bottom = 20.dp)) {
-                    Text("Ramadan $year AH", style = type.titleMedium, color = scene.accent)
-                    val big = type.displaySmall.copy(fontSize = 68.sp, lineHeight = 72.sp, letterSpacing = (-2).sp)
-                    when {
-                        day != null -> { Text("Day $day", style = big); Text("${Ashras.of(day)?.name.orEmpty()}, ${length - day} days left", style = type.titleMedium) }
-                        wait == 1L -> { Text("1", style = big); Text("day to go", style = type.titleMedium) }
-                        wait > 1 -> { Text("$wait", style = big); Text("days to go", style = type.titleMedium) }
-                        else -> { Text("Complete", style = type.displaySmall); Text("This Ramadan has ended", style = type.titleMedium) }
-                    }
-                }
+    Column(Modifier.padding(top = top + 6.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Ramadan $year AH", Modifier.weight(1f), style = type.titleMedium.lifted(), color = skin.ink)
+            GlassButton(Icons.Outlined.Print, "Print", onClick = LocalPrint.current)
+            GlassButton(Icons.Outlined.Share, "Share", onClick = onShare)
+            GlassButton(Icons.Outlined.Edit, "Change start date", onClick = onStart)
+        }
+        Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (wait < 0 && day == null) Text("Complete", style = type.displaySmall.lifted(), color = skin.ink)
+            else Text(if (day != null) "$day" else "$wait", style = figures(if (sky) 112f else 96f), color = skin.ink, maxLines = 1, softWrap = false)
+            Column(Modifier.padding(start = 14.dp)) {
+                Text(if (day != null) "Day $day" else if (wait == 1L) "day to go" else if (wait > 0) "days to go" else "", style = type.titleLarge.lifted(), color = skin.ink)
+                if (day != null) { Note(Ashras.of(day)?.name.orEmpty()); Note("${30 - day} days left") }
+                else { Note("First fast ${start.format(midDay)},"); Note("when the moon is seen") }
             }
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
-                if (meals != null) {
-                    Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        for ((name, time) in listOf("Sehri ends" to meals.first, "Iftar" to meals.second)) Column(
-                            Modifier.weight(1f),
-                        ) {
-                            Text(name, style = type.labelMedium, color = scene.soft); Text(time, style = type.headlineMedium)
-                        }
-                    }
-                }
-                Text("First fast", style = type.labelMedium, color = scene.soft)
-                Text(start.format(full), style = type.titleMedium)
-                if (wait > 0) Text("Expected in $place, until the moon is seen", style = type.bodyMedium, color = scene.soft)
-                Spacer(Modifier.height(16.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Ashras.all.forEachIndexed { i, a ->
-                        val colour = tens[i].let { if (scene.dark) it else lerp(it, Color.Black, 0.18f) }
-                        Column(Modifier.weight(1f)) {
-                            Row(Modifier.fillMaxWidth().height(10.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                a.days.filter { it <= length }.forEach { d ->
-                                    Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(3.dp)).background(if (wait < 0 && day == null || day != null && d <= day) colour else colour.copy(alpha = 0.26f)))
-                                }
-                            }
-                            Text(a.name.substringBefore(" from"), style = type.labelMedium, modifier = Modifier.padding(top = 5.dp), maxLines = 1)
-                            Text("${a.days.first}–${minOf(a.days.last, length)}", style = type.bodySmall, color = scene.soft)
-                        }
+        }
+        if (sky) Moons(day, picked, onPick) else Tree(day, picked, onPick)
+        val (n, date, t) = days[(picked - 1).coerceIn(0, days.lastIndex)]
+        DayCard(n, date, t, settings, onAdjust)
+    }
+}
+
+/** The moon grows and wanes with the month, so each fast has its own. */
+@Composable
+private fun Moons(day: Int?, picked: Int, onPick: (Int) -> Unit) {
+    val res = LocalContext.current.resources; val type = MaterialTheme.typography; val skin = LocalSkin.current
+    val faces by produceState<List<ImageBitmap>>(emptyList()) {
+        value = withContext(Dispatchers.Default) {
+            val photo = MoonRender.moonTexture(res)
+            (1..30).map { d -> val round = (d - 0.4) / 29.53 * 360; MoonRender.disc(photo, 84, if (round > 180) 360 - round else round, -12.0, if (round > 180) 250.0 else 110.0).asImageBitmap() }
+        }
+    }
+    Column(Modifier.padding(top = 6.dp)) {
+        Ashras.all.forEachIndexed { k, a ->
+            Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 8.dp, bottom = 3.dp)) {
+                Text(a.name.substringBefore(" from").let { if (a.number == 3) "Freedom from the Fire" else it }, Modifier.weight(1f), style = type.titleSmall.lifted(), color = tens[k])
+                Text("${a.days.first} to ${a.days.last}", style = type.bodyMedium.lifted(), color = tens[k])
+            }
+            Row(Modifier.fillMaxWidth()) {
+                a.days.forEach { d ->
+                    val on = d == picked; val shape = RoundedCornerShape(18.dp)
+                    Column(
+                        Modifier.weight(1f).clip(shape).background(if (on) Color.White.copy(alpha = 0.16f) else Color.Transparent).border(1.5.dp, if (on) Color.White else if (d == day) tens[k] else Color.Transparent, shape)
+                            .clickable(role = Role.Button) { onPick(d) }.semantics { selected = on; contentDescription = "Day $d" }.padding(vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        // A fast that is behind you is dimmed.
+                        Box(Modifier.fillMaxWidth().aspectRatio(1f).padding(2.dp)) { faces.getOrNull(d - 1)?.let { Image(it, null, Modifier.fillMaxWidth(), alpha = if (day != null && d < day) 0.45f else 1f) } }
+                        Text("$d", style = type.labelMedium.copy(fontWeight = if (on || d == day) FontWeight.Bold else FontWeight.Medium), color = skin.ink, maxLines = 1)
+                        // The odd nights of the last ten.
+                        Box(Modifier.padding(top = 1.dp).size(5.dp).background(if (d > 20 && d % 2 == 1) tens[2] else Color.Transparent, androidx.compose.foundation.shape.CircleShape))
                     }
                 }
             }
@@ -111,32 +147,79 @@ internal fun RamadanHero(year: Int, start: LocalDate, length: Int, today: LocalD
     }
 }
 
-private val tens = listOf(Color(0xFF6FC7A5), Color(0xFFE9BE5C), Color(0xFFE58B6B))
-
-/** Last light with the first crescent over a quiet town. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.dusk(scene: Scene, moon: ImageBitmap?) {
-    val sky = if (scene.dark) listOf(Color(0xFF0A1330), Color(0xFF28305E), Color(0xFF7C4F6D), Color(0xFFD9875B))
-    else listOf(Color(0xFFBFD4F5), Color(0xFFDCDDF3), Color(0xFFF8DCD3), Color(0xFFFFD6A6))
-    val ground = size.height * 0.90f
-    drawRect(Brush.verticalGradient(sky, 0f, ground))
-    if (scene.dark) spots.forEach { drawCircle(Color.White.copy(alpha = 0.25f + 0.5f * (1 - it.y)), (0.6f + it.x).dp.toPx(), Offset(it.y * size.width, it.x * size.height * 0.5f)) }
-    // The young moon, its real face, lit from the side the sun went down on.
-    val r = 39.dp.toPx(); val c = Offset(size.width * 0.68f, size.height * 0.36f)
-    val glow = if (scene.dark) Color(0xFFFFE7AE) else Color.White
-    drawCircle(Brush.radialGradient(listOf(glow.copy(alpha = if (scene.dark) 0.16f else 0.6f), Color.Transparent), c, r * 3f), r * 3f, c)
-    if (moon != null) drawImage(moon, dstOffset = IntOffset((c.x - r).roundToInt(), (c.y - r).roundToInt()), dstSize = IntSize((2 * r).roundToInt(), (2 * r).roundToInt()), filterQuality = FilterQuality.Medium,
-        // By night the dark side is only faintly there; by day it takes the blue of the sky.
-        blendMode = if (scene.dark) BlendMode.Screen else BlendMode.SrcOver, colorFilter = if (scene.dark) null else ColorFilter.lighting(Color.White, Color(0xFF6A83AD)))
-    // Hills and a masjid against the light.
-    fun ridge(base: Float, rise: Float, seed: Double) = Path().apply {
-        moveTo(0f, size.height)
-        for (i in 0..80) { val u = i / 80.0 * 2 * PI; lineTo(size.width * i / 80f, base - rise * (0.5 + 0.3 * sin(u * 1.2 + seed) + 0.2 * sin(u * 2.7 + seed * 2)).toFloat()) }
-        lineTo(size.width, size.height); close()
+/** One tree with thirty buds. A bud opens for every fast that has come. */
+@Composable
+private fun Tree(day: Int?, picked: Int, onPick: (Int) -> Unit) {
+    val res = LocalContext.current.resources; val type = MaterialTheme.typography
+    val tree = remember { decode(res, R.drawable.bagh_tree) }
+    val grow = remember { Animatable(0.35f) }; LaunchedEffect(Unit) { grow.animateTo(1f, tween(1100)) }
+    Note("One blossom opens for every fast", Modifier.padding(start = 6.dp, top = 2.dp), strong = true)
+    BoxWithConstraints(Modifier.bleed().fillMaxWidth()) {
+        val u = maxWidth / 412f; val from = 236; val tall = u * (650 - from)
+        Canvas(Modifier.fillMaxWidth().height(tall).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+            val p = tree ?: return@Canvas; val px = p.width / 412f
+            drawImage(
+                p, srcOffset = androidx.compose.ui.unit.IntOffset(0, (from * px).toInt()), srcSize = androidx.compose.ui.unit.IntSize(p.width, ((650 - from) * px).toInt()),
+                dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()),
+            )
+            drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.10f to Color.Black, 0.88f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+        }
+        for (d in 1..30) {
+            val x = u * buds[d * 2 - 2]; val y = u * (buds[d * 2 - 1] - from); val on = d == picked; val open = day != null && d <= day
+            val flower = if (d <= 10) Flower.JASMINE else if (d <= 20) Flower.LOTUS else Flower.ROSE
+            Box(
+                Modifier.offset(x = x - 23.dp, y = y - 24.dp).size(width = 46.dp, height = 52.dp).clickable(role = Role.Button) { onPick(d) }.semantics { selected = on; contentDescription = "Day $d" },
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                if (open && d > 1) Picture(flower.picture(), Modifier.offset(y = (-6).dp).size(42.dp * grow.value), ContentScale.Fit, Alignment.Center)
+                Text(
+                    "$d", Modifier.align(Alignment.BottomCenter).then(if (on) Modifier.background(LocalSkin.current.on, RoundedCornerShape(9.dp)).padding(horizontal = 6.dp) else Modifier),
+                    style = type.labelLarge.lifted().let { if (on) it.copy(shadow = null) else it }, color = if (on) LocalSkin.current.onInk else Color.White, textAlign = TextAlign.Center,
+                )
+            }
+        }
     }
-    val near = if (scene.dark) Color(0xFF0B1020) else Color(0xFF6E88A0)
-    val far = lerp(near, sky.last(), 0.55f); val mid = lerp(near, sky.last(), 0.28f)
-    drawPath(ridge(ground - 8.dp.toPx(), 40.dp.toPx(), 2.2), far)
-    drawPath(ridge(ground, 24.dp.toPx(), 5.0), mid)
-    drawPath(Path().apply { masjid(size.width * 0.72f, ground + 2.dp.toPx(), 34.dp.toPx()) }, near)
-    drawPath(ridge(ground + 10.dp.toPx(), 14.dp.toPx(), 0.6), near)
+}
+
+/** The fast that is picked, whole: when it starts and ends, how long it is, and the five prayers. */
+@Composable
+private fun DayCard(n: Int, date: LocalDate, t: DayTimes, s: Settings, onAdjust: () -> Unit) {
+    val type = MaterialTheme.typography; val scheme = MaterialTheme.colorScheme; val sky = LocalSkin.current.design == Design.AASMAN
+    val a = PrayerComputer.sehriEnd(t, s); val b = PrayerComputer.iftar(t, s); val length = "${(b - a) / 60} h ${(b - a) % 60} min"
+    Panel {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Day $n, ${date.format(longDay)}", Modifier.weight(1f), style = type.titleMedium)
+            Text(if (sky) (if (n == 1) "First fast" else "") else length, style = type.bodyMedium, color = scheme.onSurfaceVariant)
+        }
+        if (sky) DayStrip("$length of fasting", Modifier.padding(top = 12.dp, bottom = 10.dp))
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            Column(Modifier.weight(1f)) { Text("Sehri ends", style = type.bodyMedium, color = scheme.onSurfaceVariant); Text(PrayerComputer.fmt(a, s.use24Hour), style = type.headlineSmall) }
+            Column(horizontalAlignment = Alignment.End) { Text("Iftar", style = type.bodyMedium, color = scheme.onSurfaceVariant); Text(PrayerComputer.fmt(b, s.use24Hour), style = type.headlineSmall, color = if (sky) scheme.onSurface else scheme.primary) }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            listOf("Fajr" to t.fajr, "Dhuhr" to t.dhuhr, "Asr" to t.asr, "Maghrib" to t.maghrib, "Isha" to t.isha).forEach { (name, at) ->
+                Column { Text(name, style = type.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1); Text(PrayerComputer.fmt(at, s.use24Hour).substringBefore(' '), style = type.titleSmall, maxLines = 1) }
+            }
+        }
+        TextButton(onClick = onAdjust, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text("Adjust times") }
+    }
+}
+
+/** The painted day laid on its side, from dawn to dusk. */
+@Composable
+internal fun DayStrip(text: String, modifier: Modifier = Modifier) {
+    val res = LocalContext.current.resources; val strip = remember { decode(res, R.drawable.aasman_day) }
+    Box(modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(22.dp)), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.matchParentSize()) {
+            val p = strip ?: return@Canvas; val px = p.width / 412f; val a = 312 * px; val b = 740 * px
+            val k = size.width / (b - a)
+            drawContext.canvas.save()
+            // A quarter turn, so that the top of the picture comes to the left.
+            drawContext.transform.rotate(-90f, Offset.Zero); drawContext.transform.scale(-1f, 1f, Offset.Zero)
+            drawImage(p, srcOffset = androidx.compose.ui.unit.IntOffset(0, a.toInt()), srcSize = androidx.compose.ui.unit.IntSize((size.height / k).toInt().coerceAtMost(p.width), (b - a).toInt()),
+                dstSize = androidx.compose.ui.unit.IntSize(size.height.toInt() + 1, size.width.toInt() + 1))
+            drawContext.canvas.restore()
+        }
+        Text(text, style = MaterialTheme.typography.titleSmall.lifted(), color = Color.White)
+    }
 }

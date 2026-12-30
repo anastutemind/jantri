@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.NotificationsActive
@@ -29,6 +31,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -69,7 +72,7 @@ private val prettyDate = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale
 /** The pages behind Settings, in the order people need them. */
 enum class SettingsPage(val title: String, val icon: ImageVector) {
     PLACE("Place", Icons.Outlined.Place), TIMES("Prayer times", Icons.Outlined.Schedule), DATES("Islamic dates", Icons.Outlined.DarkMode),
-    ALERTS("Alerts and alarm", Icons.Outlined.NotificationsActive), LOOK("Look", Icons.Outlined.Palette), ABOUT("About", Icons.Outlined.Info),
+    ALERTS("Alerts and alarm", Icons.Outlined.NotificationsActive), DESIGN("Design", Icons.Outlined.Palette), LOOK("Light and clock", Icons.Outlined.Contrast), ABOUT("About", Icons.Outlined.Info),
 }
 
 /** What a page is set to now, so most questions are answered without opening it. */
@@ -81,6 +84,7 @@ private fun summary(p: SettingsPage, s: Settings): String = when (p) {
         val on = listOf(s.notifySehriLeadEnabled, s.notifySehriEndEnabled, s.notifyIftarLeadEnabled, s.notifyIftarEnabled).count { it } + s.prayerAlerts.size
         (if (on == 0) "All off" else "$on on") + if (s.ringAsAlarm) ", ringing like an alarm" else ""
     }
+    SettingsPage.DESIGN -> s.design.title
     SettingsPage.LOOK -> listOf("Phone's theme", "Light", "Dark")[s.look.ordinal] + if (s.use24Hour) ", 24 hour clock" else ", 12 hour clock"
     SettingsPage.ABOUT -> "How it works, and sources"
 }
@@ -102,14 +106,18 @@ fun SettingsScreen(
     var editLatLng by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxWidth()) {
-        PageTitle(page?.title ?: "Settings", if (page != null) ({ onPage(null) }) else null)
+        Box(Modifier.fillMaxWidth()) {
+            if (page == null && LocalSkin.current.design == com.anaskhan.jantri.core.Design.BAGH) Box(Modifier.matchParentSize().wrapContentSize(Alignment.TopEnd, unbounded = true)) { Bloom(Flower.SUNFLOWER, Modifier.offset(x = (-34).dp, y = (-58).dp).size(150.dp)) }
+            PageTitle(page?.title ?: "Settings", if (page != null) ({ onPage(null) }) else null)
+        }
         Spacer(Modifier.height(8.dp))
         when (page) {
             null -> {
-                SettingsPage.entries.forEach { p ->
-                    if (p == SettingsPage.ABOUT) PageRow(Icons.Outlined.Print, "Print a jantri", "Ramadan, any month or a whole year", LocalPrint.current)
-                    PageRow(p.icon, p.title, summary(p, settings)) { onPage(p) }
-                }
+                MosqueCard(settings, onChange)
+                Panel(inside = 0.dp) { SettingsPage.entries.forEach { p ->
+                    if (p == SettingsPage.ABOUT) PageRow(Icons.Outlined.Print, "Print a jantri", "Ramadan, any month or a whole year", onClick = LocalPrint.current)
+                    PageRow(p.icon, p.title, summary(p, settings), last = p == SettingsPage.ABOUT) { onPage(p) }
+                } }
             }
             SettingsPage.PLACE -> {
         SectionCard(title = "Location") {
@@ -241,6 +249,7 @@ fun SettingsScreen(
         }
 
             }
+            SettingsPage.DESIGN -> DesignPage(settings.design)
             SettingsPage.LOOK -> {
         SectionCard(title = "Theme") {
             Choice(listOf("Phone's setting", "Light", "Dark"), settings.look.ordinal, Modifier.fillMaxWidth()) {
@@ -263,7 +272,7 @@ fun SettingsScreen(
         }
         SectionCard(title = "Sources") {
             Text(
-                "City coordinates: GeoNames (CC BY 4.0). Earth and Moon photographs: NASA Earth Observatory Blue Marble and NASA's Scientific Visualization Studio (LRO). Moon positions: Astronomy Engine (MIT). Arabic lettering: based on DigitalKhatt IndoPak, © Amine Anane and Tarteel Inc. (SIL Open Font License 1.1). Azaan: recited by Aaqib Azeez, Wikimedia Commons (CC0). NASA does not endorse this app.",
+                "City coordinates: GeoNames (CC BY 4.0). Earth and Moon photographs: NASA Earth Observatory Blue Marble and NASA's Scientific Visualization Studio (LRO). Moon positions: Astronomy Engine (MIT). Arabic lettering: based on DigitalKhatt IndoPak, © Amine Anane and Tarteel Inc. (SIL Open Font License 1.1). Azaan: recited by Aaqib Azeez, Wikimedia Commons (CC0). Lettering: Hanken Grotesk and Laila (SIL Open Font License 1.1). The skies and flowers of Aasman and Bagh were drawn for this app; the light on the flowers uses HDRI maps from pmndrs assets (CC0). NASA does not endorse this app.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -448,16 +457,38 @@ private fun CoordinatesDialog(
     )
 }
 
-/** One line of the list: a picture of what it holds, its name, and how it is set now. */
+/** The two margins people set to agree with the sheet on the mosque's wall, before anything else. */
 @Composable
-private fun PageRow(icon: ImageVector, title: String, now: String, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme; val hair = scheme.outlineVariant
+private fun MosqueCard(s: Settings, onChange: (Settings) -> Unit) {
+    val today = LocalDate.now(s.zone); val t = remember(s, today) { PrayerComputer.compute(today, s) }; val type = MaterialTheme.typography; val soft = MaterialTheme.colorScheme.onSurfaceVariant
+    Panel {
+        Text("Match your mosque's sheet", style = type.titleMedium)
+        Text("Sehri and iftar follow these two everywhere", style = type.bodyMedium, color = soft)
+        @Composable fun one(name: String, note: String, time: Int, less: () -> Unit, more: () -> Unit, low: Boolean, high: Boolean) = Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { Text(name, style = type.titleSmall); Text(note, style = type.bodySmall, color = soft) }
+            StepButton(up = false, enabled = low, says = "$name earlier", onClick = less)
+            Text(PrayerComputer.fmt(time, s.use24Hour), Modifier.width(92.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = type.titleMedium, maxLines = 1)
+            StepButton(up = true, enabled = high, says = "$name later", onClick = more)
+        }
+        one("Sehri ends", Moments.rule(Mark.SEHRI, s), PrayerComputer.sehriEnd(t, s), { onChange(s.copy(sehriSafetyMin = s.sehriSafetyMin + 1)) }, { onChange(s.copy(sehriSafetyMin = s.sehriSafetyMin - 1)) }, s.sehriSafetyMin < 30, s.sehriSafetyMin > -15)
+        one("Iftar", Moments.rule(Mark.IFTAR, s), PrayerComputer.iftar(t, s), { onChange(s.copy(iftarSafetyMin = s.iftarSafetyMin - 1)) }, { onChange(s.copy(iftarSafetyMin = s.iftarSafetyMin + 1)) }, s.iftarSafetyMin > -15, s.iftarSafetyMin < 30)
+    }
+}
+
+/** One line of the list: a sign for what it holds, its name, and how it is set now. */
+@Composable
+private fun PageRow(icon: ImageVector, title: String, now: String, last: Boolean = false, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme; val hair = scheme.outlineVariant; val garden = LocalSkin.current.design == com.anaskhan.jantri.core.Design.BAGH
+    // In the garden each line has a colour of its own; in the sky the sign stands alone.
+    val petal = listOf(0xFF5FBF8A, 0xFFFFD45A, 0xFFF6F1E4, 0xFFFF6FB0, 0xFFFFB6CF, 0xFFFF9C8A, 0xFFC98A5A, 0xFF8FD0E0)[Math.floorMod(SettingsPage.entries.firstOrNull { it.title == title }?.let { if (it == SettingsPage.ABOUT) 7 else it.ordinal } ?: 6, 8)]
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).drawBehind { drawLine(hair, Offset(56.dp.toPx(), size.height), Offset(size.width, size.height), 1.dp.toPx()) }.padding(vertical = 15.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).drawBehind { if (!last) drawLine(hair, Offset(64.dp.toPx(), size.height), Offset(size.width, size.height), 1.dp.toPx()) }.padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(40.dp).background(scheme.primaryContainer, Mihrab), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.padding(top = 6.dp).size(21.dp), tint = scheme.onPrimaryContainer) }
-        Spacer(Modifier.width(16.dp))
+        Box(Modifier.size(38.dp).then(if (garden) Modifier.background(androidx.compose.ui.graphics.Color(petal), androidx.compose.foundation.shape.CircleShape) else Modifier), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(23.dp), tint = if (garden) androidx.compose.ui.graphics.Color(0xFF0A2422) else scheme.primary)
+        }
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(now, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)

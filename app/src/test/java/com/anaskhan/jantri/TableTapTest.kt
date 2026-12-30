@@ -3,17 +3,10 @@ package com.anaskhan.jantri
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getAlignmentLinePosition
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -21,10 +14,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
-import androidx.compose.ui.unit.dp
 import com.anaskhan.jantri.core.PrayerComputer
 import com.anaskhan.jantri.core.Settings
-import com.anaskhan.jantri.ui.JantriTheme
 import com.anaskhan.jantri.ui.SettingsPage
 import com.anaskhan.jantri.ui.SettingsScreen
 import com.anaskhan.jantri.ui.TableScreen
@@ -48,16 +39,18 @@ class TableTapTest {
 
     private fun tap(name: String, dark: Boolean = false) {
         lateinit var view: View
-        rule.setContent { view = LocalView.current; JantriTheme(dark = dark) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Box(Modifier.padding(horizontal = 16.dp)) {
+        rule.setContent { view = LocalView.current; Stage(dark, tab = 1) {
             TableScreen(settings, {}, todayOverride = LocalDate.of(2026, 2, 21))
-        } } } }
+        } }
         val list = rule.onNode(hasScrollToIndexAction())
-        names.forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
         list.performScrollToIndex(1); rule.waitForIdle()
+        // The day at the top of the page also names its prayers, so count from what is there before a tap.
+        fun named(n: String) = rule.onAllNodesWithText(n).fetchSemanticsNodes().size
+        val before = names.associateWith(::named)
         rule.onNodeWithText("20 Feb").performClick(); rule.waitForIdle()
         val t = PrayerComputer.compute(LocalDate.of(2026, 2, 20), settings)
         names.zip(listOf(t.fajr, t.dhuhr, t.asr, t.maghrib, t.isha)).forEach { (n, at) ->
-            rule.onNodeWithText(n).assertIsDisplayed()
+            check(named(n) == before.getValue(n) + 1) { "$n is not under the day" }
             check(rule.onAllNodesWithText(PrayerComputer.fmt(at, settings.use24Hour)).fetchSemanticsNodes().isNotEmpty()) { "$n has no time" }
         }
         // The number, the date, sehri and iftar of a day stand on one line, open or closed.
@@ -68,22 +61,22 @@ class TableTapTest {
         listOf("2", sehri).forEach { check(kotlin.math.abs(line(it) - line("20 Feb")) <= 1f) { "$it is not level with the date" } }
         // Another day closes the first; the same day again closes itself.
         rule.onNodeWithText("21 Feb").performClick(); rule.waitForIdle()
-        names.forEach { rule.onAllNodesWithText(it).assertCountEquals(1) }
+        names.forEach { check(named(it) == before.getValue(it) + 1) { "$it: ${named(it)}" } }
         File("build/screenshots").mkdirs()
         rule.runOnIdle {
             val picture = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888); view.draw(Canvas(picture))
             File("build/screenshots/tap-$name.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
         rule.onNodeWithText("21 Feb").performClick(); rule.waitForIdle()
-        names.forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
+        names.forEach { check(named(it) == before.getValue(it)) { "$it: ${named(it)}" } }
     }
 
     /** Each minute changes the time shown under the prayer, and one press takes all of them back. */
     @Test @Config(qualifiers = "w411dp-h1500dp-xhdpi") fun adjust() {
         val s = mutableStateOf(settings); lateinit var view: View
-        rule.setContent { view = LocalView.current; JantriTheme(dark = true) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Box(Modifier.padding(horizontal = 16.dp)) {
+        rule.setContent { view = LocalView.current; Stage(true, tab = 4) {
             SettingsScreen(s.value, { s.value = it }, {}, SettingsPage.TIMES)
-        } } } }
+        } }
         fun shown() = PrayerComputer.compute(LocalDate.now(s.value.zone), s.value)
         val before = shown().fajr
         rule.onAllNodesWithText("Set all back to 0").assertCountEquals(0)

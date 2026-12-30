@@ -79,6 +79,8 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
     var open by rememberSaveable(month.year) { mutableIntStateOf(nowIn?.number ?: 1) }
 
     var part by rememberSaveable { mutableIntStateOf(first) }
+    // The fast shown under the moons or the tree.
+    var picked by rememberSaveable(month.year) { mutableIntStateOf(todayDay ?: 1) }
     // The day whose five prayers are showing; 0 is none.
     var shown by rememberSaveable(month.year) { mutableIntStateOf(0) }
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -86,14 +88,8 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
     LazyColumn(Modifier.fillMaxWidth(), state = list) {
         item(key = "top") {
             Column {
-                RamadanHero(month.year, month.start, month.days, today, todayDay, settings.placeName, todayDay?.let { d ->
-                    val t = days[d - 1].third
-                    PrayerComputer.fmt(PrayerComputer.sehriEnd(t, settings), settings.use24Hour) to PrayerComputer.fmt(PrayerComputer.iftar(t, settings), settings.use24Hour)
-                }, top)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(onClick = onOpenSettings, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text("Change start date") }
-                    TextButton(onClick = LocalPrint.current, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text("Print") }
-                    TextButton(contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp), onClick = {
+                RamadanHero(
+                    month.year, month.start, today, todayDay, settings, days, picked, { picked = it }, onStart = onOpenSettings, onShare = {
                         val text = buildString {
                             appendLine("RAMADAN ${month.year} AH, ${settings.placeName}")
                             appendLine("Day 1: ${month.start}")
@@ -114,13 +110,10 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
                             putExtra(Intent.EXTRA_TEXT, text)
                         }
                         context.startActivity(Intent.createChooser(send, "Share timetable"))
-                    }) { Text("Share") }
-                }
-                Choice(listOf("Timetable", "The three ashras"), part, Modifier.fillMaxWidth()) { part = it }
-                if (part == 0) Text(
-                    "Tap a day to see all five prayers", style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp),
+                    }, onAdjust = onAdjust, top = top,
                 )
+                Choice(listOf("Timetable", "The three ashras"), part, Modifier.fillMaxWidth().padding(top = 8.dp)) { part = it }
+                if (part == 0) Note("Tap a day to see all five prayers", Modifier.padding(start = 6.dp, top = 12.dp))
             }
         }
         if (part == 1) Ashras.all.forEach { ashra ->
@@ -128,15 +121,15 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
         } else Ashras.all.forEach { ashra ->
             item(key = "ashra${ashra.number}") {
                 Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
-                    Text(ashra.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    Text("Days ${ashra.days.first} to ${ashra.days.last}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(ashra.name, style = MaterialTheme.typography.titleLarge.lifted(), color = LocalSkin.current.ink, modifier = Modifier.weight(1f).padding(start = 6.dp))
+                    Note("Days ${ashra.days.first} to ${ashra.days.last}")
                 }
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                 ) {
                     HeaderCell("Day", 0.5f)
                     HeaderCell("Date", 1.05f)
@@ -147,12 +140,14 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
             items(days.filter { it.first in ashra.days }, key = { it.first }) { (dayNo, date, times) ->
                 val isToday = todayDay == dayNo; val over = settings.fadePast && date.isBefore(today); val hair = MaterialTheme.colorScheme.outlineVariant
                 val wide = shown == dayNo
-                Column(
+                val last = dayNo == ashra.days.last || dayNo == days.size; val foot = RoundedCornerShape(bottomStart = if (last) 22.dp else 0.dp, bottomEnd = if (last) 22.dp else 0.dp)
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface) { Column(
                     Modifier
                         .fillMaxWidth()
+                        .clip(foot)
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = if (LocalScene.current.dark) 0.90f else 1f))
                         .alpha(if (over) 0.42f else 1f)
                         .drawBehind { if (!isToday) drawLine(hair, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
-                        .clip(RoundedCornerShape(8.dp))
                         .background(if (isToday) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
                         .clickable(onClickLabel = if (wide) "Hide the prayers" else "Show the five prayers", role = Role.Button) { shown = if (wide) 0 else dayNo }
                         .semantics { stateDescription = if (wide) "Open" else "Closed" },
@@ -203,14 +198,14 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
                     }
                 }
                 AnimatedVisibility(wide) { FivePrayers(times, settings, onAdjust) }
-                }
+                } }
             }
         }
         item(key = "note") {
             if (part == 1) SectionCard(title = "About the three ashras") {
                 Text(Ashras.HONEST, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(20.dp + page().bar))
         }
     }
     Box(Modifier.bleed()) { StatusStrip(top) { if (list.firstVisibleItemIndex > 0) 9999 else list.firstVisibleItemScrollOffset } }

@@ -19,12 +19,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import com.anaskhan.jantri.core.Design
 import com.anaskhan.jantri.core.Settings
 import com.anaskhan.jantri.ui.DuasScreen
 import com.anaskhan.jantri.ui.HomeScreen
 import com.anaskhan.jantri.ui.MoonScreen
-import com.anaskhan.jantri.ui.JantriTheme
 import com.anaskhan.jantri.ui.SettingsScreen
+import com.anaskhan.jantri.ui.SkyScreen
 import com.anaskhan.jantri.ui.TableScreen
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,16 +51,14 @@ class ScreenshotTest {
     private val outDir = File(System.getenv("JANTRI_SHOTS") ?: "build/screenshots")
     private val settings = Settings(ramadanStartOverride = "2026-02-19")
 
-    private fun shoot(name: String, dark: Boolean = false, content: @Composable () -> Unit) {
+    private fun shoot(name: String, dark: Boolean = false, design: Design = Design.AASMAN, tab: Int = 0, content: @Composable () -> Unit) {
         // A blank screen, so nothing of the app's own can end up in the picture.
         val app = ApplicationProvider.getApplicationContext<Application>()
         shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(app, ComponentActivity::class.java))
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 activity.setContent {
-                    JantriTheme(dark = dark) {
-                        androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = androidx.compose.material3.MaterialTheme.colorScheme.background) { Box(Modifier.padding(horizontal = 16.dp)) { content() } }
-                    }
+                    Stage(dark, design, tab) { content() }
                 }
                 // The moon screen draws off the main thread; give it time to land.
                 repeat(110) {
@@ -100,9 +99,7 @@ class ScreenshotTest {
         for (ground in listOf(false, true)) for (day in listOf("2026-12-28", "2027-02-08", "2027-06-21")) {
             val at = androidx.compose.runtime.mutableStateOf(LocalDate.parse(day).atTime(0, 20))
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario -> scenario.onActivity { a ->
-                a.setContent { JantriTheme(dark = false) { Column(Modifier.padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
-                    HomeScreen(settings.copy(skyFromGround = ground), {}, clock = { at.value })
-                } } }
+                a.setContent { Stage(false) { Column(Modifier.verticalScroll(rememberScrollState())) { SkyScreen(settings.copy(skyFromGround = ground), clock = { at.value }) } } }
                 val w = a.resources.displayMetrics.widthPixels; val h = a.resources.displayMetrics.heightPixels
                 val root: View = a.window.decorView; val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
                 fun settle(n: Int) = repeat(n) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50)); Thread.sleep(12) }
@@ -185,9 +182,9 @@ class ScreenshotTest {
         SettingsScreen(settings = settings, onChange = {}, onRequestNotifications = {})
     }
 
-    private fun sky(name: String, at: LocalDateTime, s: Settings = settings.copy(skyFromGround = true)) = shoot(name) { HomeScreen(s, {}, clock = { at }, ticking = false) }
+    private fun sky(name: String, at: LocalDateTime, s: Settings = settings.copy(skyFromGround = true)) = shoot(name) { SkyScreen(s, clock = { at }, ticking = false) }
 
-    private fun space(name: String, at: LocalDateTime, s: Settings = settings) = shoot(name, dark = true) { HomeScreen(s, {}, clock = { at }, ticking = false) }
+    private fun space(name: String, at: LocalDateTime, s: Settings = settings) = shoot(name, dark = true) { SkyScreen(s, clock = { at }, ticking = false) }
     @Test fun spaceDay() = space("20-space-noon", LocalDateTime.of(2026, 6, 20, 13, 0))
     @Test fun spaceNight() = space("21-space-night", LocalDateTime.of(2026, 12, 25, 23, 50))
     @Test fun spaceDusk() = space("22-space-dusk", LocalDateTime.of(2027, 2, 9, 18, 0))
@@ -217,9 +214,9 @@ class ScreenshotTest {
     fun waitLight() = shoot("32-wait-light") { TableScreen(Settings(), {}, eve) }
     @Test @Config(qualifiers = "w411dp-h1500dp-xhdpi")
     fun waitDark() = shoot("33-wait-dark", dark = true) { TableScreen(Settings(), {}, eve) }
-    @Test fun spaceLight() = shoot("34-space-light") { HomeScreen(settings, {}, clock = { LocalDateTime.of(2026, 12, 25, 10, 30) }, ticking = false) }
-    @Test fun skyDarkNight() = shoot("35-sky-dark", dark = true) { HomeScreen(settings.copy(skyFromGround = true), {}, clock = { LocalDateTime.of(2026, 12, 25, 21, 40) }, ticking = false) }
-    @Test fun skyDarkDusk() = shoot("36-sky-dark-dusk", dark = true) { HomeScreen(settings.copy(skyFromGround = true), {}, clock = { LocalDateTime.of(2027, 2, 9, 17, 50) }, ticking = false) }
+    @Test fun spaceLight() = shoot("34-space-light") { SkyScreen(settings, clock = { LocalDateTime.of(2026, 12, 25, 10, 30) }, ticking = false) }
+    @Test fun skyDarkNight() = shoot("35-sky-dark", dark = true) { SkyScreen(settings.copy(skyFromGround = true), clock = { LocalDateTime.of(2026, 12, 25, 21, 40) }, ticking = false) }
+    @Test fun skyDarkDusk() = shoot("36-sky-dark-dusk", dark = true) { SkyScreen(settings.copy(skyFromGround = true), clock = { LocalDateTime.of(2027, 2, 9, 17, 50) }, ticking = false) }
 
     // The counter on Today at the hours that are easy to get wrong, one of them past midnight.
     private val panjim = Settings(placeName = "Panjim, Goa", lat = 15.4989, lng = 73.8278, skyFromGround = true, placeAsked = true)
@@ -248,4 +245,35 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w411dp-h900dp-xhdpi") fun partMenu() = part("set", false) { SettingsScreen(settings, {}, {}) }
     @Test @Config(qualifiers = "w411dp-h900dp-xhdpi") fun partMenuDark() = part("setdark", true) { SettingsScreen(settings, {}, {}) }
     @Test @Config(qualifiers = "w411dp-h1500dp-xhdpi") fun partSettings() { for (p in com.anaskhan.jantri.ui.SettingsPage.entries) part("set-${p.name}", p.ordinal % 2 == 1) { SettingsScreen(settings, {}, {}, p) } }
+
+    // The whole app, bar and all, on the phones people have: both designs, both dresses, a small screen, large letters and a phone turned on its side.
+    private fun app(name: String, tab: Int, s: Settings) {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        com.anaskhan.jantri.core.Store(app).save(s)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario -> scenario.onActivity { a ->
+            fun settle(n: Int) = repeat(n) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50)); Thread.sleep(20) }
+            settle(60)
+            val w = a.resources.displayMetrics.widthPixels; val h = a.resources.displayMetrics.heightPixels; val root: View = a.window.decorView
+            if (tab > 0) {
+                val y = h - 40 * a.resources.displayMetrics.density; val x = w * (tab + 0.5f) / 5; val at = android.os.SystemClock.uptimeMillis()
+                for (e in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) root.dispatchTouchEvent(android.view.MotionEvent.obtain(at, at + 40, e, x, y, 0))
+                settle(80)
+            }
+            val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); root.draw(Canvas(bitmap)); outDir.mkdirs()
+            FileOutputStream(File(outDir, "app-$name-$tab.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        } }
+    }
+    private fun tabs(name: String, s: Settings) = (0..4).forEach { app(name, it, s) }
+    private fun his(design: Design, look: com.anaskhan.jantri.core.Look) = settings.copy(design = design, look = look, placeAsked = true, ramadanStartOverride = null)
+    @Test fun appSkyDark() = tabs("sky-dark", his(Design.AASMAN, com.anaskhan.jantri.core.Look.DARK))
+    @Test fun appSkyLight() = tabs("sky-light", his(Design.AASMAN, com.anaskhan.jantri.core.Look.LIGHT))
+    @Test fun appGardenDark() = tabs("garden-dark", his(Design.BAGH, com.anaskhan.jantri.core.Look.DARK))
+    @Test fun appGardenLight() = tabs("garden-light", his(Design.BAGH, com.anaskhan.jantri.core.Look.LIGHT))
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f) fun appSmall() { app("small-sky", 0, his(Design.AASMAN, com.anaskhan.jantri.core.Look.DARK)); app("small-garden", 0, his(Design.BAGH, com.anaskhan.jantri.core.Look.DARK)) }
+    @Test @Config(qualifiers = "w800dp-h360dp-land-xhdpi") fun appSideways() { app("side-sky", 0, his(Design.AASMAN, com.anaskhan.jantri.core.Look.DARK)); app("side-garden", 0, his(Design.BAGH, com.anaskhan.jantri.core.Look.DARK)) }
+
+    @Test fun gardenAlarm() = shoot("43-alarm-garden", dark = true, design = Design.BAGH) { com.anaskhan.jantri.ui.AlarmScreen("iftar", settings.copy(design = Design.BAGH), LocalDateTime.of(2026, 3, 4, 18, 26), {}, {}) }
+    @Test @Config(qualifiers = "w411dp-h2700dp-xhdpi") fun gardenWhole() = shoot("70-garden-home", dark = true, design = Design.BAGH) { HomeScreen(settings.copy(design = Design.BAGH), {}, clock = { LocalDateTime.of(2026, 12, 25, 16, 52) }, ticking = false) }
+    @Test @Config(qualifiers = "w411dp-h2700dp-xhdpi") fun gardenWholeLight() = shoot("71-garden-home-light", design = Design.BAGH) { HomeScreen(settings.copy(design = Design.BAGH), {}, clock = { LocalDateTime.of(2026, 12, 25, 16, 52) }, ticking = false) }
+    @Test @Config(qualifiers = "w411dp-h4200dp-xhdpi") fun gardenRamadan() = shoot("72-garden-ramadan", design = Design.BAGH, tab = 1) { TableScreen(settings.copy(design = Design.BAGH), {}, LocalDate.of(2026, 3, 13)) }
 }

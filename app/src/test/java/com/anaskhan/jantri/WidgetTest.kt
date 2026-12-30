@@ -63,6 +63,9 @@ class WidgetTest {
         save("today-small", WidgetArt(app, s).today(300, 90, at(760), WidgetWords.of(s, at(760))))
         for (look in listOf(Look.LIGHT, Look.DARK)) { val v = s.copy(look = look); save("prayers-tall-$look", WidgetArt(app, v).prayers(340, 220, WidgetWords.of(v, at(900)))); save("prayers-$look", WidgetArt(app, v).prayers(340, 120, WidgetWords.of(v, at(900)))) }
         for (look in listOf(Look.LIGHT, Look.DARK)) { val v = s.copy(look = look); val days = WidgetWords.week(v, at(900)); save("week-$look", WidgetArt(app, v).week(340, 200, days)); save("week-low-$look", WidgetArt(app, v).week(300, 110, days)) }
+        val g = s.copy(design = com.anaskhan.jantri.core.Design.BAGH)
+        for (look in listOf(Look.LIGHT, Look.DARK)) { val v = g.copy(look = look); save("garden-prayers-$look", WidgetArt(app, v).prayers(340, 220, WidgetWords.of(v, at(900)))) }
+        save("garden-next", WidgetArt(app, g).next(165, 170, WidgetWords.of(g, at(900)))); save("garden-ramadan", WidgetArt(app, g).ramadan(165, 170, WidgetWords.countdown(g, at(900))))
         save("next", WidgetArt(app, s).next(165, 170, WidgetWords.of(s, at(900)))); save("ramadan", WidgetArt(app, s).ramadan(165, 170, WidgetWords.countdown(s, at(900))))
         save("moon", WidgetArt(app, s).moon(165, 170, at(1300), WidgetWords.of(s, at(1300))))
     }

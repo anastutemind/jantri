@@ -1,0 +1,274 @@
+"""Walks through the trial app on a virtual phone with real taps and swipes, and keeps pictures and films of it.
+
+It stops with an error if the app closes itself, if a page can be dragged sideways, or if a swipe leaves a page part way.
+"""
+import re
+import subprocess
+import sys
+import time
+
+APK, OUT = sys.argv[1], sys.argv[2]
+APP = "com.anaskhan.jantri.trial"
+wrong = []
+
+
+def adb(*args, check=True, raw=False):
+    done = subprocess.run(["adb", *args], capture_output=True, timeout=240)
+    if check and done.returncode:
+        raise SystemExit(f"adb {args}: {done.stderr.decode()}{done.stdout.decode()}")
+    return done.stdout if raw else done.stdout.decode()
+
+
+def shell(line, check=True):
+    return adb("shell", line, check=check)
+
+
+def shot(name):
+    picture = adb("exec-out", "screencap", "-p", raw=True)
+    if name:
+        open(f"{OUT}/{name}.png", "wb").write(picture)
+    return picture
+
+
+W, H = map(int, re.findall(r"(\d+)x(\d+)", shell("wm size"))[-1])
+
+
+def tap(x, y, wait=1.6):
+    shell(f"input tap {int(x * W)} {int(y * H)}")
+    time.sleep(wait)
+
+
+def swipe(x0, y0, x1, y1, ms, wait=1.4):
+    shell(f"input swipe {int(x0 * W)} {int(y0 * H)} {int(x1 * W)} {int(y1 * H)} {ms}")
+    time.sleep(wait)
+
+
+def words():
+    """What is on the screen, each with the middle and the edges of its place."""
+    for _ in range(4):
+        shell("uiautomator dump /sdcard/w.xml", check=False)
+        page = shell("cat /sdcard/w.xml", check=False)
+        found = re.findall(r'text="([^"]*)"[^>]*?content-desc="([^"]*)"[^>]*?bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', page)
+        if found:
+            return [(t or d, tuple(map(int, b))) for t, d, *b in found if t or d]
+        time.sleep(1)
+    return []
+
+
+def press(text, wait=1.8):
+    for name, (x0, y0, x1, y1) in words():
+        if name.startswith(text):
+            shell(f"input tap {(x0 + x1) // 2} {(y0 + y1) // 2}")
+            time.sleep(wait)
+            return True
+    wrong.append(f"could not find '{text}'")
+    return False
+
+
+def tab(n, wait=2.0):
+    tap((n + 0.5) / 5 * 0.93 + 0.035, BAR, wait)
+
+
+def film(name, act):
+    shell(f"screenrecord --bit-rate 16000000 --time-limit 170 /sdcard/{name}.mp4 > /dev/null 2>&1 &")
+    time.sleep(1.5)
+    act()
+    time.sleep(1)
+    shell("pkill -INT screenrecord", check=False)
+    time.sleep(3)
+    adb("pull", f"/sdcard/{name}.mp4", f"{OUT}/{name}.mp4")
+
+
+def alive(where):
+    if not shell(f"pidof {APP}", check=False).strip():
+        wrong.append(f"the app closed itself: {where}")
+        open(f"{OUT}/crash.txt", "w").write(adb("logcat", "-d", "-b", "crash"))
+        launch()
+
+
+def launch():
+    shell(f"am start -W -n {APP}/com.anaskhan.jantri.MainActivity")
+    time.sleep(6)
+
+
+def edges(where):
+    """No word may run past the side of the screen."""
+    seen = words()
+    for name, (x0, _, x1, _) in seen:
+        if x0 < 0 or x1 > W:
+            wrong.append(f"{where}: '{name}' runs past the side, {x0} to {x1} of {W}")
+    return seen
+
+
+def sideways(where):
+    """A page that only scrolls up and down must not move when it is pushed to the side."""
+    before = [(n, b) for n, b in words() if not re.search(r"\d:\d\d", n)]
+    swipe(0.9, 0.5, 0.2, 0.52, 220)
+    after = {n: b for n, b in words()}
+    moved = [n for n, b in before if n in after and abs(after[n][0] - b[0]) > 2]
+    if moved:
+        wrong.append(f"{where}: pushed to the side, these moved: {moved[:4]}")
+
+
+def pages(design, look):
+    for n, name in enumerate(("today", "ramadan", "moon", "duas", "settings")):
+        tab(n, 3.5)
+        shot(f"{design}-{look}-{n}-{name}")
+        alive(f"{design} {name}")
+        edges(f"{design} {look} {name}")
+        if n < 3:
+            sideways(f"{design} {look} {name}")
+        for part in range(1, 4 if n in (0, 1, 2) else 2):
+            swipe(0.5, 0.75, 0.5, 0.25, 500)
+            shot(f"{design}-{look}-{n}-{name}-{part}")
+        edges(f"{design} {look} {name}, further down")
+        for _ in range(4):
+            swipe(0.5, 0.3, 0.5, 0.85, 120, 0.4)
+
+
+def dua():
+    found = [n for n, _ in words() if re.fullmatch(r"\d+ of \d+", n)]
+    return int(found[0].split()[0]) if found else 0
+
+
+def duas(design):
+    """Swipes that are quick, slow, short, slanted and cut off."""
+    tab(3)
+    press("Every day", 1)
+    where = [b for n, b in words() if n.startswith("Any time")]
+    home = where[0][0] if where else None
+
+    def check(name, want):
+        at = dua()
+        rest = [b[0] for n, b in words() if re.fullmatch(r"\d+ of \d+", n)]
+        if at != want:
+            wrong.append(f"{design} duas, {name}: on {at}, not {want}")
+        if home is not None and rest and centre is not None and abs(rest[0] - centre) > 2:
+            wrong.append(f"{design} duas, {name}: the page rests {rest[0] - centre} away from its place")
+
+    centre = next((b[0] for n, b in words() if re.fullmatch(r"\d+ of \d+", n)), None)
+    y = 0.45
+    swipe(0.85, y, 0.2, y, 180); check("quick swipe", 2)
+    swipe(0.6, y, 0.52, y, 400); check("short swipe", 2)
+    shot(f"{design}-dua-after-short-swipe")
+    swipe(0.8, y, 0.25, y + 0.1, 260); check("slanted swipe", 3)
+    swipe(0.8, y, 0.2, y, 200); check("swipe past the last", 3)
+    # A finger that goes out and comes back again before it lets go.
+    for kind, x in (("DOWN", 0.3), ("MOVE", 0.45), ("MOVE", 0.6), ("MOVE", 0.45), ("MOVE", 0.32), ("UP", 0.32)):
+        shell(f"input motionevent {kind} {int(x * W)} {int(y * H)}")
+    time.sleep(1.4)
+    check("swipe taken back", 3)
+    # A second swipe while the first is still settling.
+    shell(f"input swipe {int(0.2 * W)} {int(y * H)} {int(0.8 * W)} {int(y * H)} 120; input swipe {int(0.2 * W)} {int(y * H)} {int(0.8 * W)} {int(y * H)} 120")
+    time.sleep(1.6)
+    check("two swipes in a row", 1)
+    shot(f"{design}-dua-after-swipes")
+
+
+def settings_page(name):
+    tab(4)
+    # Settings opens where it was left, so go back to its list first.
+    if any(n == "Back" for n, _ in words()):
+        press("Back")
+    press(name)
+
+
+def choose(right):
+    tap(0.74 if right else 0.27, 0.36, 3)
+
+
+adb("root")
+time.sleep(3)
+adb("wait-for-device")
+shell("settings put global auto_time 0")
+shell("cmd alarm set-timezone Asia/Kolkata", check=False)
+shell("setprop persist.sys.timezone Asia/Kolkata")
+shell("date 123016522026.00")
+adb("install", "-r", "-g", APK)
+launch()
+shot("0-first-open")
+shell("input keyevent 4")
+time.sleep(2)
+found = {n: b for n, b in words()}
+BAR = next(((b[1] + b[3]) / 2 / H for n, b in found.items() if n == "Settings"), 0.94)
+open(f"{OUT}/words.txt", "w").write("\n".join(f"{b} {n}" for n, b in found.items()))
+
+pages("aasman", "dark")
+duas("aasman")
+
+
+def switch():
+    settings_page("Design")
+    time.sleep(1)
+    choose(True)
+    shot("switch-design-bagh")
+    tab(0, 4)
+    tab(1, 3)
+    tab(2, 3)
+
+
+film("film-switch", switch)
+alive("the switch")
+pages("bagh", "dark")
+duas("bagh")
+
+
+def tour():
+    for n in range(5):
+        tab(n, 2.4)
+    tab(0, 2)
+    tap(0.5, 0.62, 3)
+    shell("input keyevent 4")
+    time.sleep(2)
+
+
+film("film-bagh", tour)
+shell("date 123017432026.40")
+launch()
+film("film-maghrib", lambda: time.sleep(45))
+shot("bagh-after-maghrib")
+shell("date 123016522026.00")
+settings_page("Print a jantri")
+time.sleep(4)
+shot("bagh-print")
+swipe(0.75, 0.35, 0.2, 0.35, 180, 4)
+shot("bagh-print-next")
+shell("input keyevent 4")
+time.sleep(1)
+settings_page("Design")
+choose(False)
+film("film-aasman", tour)
+tab(0)
+press("Asr")
+shot("aasman-asr")
+shell("input keyevent 4")
+time.sleep(1)
+press("Switch to light theme")
+pages("aasman", "light")
+settings_page("Design")
+choose(True)
+pages("bagh", "light")
+settings_page("Design")
+choose(False)
+
+# Past midnight, a small screen with large letters, and a phone on its side.
+shell("date 123100302026.00")
+launch()
+shot("aasman-past-midnight")
+shell("date 123016522026.00")
+shell("wm size 720x1280; wm density 320; settings put system font_scale 1.3")
+W, H = 720, 1280
+launch()
+shot("small-aasman")
+edges("small screen, large letters")
+shell("wm size reset; wm density reset; settings put system font_scale 1.0")
+W, H = map(int, re.findall(r"(\d+)x(\d+)", shell("wm size"))[-1])
+shell("settings put system accelerometer_rotation 0; settings put system user_rotation 1")
+time.sleep(4)
+shot("side-aasman")
+alive("on its side")
+
+open(f"{OUT}/frames.txt", "w").write(shell(f"dumpsys gfxinfo {APP}", check=False)[:6000])
+open(f"{OUT}/wrong.txt", "w").write("\n".join(wrong) or "Nothing wrong.")
+print("\n".join(wrong) or "Nothing wrong.")
+sys.exit(1 if wrong else 0)

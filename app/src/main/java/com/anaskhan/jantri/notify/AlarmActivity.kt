@@ -44,7 +44,7 @@ class AlarmActivity : ComponentActivity() {
         kind = intent.getStringExtra(Scheduler.EXTRA_KIND).orEmpty()
         val settings = Store(this).load()
         setContent {
-            JantriTheme(dark = true) {
+            JantriTheme(dark = true, design = settings.design) {
                 val ringing by ringing.collectAsStateWithLifecycle()
                 // Stopped from the notification, or rung out.
                 LaunchedEffect(ringing) { if (ringing == null) finish() }

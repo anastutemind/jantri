@@ -67,7 +67,7 @@ class HijriCalendarTest {
     @Test
     fun choicesSurviveBeingSaved() {
         val store = Store(RuntimeEnvironment.getApplication())
-        val x = s.copy(monthRule = MonthRule.OPTICAL, monthShifts = mapOf("1448-10" to -1), notifyOutsideRamadan = true)
+        val x = s.copy(monthRule = MonthRule.OPTICAL, monthShifts = mapOf("1448-10" to -1), notifyOutsideRamadan = true, design = com.anaskhan.jantri.core.Design.BAGH)
         store.save(x)
         assertEquals(x, store.load())
     }

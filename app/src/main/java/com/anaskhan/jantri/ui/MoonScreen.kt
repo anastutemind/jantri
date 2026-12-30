@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -15,7 +14,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,10 +23,10 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.PaddingValues
@@ -55,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
@@ -78,7 +77,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import com.anaskhan.jantri.R
 import com.anaskhan.jantri.core.Crescent
+import com.anaskhan.jantri.core.Design
 import com.anaskhan.jantri.core.EveningSky
 import com.anaskhan.jantri.core.HijriCalendar
 import com.anaskhan.jantri.core.IslamicMonth
@@ -134,6 +135,7 @@ fun MoonScreen(
     onChange: (Settings) -> Unit = {},
     onOpenRules: () -> Unit = {},
     first: Int = 0,
+    top: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     val context = LocalContext.current
     val months by produceState<List<IslamicMonth>?>(null, settings, today) {
@@ -141,7 +143,7 @@ fun MoonScreen(
     }
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     val list = months ?: run {
-        Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(16.dp)).background(LocalScene.current.card).height(420.dp))
+        Box(Modifier.fillMaxWidth().height(420.dp))
         return
     }
     val running = list.first()
@@ -155,13 +157,6 @@ fun MoonScreen(
 
     var part by rememberSaveable { mutableIntStateOf(first) }
     Column(Modifier.fillMaxWidth()) {
-        YearCard(
-            shownYear, year, month, running, if (settings.fadePast) today else LocalDate.MIN, { shownYear = it },
-            onToday = { shownYear = running.year; chosen = "${running.year}-${running.month}" },
-        ) { chosen = "${it.year}-${it.month}" }
-
-        Choice(listOf("Seen from Earth", "From your place", "Dates"), part, Modifier.fillMaxWidth()) { part = it }
-        Spacer(Modifier.height(12.dp))
         val evenings = month.evenings
         var picked by remember(month.year, month.month) {
             mutableIntStateOf(evenings.indexOf(month.calculated.minusDays(1)).coerceAtLeast(0))
@@ -183,30 +178,132 @@ fun MoonScreen(
             }
         }
 
-        if (part == 0) Column(Modifier.bleed().background(LocalScene.current.let { Brush.verticalGradient(listOf(it.top, it.mid, it.mid)) })) {
-            MonthHero(month, today, disc)
-            MapCard(context, settings, month, evenings, here, picked, { MonthSteps(settings, month, today) }) { picked = it }
-        }
-        Spacer(Modifier.height(6.dp))
         val duskDisc by produceState<Bitmap?>(null, texture, evening) {
             val t = texture; val e = evening
             if (t != null && e != null) value = withContext(Dispatchers.Default) {
                 MoonRender.disc(t, 200, e.skyElongation, e.northAngle, e.limbAngle, twilight = true)
             }
         }
+        val all = remember(list) { list.sortedBy { it.year * 100 + it.month } }
+        val at = all.indexOfFirst { it.year == month.year && it.month == month.month }
+        MoonHero(
+            settings, month, evening, evenings, here, picked, duskDisc, top, { picked = it },
+            onBefore = all.getOrNull(at - 1)?.let { { chosen = "${it.year}-${it.month}" } }, onAfter = all.getOrNull(at + 1)?.let { { chosen = "${it.year}-${it.month}" } },
+        )
+        Choice(listOf("Seen from Earth", "From your place", "Dates"), part, Modifier.fillMaxWidth().padding(vertical = 6.dp)) { part = it }
+        if (part == 0) Panel(inside = 0.dp) {
+            MonthHero(month, today, disc)
+            MapCard(context, settings, month, evenings, here, picked, { MonthSteps(settings, month, today) }) { picked = it }
+        }
         if (part == 1) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                evenings.forEachIndexed { i, d -> EveningTab(i, d, here.getOrNull(i), null, null, i == picked, Modifier.weight(1f)) { picked = i } }
-            }
             if (evening != null) SkyCard(settings, evening, duskDisc)
         }
         if (part == 2) {
+            Panel {
+                YearCard(
+            shownYear, year, month, running, if (settings.fadePast) today else LocalDate.MIN, { shownYear = it },
+            onToday = { shownYear = running.year; chosen = "${running.year}-${running.month}" },
+        ) { chosen = "${it.year}-${it.month}" }
+
+            }
             AdjustCard(settings, month, onChange)
-            SettingRow("How a month is decided", settings.monthRule.label, "The same rule for every month", onOpenRules)
+            Panel { SettingRow("How a month is decided", settings.monthRule.label, "The same rule for every month", onOpenRules) }
             MonthsCard(settings, year, month, today) { chosen = "${it.year}-${it.month}" }
         }
         Spacer(Modifier.height(24.dp))
     }
+}
+
+/** The western sky on the evening that decides the month: when to look, which way, and how high. */
+@Composable
+private fun MoonHero(
+    s: Settings, m: IslamicMonth, e: Crescent.Evening?, evenings: List<LocalDate>, here: List<Crescent.Evening>, picked: Int, disc: Bitmap?, top: androidx.compose.ui.unit.Dp,
+    onPick: (Int) -> Unit, onBefore: (() -> Unit)?, onAfter: (() -> Unit)?,
+) {
+    val skin = LocalSkin.current; val type = MaterialTheme.typography; val sky = skin.design == Design.AASMAN; val image = remember(disc) { disc?.asImageBitmap() }
+    val clear = e != null && e.sunset != null && !e.moonSetsFirst && !e.conjunctionAfterSunset && e.moonAltitude > 0
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.bleed().fillMaxWidth()) {
+        val u = (maxWidth / 412f).coerceAtMost(1.35.dp); val foot = u * 512 + top * 0.6f
+        Box(Modifier.fillMaxWidth().height(foot)) {
+            // The picture ends in the dark of the ground, which the page takes over.
+            Picture(if (sky) R.drawable.aasman_dusk else R.drawable.bagh_dusk, Modifier.fillMaxSize(), ContentScale.Crop, lift(if (sky) 0.26f else 0.18f))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.18f), 0.4f to Color.Transparent, 0.9f to Color.Transparent, 1f to Color(if (sky) 0xFF04081C else 0xFF050B08))))
+            // The branch on the left hangs lower, clear of the words.
+            if (!sky) listOf(true, false).forEach { left ->
+                Picture(
+                    R.drawable.bagh_dusk_flowers,
+                    Modifier.fillMaxWidth().height(foot).offset(x = if (left) u * -14 else 0.dp, y = if (left) u * 62 else 0.dp)
+                        .drawWithContent { clipRect(left = if (left) 0f else size.width / 2, right = if (left) size.width / 2 else size.width) { this@drawWithContent.drawContent() } },
+                    ContentScale.Crop, lift(0.18f),
+                )
+            }
+            if (clear && image != null) {
+                // Five to fifteen degrees is where a new crescent stands; the picture keeps to that part of the sky.
+                val up = ((e!!.moonAltitude - 3) / 14).coerceIn(0.0, 1.0).toFloat(); val y = foot * (0.735f - 0.17f * up)
+                val x = if (sky) u * 238 else u * 190; val size = 58.dp
+                Image(image, "The moon as it will look", Modifier.offset(x = x - size / 2, y = y - size / 2).size(size))
+                Text(
+                    fists(e.moonAltitude), Modifier.offset(x = x + 40.dp, y = y - 26.dp).width(118.dp),
+                    style = type.labelMedium.lifted(), color = skin.ink,
+                )
+            }
+            Column(Modifier.fillMaxWidth().padding(top = top + 6.dp, start = 22.dp, end = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("${m.name} moon", Modifier.weight(1f), style = type.titleMedium.lifted(), color = skin.ink)
+                    ThemeButton()
+                    if (onBefore != null) GlassButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Month before", onClick = onBefore)
+                    if (onAfter != null) GlassButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Month after", onClick = onAfter)
+                }
+                if (e != null) {
+                    val day = e.date.format(pattern("EEEE"))
+                    Text(
+                        if (clear && e.bestTime != null && e.zone.withAid) "Look ${broad(e.moonAzimuth)} on\n$day, ${clock(e.bestTime, s)}" else "No moon to see\non $day",
+                        Modifier.padding(top = 8.dp), style = type.displaySmall.lifted(), color = skin.ink,
+                    )
+                    Note(
+                        when (e.zone) {
+                            Crescent.Zone.A -> "You should see it by eye if the sky is clear"; Crescent.Zone.B -> "You may see it by eye if the sky is very clear"
+                            Crescent.Zone.C -> "Only a telescope could find it"; else -> "It is too close to the sun, even for a telescope"
+                        }, Modifier.padding(top = 6.dp, end = 12.dp),
+                    )
+                }
+            }
+            Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                evenings.forEachIndexed { i, d ->
+                    val on = i == picked; val z = here.getOrNull(i)?.zone; val shape = RoundedCornerShape(20.dp)
+                    Column(
+                        Modifier.weight(1f).clip(shape).background(if (on) skin.on else Color(0xD9141A26)).border(1.dp, if (on) Color.Transparent else skin.rim, shape)
+                            .clickable(role = Role.Tab) { onPick(i) }.semantics { selected = on }.padding(horizontal = 11.dp, vertical = 10.dp),
+                    ) {
+                        Text(d.format(shortDay), style = type.titleSmall, color = if (on) skin.onInk else skin.ink, maxLines = 1)
+                        Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(9.dp).background(z?.let(::bandColor) ?: Color.Transparent, CircleShape))
+                            Text(if (z == null) " " else if (z == Crescent.Zone.B) "If very clear" else bandName(z), Modifier.padding(start = 5.dp), style = type.labelSmall, color = if (on) skin.onInk else skin.soft, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (clear && e != null) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        listOf("Sunset" to clock(e.sunset!!, s), "Best time" to (e.bestTime?.let { clock(it, s) } ?: "–"), "Moon sets" to clock(e.sunset.plusMinutes(Math.round(e.lagMinutes)), s), "Height" to String.format(Locale.ENGLISH, "%.1f°", e.moonAltitude)).forEach { (name, v) ->
+            Column { Text(name, style = type.bodySmall.lifted(), color = skin.soft); Text(v, style = type.titleSmall.lifted(), color = skin.ink) }
+        }
+    }
+}
+
+/** Cuts a tall picture so that [part] of what is lost comes off its top. */
+private fun lift(part: Float) = Alignment { size, space, _ -> IntOffset((space.width - size.width) / 2, ((space.height - size.height) * part).toInt()) }
+
+/** The side of the sky in one word. */
+private fun broad(az: Double) = listOf("north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest")[((az + 22.5) / 45).toInt() % 8]
+
+/** A height in the sky that needs no instrument: a fist at the end of a straight arm covers about ten degrees. */
+private fun fists(degrees: Double): String {
+    val n = degrees / 10
+    return (when {
+        n < 0.35 -> "Two fingers"; n < 0.65 -> "Half a fist"; n < 0.95 -> "Just under a fist"; n < 1.2 -> "One fist"; n < 1.75 -> "A fist and a half"; n < 2.4 -> "Two fists"; else -> "${Math.round(n)} fists"
+    }) + " above the horizon, arm stretched"
 }
 
 /** The answer first: which day, how far off, and when to go outside. */
@@ -290,7 +387,7 @@ private fun YearCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     val rule = scheme.outlineVariant
-    Column(Modifier.padding(top = 10.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Islamic year $year AH", style = MaterialTheme.typography.titleLarge)
@@ -400,7 +497,7 @@ private fun MapCard(
             }
         }
         between()
-        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
             val sharesNow = map?.shares
             LegendRow(Crescent.Zone.A, "Naked eye", "Easy to see in a clear sky", sharesNow)
             LegendRow(Crescent.Zone.B, "Eye, if very clear", "Find it with binoculars first", sharesNow)
