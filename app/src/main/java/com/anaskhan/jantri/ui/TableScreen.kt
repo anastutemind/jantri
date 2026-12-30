@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.anaskhan.jantri.core.DayTimes
 import com.anaskhan.jantri.core.PrayerComputer
 import com.anaskhan.jantri.core.Ramadan
@@ -156,8 +157,10 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
                         .clickable(onClickLabel = if (wide) "Hide the prayers" else "Show the five prayers", role = Role.Button) { shown = if (wide) 0 else dayNo }
                         .semantics { stateDescription = if (wide) "Open" else "Closed" },
                 ) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(0.5f)) {
+                // The number, the date and both times stand on one line; the weekday hangs under the date.
+                val middle = with(LocalDensity.current) { 6.sp.roundToPx() }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp)) {
+                    Box(Modifier.weight(0.5f).alignByBaseline()) {
                         Text(
                             dayNo.toString(),
                             style = MaterialTheme.typography.titleMedium,
@@ -165,7 +168,7 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
-                    Box(Modifier.weight(1.05f)) {
+                    Box(Modifier.weight(1.05f).alignByBaseline()) {
                         Column {
                             Text(
                                 date.format(rowDate),
@@ -183,15 +186,15 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
                             )
                         }
                     }
-                    Box(Modifier.weight(if (roomy) 1f else 1.25f)) {
+                    Box(Modifier.weight(if (roomy) 1f else 1.25f).alignByBaseline()) {
                         Text(
                             PrayerComputer.fmt(PrayerComputer.sehriEnd(times, settings), settings.use24Hour),
                             style = MaterialTheme.typography.bodyLarge,
                             color = if (over) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
                         )
                     }
-                    FastBar(PrayerComputer.sehriEnd(times, settings), PrayerComputer.iftar(times, settings), reach, if (isToday) 1f else 0.5f, Modifier.weight(if (roomy) 1f else 0.35f))
-                    Box(Modifier.weight(if (roomy) 0.95f else 1.3f).padding(start = 8.dp)) {
+                    FastBar(PrayerComputer.sehriEnd(times, settings), PrayerComputer.iftar(times, settings), reach, if (isToday) 1f else 0.5f, Modifier.weight(if (roomy) 1f else 0.35f).alignBy { it.measuredHeight / 2 + middle })
+                    Box(Modifier.weight(if (roomy) 0.95f else 1.3f).alignByBaseline().padding(start = 8.dp)) {
                         Text(
                             PrayerComputer.fmt(PrayerComputer.iftar(times, settings), settings.use24Hour),
                             style = MaterialTheme.typography.bodyLarge,

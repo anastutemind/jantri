@@ -147,7 +147,8 @@ fun MoonScreen(
     val running = list.first()
     var shownYear by rememberSaveable { mutableIntStateOf(running.year) }
     val year by produceState(emptyList<IslamicMonth>(), settings, shownYear) {
-        value = withContext(Dispatchers.Default) { HijriCalendar.year(shownYear, settings) }
+        val wanted = shownYear // read on the screen's own thread
+        value = withContext(Dispatchers.Default) { HijriCalendar.year(wanted, settings) }
     }
     val month = (year + list).firstOrNull { "${it.year}-${it.month}" == chosen }
         ?: list.firstOrNull { it.month in setOf(9, 10, 12) && !it.headline.date.isBefore(today) } ?: running

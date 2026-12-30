@@ -166,11 +166,12 @@ internal fun LiveSky(
     val faceAt by remember { derivedStateOf { (shown / 30).toInt() * 30 } }
     val texture by produceState<Bitmap?>(null) { value = withContext(Dispatchers.IO) { MoonRender.moonTexture(context.resources) } }
     val disc by produceState<ImageBitmap?>(null, texture, ready, faceAt) {
-        val t = texture; val d = ready
+        // Read here, on the screen's own thread: from another one it can fail while the screen is still being built.
+        val t = texture; val d = ready; val face = faceAt
         if (t != null && d != null) value = withContext(Dispatchers.Default) {
-            val at = d.start.plusSeconds(faceAt * 60L)
+            val at = d.start.plusSeconds(face * 60L)
             val (gap, north, limb) = Crescent.face(at, s.lat, s.lng)
-            MoonRender.disc(t, 150, gap, north, limb, twilight = d.sunAt(faceAt.toDouble()).altitude > -5).asImageBitmap()
+            MoonRender.disc(t, 150, gap, north, limb, twilight = d.sunAt(face.toDouble()).altitude > -5).asImageBitmap()
         }
     }
 

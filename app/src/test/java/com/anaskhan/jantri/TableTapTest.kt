@@ -11,8 +11,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getAlignmentLinePosition
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -58,6 +60,12 @@ class TableTapTest {
             rule.onNodeWithText(n).assertIsDisplayed()
             check(rule.onAllNodesWithText(PrayerComputer.fmt(at, settings.use24Hour)).fetchSemanticsNodes().isNotEmpty()) { "$n has no time" }
         }
+        // The number, the date, sehri and iftar of a day stand on one line, open or closed.
+        fun line(text: String) = rule.onAllNodesWithText(text, useUnmergedTree = true)[0].let {
+            it.fetchSemanticsNode().positionInRoot.y + with(rule.density) { it.getAlignmentLinePosition(FirstBaseline).toPx() }
+        }
+        val sehri = PrayerComputer.fmt(PrayerComputer.sehriEnd(t, settings), settings.use24Hour)
+        listOf("2", sehri).forEach { check(kotlin.math.abs(line(it) - line("20 Feb")) <= 1f) { "$it is not level with the date" } }
         // Another day closes the first; the same day again closes itself.
         rule.onNodeWithText("21 Feb").performClick(); rule.waitForIdle()
         names.forEach { rule.onAllNodesWithText(it).assertCountEquals(1) }
