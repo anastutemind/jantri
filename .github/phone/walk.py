@@ -175,7 +175,12 @@ def duas(design):
     home = where[0][0] if where else None
 
     def check(name, want):
-        at = dua()
+        # The page is given time to come to rest, as slowly as this phone draws.
+        for _ in range(5):
+            at = dua()
+            if at == want:
+                break
+            time.sleep(1.5)
         rest = [b[0] for n, b in words() if re.fullmatch(r"\d+ of \d+", n)]
         if at != want:
             wrong.append(f"{design} duas, {name}: on {at}, not {want}")
@@ -196,8 +201,9 @@ def duas(design):
         shell(f"input motionevent {kind} {int(x * W)} {int(y * H)}")
     time.sleep(1.4)
     check("swipe taken back", 3)
-    # A second swipe while the first is still settling.
-    shell(f"input swipe {int(0.2 * W)} {int(y * H)} {int(0.8 * W)} {int(y * H)} 300; input swipe {int(0.2 * W)} {int(y * H)} {int(0.8 * W)} {int(y * H)} 300")
+    # A second swipe while the first is still settling. This phone draws about three times a second, so a shorter swipe
+    # can reach the app as one press and one release with no movement between, which is not a swipe at all.
+    shell(f"input swipe {int(0.2 * W)} {int(y * H)} {int(0.8 * W)} {int(y * H)} 700; input swipe {int(0.2 * W)} {int(y * H)} {int(0.8 * W)} {int(y * H)} 700")
     time.sleep(1.6)
     check("two swipes in a row", 1)
     shot(f"{design}-dua-after-swipes")
