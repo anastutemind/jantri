@@ -109,12 +109,17 @@ fun Stepper(
     onChange: (Int) -> Unit,
     range: IntRange = -60..60,
     suffix: String = "min",
+    /** What the number comes to, such as the time it gives. */
+    detail: String? = null,
 ) {
     Row(
         Modifier.fillMaxWidth().padding(vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         StepButton(up = false, enabled = value > range.first) { onChange(value - 1) }
         Box(Modifier.width(76.dp), contentAlignment = Alignment.Center) {
             Text(

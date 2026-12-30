@@ -160,7 +160,7 @@ class MainActivity : ComponentActivity() {
                             com.anaskhan.jantri.ui.StatusStrip(top) { scroll.value }
                             }
                             1 -> Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-                                TableScreen(settings = settings, onOpenSettings = { settingsAt(SettingsPage.DATES) }, top = top)
+                                TableScreen(settings = settings, onOpenSettings = { settingsAt(SettingsPage.DATES) }, top = top, onAdjust = { settingsAt(SettingsPage.TIMES) })
                             }
                             2 -> Column(Modifier.fillMaxSize().padding(top = top).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                                 com.anaskhan.jantri.ui.PageTitle("Moon")

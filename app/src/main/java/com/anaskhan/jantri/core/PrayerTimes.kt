@@ -80,6 +80,8 @@ data class Settings(
     val placeIsGuess: Boolean = false,
 ) {
     val method: Method get() = Methods.byId(methodId)
+    /** Whether any prayer has been moved by hand. */
+    val adjusted: Boolean get() = listOf(adjFajr, adjSunrise, adjDhuhr, adjAsr, adjMaghrib, adjIsha).any { it != 0 }
     val fajrAngle: Double get() = customFajrAngle ?: method.fajrAngle
     val ishaAngle: Double? get() = customIshaAngle ?: method.ishaAngle
     val zone: ZoneId get() = runCatching { ZoneId.of(zoneId) }.getOrDefault(ZoneId.of("Asia/Kolkata"))

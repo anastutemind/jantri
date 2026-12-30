@@ -57,6 +57,7 @@ import com.anaskhan.jantri.core.LocationHelper
 import com.anaskhan.jantri.core.Methods
 import com.anaskhan.jantri.core.PrayerAlert
 import com.anaskhan.jantri.core.Ramadan
+import com.anaskhan.jantri.core.PrayerComputer
 import com.anaskhan.jantri.core.Settings
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -74,7 +75,7 @@ enum class SettingsPage(val title: String, val icon: ImageVector) {
 /** What a page is set to now, so most questions are answered without opening it. */
 private fun summary(p: SettingsPage, s: Settings): String = when (p) {
     SettingsPage.PLACE -> s.placeName
-    SettingsPage.TIMES -> "${s.method.label.substringBefore(" (")}, ${if (s.asr == AsrJuristic.HANAFI) "Hanafi" else "Shafi'i"} Asr"
+    SettingsPage.TIMES -> "${s.method.label.substringBefore(" (")}, ${if (s.asr == AsrJuristic.HANAFI) "Hanafi" else "Shafi'i"} Asr" + if (s.adjusted) ", adjusted" else ""
     SettingsPage.DATES -> "${s.monthRule.label}, Ramadan from ${Ramadan.monthOf(LocalDate.now(s.zone), s).start.format(shortDate)}"
     SettingsPage.ALERTS -> {
         val on = listOf(s.notifySehriLeadEnabled, s.notifySehriEndEnabled, s.notifyIftarLeadEnabled, s.notifyIftarEnabled).count { it } + s.prayerAlerts.size
@@ -133,6 +134,22 @@ fun SettingsScreen(
 
             }
             SettingsPage.TIMES -> {
+        val today = LocalDate.now(settings.zone)
+        val now = remember(settings, today) { PrayerComputer.compute(today, settings) }
+        fun at(minutes: Int) = "${PrayerComputer.fmt(minutes, settings.use24Hour)} today"
+        SectionCard(title = "Adjust prayer times", subtitle = "Add or take away minutes until each time agrees with your mosque. Alerts, the timetable, widgets and prints follow.") {
+            Stepper("Fajr", settings.adjFajr, { onChange(settings.copy(adjFajr = it)) }, detail = at(now.fajr))
+            Stepper("Sunrise", settings.adjSunrise, { onChange(settings.copy(adjSunrise = it)) }, detail = at(now.sunrise))
+            Stepper("Dhuhr", settings.adjDhuhr, { onChange(settings.copy(adjDhuhr = it)) }, detail = at(now.dhuhr))
+            Stepper("Asr", settings.adjAsr, { onChange(settings.copy(adjAsr = it)) }, detail = at(now.asr))
+            Stepper("Maghrib", settings.adjMaghrib, { onChange(settings.copy(adjMaghrib = it)) }, detail = at(now.maghrib))
+            Stepper("Isha", settings.adjIsha, { onChange(settings.copy(adjIsha = it)) }, detail = at(now.isha))
+            if (settings.adjusted) TextButton(
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                onClick = { onChange(settings.copy(adjFajr = 0, adjSunrise = 0, adjDhuhr = 0, adjAsr = 0, adjMaghrib = 0, adjIsha = 0)) },
+            ) { Text("Set all back to 0") }
+        }
+
         SectionCard(title = "Calculation method") {
             SettingRow(
                 title = settings.method.label,
@@ -158,17 +175,9 @@ fun SettingsScreen(
             title = "Match your mosque's sheet",
             subtitle = "Printed jantris add a safety margin. Shift sehri earlier and iftar later until the app agrees with the sheet on your wall.",
         ) {
-            Stepper("Sehri safety margin", settings.sehriSafetyMin, { onChange(settings.copy(sehriSafetyMin = it)) }, -15..30)
-            Stepper("Iftar safety margin", settings.iftarSafetyMin, { onChange(settings.copy(iftarSafetyMin = it)) }, -15..30)
+            Stepper("Sehri safety margin", settings.sehriSafetyMin, { onChange(settings.copy(sehriSafetyMin = it)) }, -15..30, detail = "Sehri ends ${at(PrayerComputer.sehriEnd(now, settings))}")
+            Stepper("Iftar safety margin", settings.iftarSafetyMin, { onChange(settings.copy(iftarSafetyMin = it)) }, -15..30, detail = "Iftar ${at(PrayerComputer.iftar(now, settings))}")
             Stepper("No prayer near sunrise and sunset", settings.sunMarginMin, { onChange(settings.copy(sunMarginMin = it)) }, 5..30)
-            Spacer(Modifier.height(6.dp))
-            Text("Fine adjustments per prayer", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Stepper("Fajr", settings.adjFajr, { onChange(settings.copy(adjFajr = it)) })
-            Stepper("Sunrise", settings.adjSunrise, { onChange(settings.copy(adjSunrise = it)) })
-            Stepper("Dhuhr", settings.adjDhuhr, { onChange(settings.copy(adjDhuhr = it)) })
-            Stepper("Asr", settings.adjAsr, { onChange(settings.copy(adjAsr = it)) })
-            Stepper("Maghrib", settings.adjMaghrib, { onChange(settings.copy(adjMaghrib = it)) })
-            Stepper("Isha", settings.adjIsha, { onChange(settings.copy(adjIsha = it)) })
         }
 
             }
