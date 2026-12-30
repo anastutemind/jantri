@@ -71,4 +71,14 @@ class HijriCalendarTest {
         store.save(x)
         assertEquals(x, store.load())
     }
+
+    /** What version 2.7.3 wrote on a phone, word for word: an update must read all of it, and give the design it never knew. */
+    @Test
+    fun settingsFromTheVersionBeforeTheDesignsAreKept() {
+        val old = """{"placeName":"Panjim, Goa","lat":15.4989,"lng":73.8278,"elevationMetres":0,"zoneId":"Asia/Kolkata","methodId":"karachi","customFajrAngle":null,"customIshaAngle":null,"asr":"HANAFI","highLatitudeRule":"${s.highLatitudeRule.name}","adjFajr":3,"adjSunrise":0,"adjDhuhr":0,"adjAsr":0,"adjMaghrib":0,"adjIsha":-4,"sehriSafetyMin":5,"iftarSafetyMin":2,"ramadanStartOverride":null,"monthRule":"OPTICAL","monthShifts":{"1448-9":1},"notifySehriLeadMinutes":20,"notifySehriLeadEnabled":true,"notifySehriEndEnabled":true,"notifyIftarLeadMinutes":10,"notifyIftarLeadEnabled":true,"notifyIftarEnabled":true,"notifyAdhanEnabled":false,"notifyOutsideRamadan":true,"prayerAlerts":["FAJR","ASR"],"ringAsAlarm":true,"alarmSound":"","alarmSoundName":"","use24Hour":true,"fadePast":true,"sunMarginMin":20,"look":"LIGHT","skyFromGround":true,"placeAsked":true,"placeIsGuess":false}"""
+        val store = Store(RuntimeEnvironment.getApplication()); val read = store.decode(org.json.JSONObject(old))
+        assertEquals(com.anaskhan.jantri.core.Design.AASMAN, read.design)
+        val again = store.encode(read); val was = org.json.JSONObject(old)
+        was.keys().forEach { assertEquals(it, was.get(it).toString(), again.get(it).toString()) }
+    }
 }

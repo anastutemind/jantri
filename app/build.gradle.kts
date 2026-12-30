@@ -27,8 +27,8 @@ android {
         applicationId = "com.anaskhan.jantri"
         minSdk = 26
         targetSdk = 36
-        versionCode = 18
-        versionName = "2.7.3"
+        versionCode = 19
+        versionName = "3.0.0"
         resourceConfigurations += listOf("en")
     }
 

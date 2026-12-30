@@ -1,7 +1,7 @@
 name: Try on a phone
 
-# Builds a copy to try on a phone, walks through it on a virtual one, and keeps both for two weeks.
-# It holds no key and can release nothing, so it is safe on any pull request.
+# Builds a copy to try on a phone, walks through it on virtual ones, and keeps the copy, the pictures and the films
+# for two weeks. It holds no key and can release nothing, so it is safe on any pull request.
 on:
   pull_request:
 
@@ -13,19 +13,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  phone:
+  copy:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Build the copy to try
+      # The app as it is on the branch this goes into, to put the new one over.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: older
+          persist-credentials: false
+
+      - name: Build the copy to try, and the older one
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
+          mkdir -p walk
+          version=$(grep -E '^ +version(Code|Name) = ' older/app/build.gradle.kts)
           ./gradlew --no-daemon --console=plain assembleTrial
-          mkdir -p walk && cp app/build/outputs/apk/trial/app-trial.apk walk/jantri-trial.apk
+          cp app/build/outputs/apk/trial/app-trial.apk walk/jantri-trial.apk
+          # The older app is built the same way, so that both have one name and one signature.
+          cp settings.gradle.kts older/ && cp app/build.gradle.kts older/app/ && mkdir -p older/app/src && cp -r app/src/trial older/app/src/
+          code=$(sed -nE 's/.*versionCode = ([0-9]+).*/\1/p' <<< "$version"); name=$(sed -nE 's/.*versionName = "([^"]+)".*/\1/p' <<< "$version")
+          sed -i -E "s/versionCode = [0-9]+/versionCode = $code/; s/versionName = \"[^\"]+\"/versionName = \"$name\"/" older/app/build.gradle.kts
+          (cd older && ./gradlew --no-daemon --console=plain assembleTrial)
+          cp older/app/build/outputs/apk/trial/app-trial.apk walk/older.apk
 
       - name: Keep the copy to try
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -35,6 +50,32 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Keep the older one for the next step
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: older-for-the-update-check
+          path: walk/older.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  phone:
+    needs: copy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [aasman, bagh, update]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: apks
+          merge-multiple: true
+
       - name: Get what compares pictures
         run: sudo apt-get install -y -q python3-pil > /dev/null
 
@@ -42,28 +83,27 @@ jobs:
         env:
           ANDROID_AVD_HOME: ${{ runner.temp }}/avd
         run: |
-          mkdir -p "$ANDROID_AVD_HOME"
+          mkdir -p "$ANDROID_AVD_HOME" walk
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           yes | "$tools/sdkmanager" --install emulator platform-tools "system-images;android-34;default;x86_64" > /dev/null || true
           echo no | "$tools/avdmanager" create avd --name phone --package "system-images;android-34;default;x86_64" --device pixel_6
           printf 'hw.keyboard=yes\nhw.ramSize=4096\n' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
-          bash .github/phone/start.sh walk/jantri-trial.apk
+          bash .github/phone/start.sh apks/jantri-trial.apk
 
       - name: Walk through the app
-        run: PATH="$ANDROID_HOME/platform-tools:$PATH" /usr/bin/python3 -u .github/phone/walk.py walk/jantri-trial.apk walk
+        run: PATH="$ANDROID_HOME/platform-tools:$PATH" /usr/bin/python3 -u .github/phone/walk.py apks/jantri-trial.apk walk ${{ matrix.part }} apks/older.apk
 
       - name: Say why the virtual phone stopped
         if: failure()
-        run: |
-          tail -n 5 emulator-*.log | cut -c1-300; pgrep -a qemu || echo "It is no longer running."; free -m; sudo dmesg | tail -n 15
+        run: tail -n 5 emulator-*.log | cut -c1-300; pgrep -a qemu || echo "It is no longer running."; free -m
 
       - name: Keep the pictures and films
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: walk
+          name: walk-${{ matrix.part }}
           path: |
             walk/*.png
             walk/*.mp4

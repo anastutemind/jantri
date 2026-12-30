@@ -1,13 +1,18 @@
 """Walks through the trial app on a virtual phone with real taps and swipes, and keeps pictures and films of it.
 
+    walk.py APK FOLDER aasman|bagh       one design, every page, dark and light
+    walk.py APK FOLDER update OLD_APK    puts the app over an older one and looks for lost settings
+
 It stops with an error if the app closes itself, if a page can be dragged sideways, or if a swipe leaves a page part way.
 """
+import html
+import json
 import re
 import subprocess
 import sys
 import time
 
-APK, OUT = sys.argv[1], sys.argv[2]
+APK, OUT, PART = sys.argv[1:4]
 APP = "com.anaskhan.jantri.trial"
 wrong = []
 
@@ -96,7 +101,7 @@ def film(name, act):
 
 def top():
     for _ in range(6):
-        swipe(0.5, 0.3, 0.5, 0.88, 250, 0.5)
+        swipe(0.5, 0.45, 0.5, 0.88, 450, 0.4)
     time.sleep(1)
 
 
@@ -218,15 +223,71 @@ shell("cmd uimode night yes")
 shell("cmd alarm set-timezone Asia/Kolkata", check=False)
 shell("setprop persist.sys.timezone Asia/Kolkata")
 shell("date 123016522026.00")
-adb("install", "-r", "-g", APK)
-launch()
-print(shell("dumpsys window displays | grep -m1 -o 'cutout.*Rect([^)]*)'", check=False), shell("wm density"))
-shot("0-first-open")
-shell("input keyevent 4")
-time.sleep(2)
-found = {n: b for n, b in words()}
-BAR = next(((b[1] + b[3]) / 2 / H for n, b in found.items() if n == "Settings"), 0.94)
-open(f"{OUT}/words.txt", "w").write("\n".join(f"{b} {n}" for n, b in found.items()))
+
+
+def saved():
+    """What the app keeps, read from its own file."""
+    page = shell(f"cat /data/data/{APP}/shared_prefs/jantri.xml", check=False)
+    kept = re.search(r'name="settings_v1">(.*?)</string>', page, re.S)
+    return json.loads(html.unescape(kept.group(1))) if kept else {}
+
+
+def update(old):
+    """Someone with the older app, their own place, changed times and alerts, gets this one over it."""
+    adb("uninstall", APP, check=False)
+    adb("install", "-r", "-g", old)
+    launch()
+    shell("input keyevent 4")
+    time.sleep(3)
+    print("older app:", shell(f"dumpsys package {APP} | grep versionName").strip(), flush=True)
+    mine = saved()
+    if not mine:
+        raise SystemExit("The older app saved nothing")
+    mine.update(placeName="Panjim, Goa", lat=15.4989, lng=73.8278, asr="HANAFI", adjFajr=3, adjIsha=-4, sehriSafetyMin=5, iftarSafetyMin=2,
+                prayerAlerts=["FAJR", "ASR", "ISHA"], notifySehriEndEnabled=True, notifyIftarEnabled=True, notifyOutsideRamadan=True, use24Hour=True,
+                ringAsAlarm=True, sunMarginMin=20, monthShifts={"1448-9": 1}, placeAsked=True, placeIsGuess=False)
+    shell(f"am force-stop {APP}")
+    text = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n    <string name=\"settings_v1\">" + html.escape(json.dumps(mine)) + "</string>\n</map>\n"
+    open(f"{OUT}/kept.xml", "w").write(text)
+    adb("push", f"{OUT}/kept.xml", "/data/local/tmp/kept.xml")
+    shell(f"cat /data/local/tmp/kept.xml > /data/data/{APP}/shared_prefs/jantri.xml")
+    launch()
+    # The older app reads this and writes it out again in its own way.
+    press("Switch to light theme")
+    shot("update-0-older")
+    before = saved()
+    if before.get("placeName") != "Panjim, Goa" or before.get("look") != "LIGHT":
+        raise SystemExit(f"The older app did not take the settings: {before}")
+    adb("install", "-r", "-g", APK)
+    print("this app:", shell(f"dumpsys package {APP} | grep versionName").strip(), flush=True)
+    time.sleep(5)
+    rings = len(re.findall(APP, shell("dumpsys alarm")))
+    print("alarms named after the update, before it is opened:", rings, flush=True)
+    launch()
+    shot("update-1-this")
+    alive("after the update")
+    seen = [n for n, _ in words()]
+    for want in ("Panjim", "Alert for Asr, on", "Alert for Isha, on", "Alert for Dhuhr, off", "Alert for Sehri ends, on"):
+        if not any(n.startswith(want) for n in seen):
+            wrong.append(f"after the update '{want}' is not on Today: {seen[:30]}")
+    press("Switch to dark theme")
+    after = saved()
+    lost = {k: (v, after.get(k)) for k, v in before.items() if k != "look" and after.get(k) != v}
+    print("settings kept:", len(before) - len(lost), "of", len(before), "; new:", sorted(set(after) - set(before)), flush=True)
+    if lost:
+        wrong.append(f"lost in the update: {lost}")
+    if not rings:
+        wrong.append("no alert is set after the update")
+
+
+def done():
+    frames = shell(f"dumpsys gfxinfo {APP}", check=False)[:6000]
+    open(f"{OUT}/frames.txt", "w").write(frames)
+    print("\n".join(l for l in frames.splitlines() if re.search("Total frames|Janky|percentile|TOTAL", l)))
+    print(shell(f"dumpsys meminfo {APP} | grep -E 'TOTAL|Graphics|Native Heap'", check=False))
+    open(f"{OUT}/wrong.txt", "w").write("\n".join(wrong) or "Nothing wrong.")
+    print("\n".join(wrong) or "Nothing wrong.")
+    sys.exit(1 if wrong else 0)
 
 
 def colours(name):
@@ -237,92 +298,104 @@ def colours(name):
     print(f"   colours {name}:", " ".join(rows), flush=True)
 
 
-pages("aasman", "dark")
-duas("aasman")
-
-
-def switch():
-    settings_page("Design")
-    time.sleep(1)
-    choose(True)
-    shot("switch-design-bagh")
-    tab(0, 4)
-    tab(1, 3)
-    tab(2, 3)
-
-
-film("film-switch", switch)
-alive("the switch")
-pages("bagh", "dark")
-duas("bagh")
-
-
 def tour():
     for n in range(5):
         tab(n, 2.4)
     # Filming makes this phone slower still, and a tap can get lost.
     for _ in range(4):
-        if any(n == "Tahajjud" for n, _ in words()):
+        seen = [n for n, _ in words()]
+        if "Dhuhr" in seen:
             break
+        if "Back" in seen:
+            press("Back")
         tab(0, 4)
         top()
     if press("Dhuhr", 4):
-        shell("input keyevent 4")
+        press("Back")
     time.sleep(2)
 
 
-film("film-bagh", tour)
-shell("date 123017432026.40")
-launch()
-film("film-maghrib", lambda: time.sleep(45))
-shot("bagh-after-maghrib")
-shell("date 123016522026.00")
-settings_page("Print a jantri")
-time.sleep(4)
-shot("bagh-print")
-swipe(0.75, 0.35, 0.2, 0.35, 180, 4)
-shot("bagh-print-next")
-shell("input keyevent 4")
-time.sleep(1)
-settings_page("Design")
-choose(False)
-film("film-aasman", tour)
-tab(0)
-top()
-press("Asr")
-shot("aasman-asr")
-shell("input keyevent 4")
-time.sleep(1)
-top()
-press("Switch to light theme")
-pages("aasman", "light")
-settings_page("Design")
-choose(True)
-pages("bagh", "light")
-settings_page("Design")
-choose(False)
+def light(design):
+    tab(0, 3)
+    top()
+    press("Switch to light theme")
+    pages(design, "light")
 
-# Past midnight, a small screen with large letters, and a phone on its side.
-shell("date 123100302026.00")
-launch()
-shot("aasman-past-midnight")
-shell("date 123016522026.00")
-shell("wm size 720x1280; wm density 320; settings put system font_scale 1.3")
-W, H = 720, 1280
-launch()
-shot("small-aasman")
-edges("small screen, large letters")
-shell("wm size reset; wm density reset; settings put system font_scale 1.0")
-W, H = map(int, re.findall(r"(\d+)x(\d+)", shell("wm size"))[-1])
-shell("settings put system accelerometer_rotation 0; settings put system user_rotation 1")
-time.sleep(4)
-shot("side-aasman")
-alive("on its side")
 
-frames = shell(f"dumpsys gfxinfo {APP}", check=False)[:6000]
-open(f"{OUT}/frames.txt", "w").write(frames)
-print("\n".join(l for l in frames.splitlines() if re.search("Total frames|Janky|percentile|TOTAL", l)))
-print(shell(f"dumpsys meminfo {APP} | grep -E 'TOTAL|Graphics|Native Heap'", check=False))
-open(f"{OUT}/wrong.txt", "w").write("\n".join(wrong) or "Nothing wrong.")
-print("\n".join(wrong) or "Nothing wrong.")
-sys.exit(1 if wrong else 0)
+if PART == "update":
+    update(sys.argv[4])
+    done()
+
+adb("uninstall", APP, check=False)
+adb("install", "-r", "-g", APK)
+launch()
+print(shell("wm density"))
+shot("0-first-open")
+shell("input keyevent 4")
+time.sleep(2)
+found = {n: b for n, b in words()}
+BAR = next(((b[1] + b[3]) / 2 / H for n, b in found.items() if n == "Settings"), 0.94)
+
+if PART == "aasman":
+    pages("aasman", "dark")
+    duas("aasman")
+    film("film-aasman", tour)
+    tab(0)
+    top()
+    press("Asr")
+    shot("aasman-asr")
+    press("Back")
+    light("aasman")
+
+    # Past midnight, a small screen with large letters, and a phone on its side.
+    shell("date 123100302026.00")
+    launch()
+    shot("aasman-past-midnight")
+    shell("date 123016522026.00")
+    shell("wm size 720x1280; wm density 320; settings put system font_scale 1.3")
+    W, H = 720, 1280
+    launch()
+    shot("small-aasman")
+    edges("small screen, large letters")
+    shell("wm size reset; wm density reset; settings put system font_scale 1.0")
+    W, H = map(int, re.findall(r"(\d+)x(\d+)", shell("wm size"))[-1])
+    shell("settings put system accelerometer_rotation 0; settings put system user_rotation 1")
+    time.sleep(4)
+    shot("side-aasman")
+    alive("on its side")
+else:
+    def switch():
+        settings_page("Design")
+        time.sleep(1)
+        choose(True)
+        shot("switch-design-bagh")
+        tab(0, 4)
+        tab(1, 3)
+        tab(2, 3)
+
+    film("film-switch", switch)
+    alive("the switch")
+    settings_page("Design")
+    if not any(n == "Bagh, the garden" and b[1] > H * 0.55 for n, b in words()):
+        wrong.append("the switch did not change the design")
+    press("Back")
+    pages("bagh", "dark")
+    duas("bagh")
+    film("film-bagh", tour)
+    shell("date 123017432026.40")
+    launch()
+    film("film-maghrib", lambda: time.sleep(40))
+    shot("bagh-after-maghrib")
+    shell("date 123016522026.00")
+    settings_page("Print a jantri")
+    time.sleep(4)
+    shot("bagh-print")
+    swipe(0.75, 0.35, 0.2, 0.35, 300, 4)
+    if not any("1449" in n for n, _ in words()):
+        wrong.append(f"a swipe did not turn the printed page: {[n for n, _ in words()][:12]}")
+    shot("bagh-print-next")
+    shell("input keyevent 4")
+    time.sleep(1)
+    light("bagh")
+
+done()
