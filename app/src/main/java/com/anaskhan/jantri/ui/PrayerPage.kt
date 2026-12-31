@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -50,6 +51,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -73,23 +75,24 @@ internal fun PrayerPage(mark: Mark, date: LocalDate, s: Settings, now: LocalDate
     val skin = LocalSkin.current; val type = MaterialTheme.typography; val earth = skin.design == Design.ZAMEEN
     val all = remember(date, s) { Moments.of(date, s) }
     val here = all.first { it.mark == mark }
-    Box(Modifier.fillMaxSize()) {
-        when (skin.design) { Design.ZAMEEN -> EarthAt(mark, date, s, moving = moving); Design.ZEENA -> OneStep(Modifier.fillMaxSize(), mark, moving); else -> Backdrop() }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = top, bottom = page().bar + 12.dp).padding(horizontal = 16.dp)) {
+    val foot = page().bar + 12.dp; val least = if (earth) 344.dp else 334.dp
+    // The object is given whatever height the cards under it leave free, so the page is always full.
+    Filling({ Under(mark, date, s, here, onChange, onAlerts) }, taken = top + foot + least, most = 230.dp) { free ->
+        when (skin.design) { Design.ZAMEEN -> EarthAt(mark, date, s, you = 244.dp + free * 0.42f, fade = 470.dp + free, moving = moving); Design.ZEENA -> OneStep(Modifier.fillMaxSize(), mark, moving, lower = free * 0.86f); else -> Backdrop() }
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = top, bottom = foot).padding(horizontal = 16.dp)) {
             // The first line stays clear of the string, which hangs behind everything else.
-            Box(Modifier.fillMaxWidth().height(if (earth) 344.dp else 334.dp)) {
-                if (skin.design == Design.TASBIH) OneStone(mark, 126.dp, Modifier.align(Alignment.TopEnd).offset(x = 19.dp, y = 46.dp).size(width = 186.dp, height = 246.dp), moving, tail = false)
-                if (skin.design == Design.SAAHUL) OneWeight(mark, 128.dp, Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = 50.dp).size(width = 170.dp, height = 226.dp), moving, rail = true)
-                if (skin.design == Design.SAAYA) SmallDial(here.minute, all, mark, Modifier.align(Alignment.TopEnd).offset(x = 22.dp, y = 54.dp).size(214.dp), moving)
+            Box(Modifier.fillMaxWidth().height(least + free)) {
+                if (skin.design == Design.TASBIH) OneStone(mark, 126.dp + free * 0.30f, Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = 54.dp + free * 0.60f).size(width = 186.dp + free * 0.30f, height = 230.dp + free * 0.30f), moving, tail = false, across = true)
+                if (skin.design == Design.SAAHUL) OneWeight(mark, 128.dp + free * 0.30f, Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = 62.dp).size(width = 170.dp + free * 0.24f, height = 214.dp + free), moving, rail = true)
+                if (skin.design == Design.SAAYA) SmallDial(here.minute, all, mark, Modifier.align(Alignment.TopEnd).offset(x = 22.dp, y = 54.dp + free * 0.42f).size(214.dp + free * 0.50f), moving)
                 TopLine {
                     GlassButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", Modifier.offset(x = (-2).dp), onClick = onBack)
                     Spacer(Modifier.weight(1f))
                     val i = Mark.entries.indexOf(mark); val n = Mark.entries.size
                     GlassButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, Mark.entries[(i + n - 1) % n].label) { onMark(Mark.entries[(i + n - 1) % n]) }
                     GlassButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, Mark.entries[(i + 1) % n].label) { onMark(Mark.entries[(i + 1) % n]) }
-                    if (skin.design == Design.TASBIH) Spacer(Modifier.width(46.dp))
                 }
-                Column(Modifier.padding(start = 6.dp, top = 66.dp)) {
+                Column(Modifier.padding(start = 6.dp, top = if (skin.design == Design.SAAHUL) 88.dp else 66.dp)) {
                     Text(mark.label, Modifier.semantics { heading() }, style = type.headlineLarge.lifted(), color = skin.ink)
                     val time = PrayerComputer.fmt(here.minute, s.use24Hour); val tail = time.substringAfter(' ', "")
                     Figures(time.substringBefore(' '), figures(if (earth) 88f else 74f), Modifier.offset(x = (-3).dp))
@@ -98,34 +101,53 @@ internal fun PrayerPage(mark: Mark, date: LocalDate, s: Settings, now: LocalDate
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp)) { Along(here, all, date, s, now) }
             }
 
-            Moments.rings(mark, s)?.let { on ->
-                Panel {
-                    val inFast = mark.meal && !s.notifyOutsideRamadan
-                    ToggleRow(
-                        if (mark.meal) "Alert me when ${if (mark == Mark.SEHRI) "sehri ends" else "it is iftar"}" else "Alert me at ${mark.label}",
-                        (if (!s.ringAsAlarm) "One chime" else if (s.alarmSound.isEmpty() && mark != Mark.SEHRI && mark != Mark.TAHAJJUD) "Rings with the azaan" else "Rings like an alarm") + if (inFast) ", in Ramadan" else ", every day",
-                        on,
-                    ) { onChange(Moments.ring(mark, it, s)) }
-                    if (mark.meal) Link("Early warnings and sounds", onClick = onAlerts)
-                }
+            Under(mark, date, s, here, onChange, onAlerts)
+        }
+    }
+}
+
+/** The alert, the minutes and the makruh stretch, as they stand under the object. */
+@Composable
+private fun Under(mark: Mark, date: LocalDate, s: Settings, here: Moment, onChange: (Settings) -> Unit, onAlerts: () -> Unit) {
+    val type = MaterialTheme.typography
+    Column {
+        Moments.rings(mark, s)?.let { on ->
+            Panel {
+                val inFast = mark.meal && !s.notifyOutsideRamadan
+                ToggleRow(
+                    if (mark.meal) "Alert me when ${if (mark == Mark.SEHRI) "sehri ends" else "it is iftar"}" else "Alert me at ${mark.label}",
+                    (if (!s.ringAsAlarm) "One chime" else if (s.alarmSound.isEmpty() && mark != Mark.SEHRI && mark != Mark.TAHAJJUD) "Rings with the azaan" else "Rings like an alarm") + if (inFast) ", in Ramadan" else ", every day",
+                    on,
+                ) { onChange(Moments.ring(mark, it, s)) }
+                if (mark.meal) Link("Early warnings and sounds", onClick = onAlerts)
             }
-            if (mark != Mark.TAHAJJUD) Panel { Match(mark, here.minute, s, onChange) }
-            val z = remember(date, s) { AvoidTimes.of(PrayerComputer.compute(date, s), s) }
-            when (mark) { Mark.SUNRISE -> z[0]; Mark.DHUHR -> z[1]; Mark.ASR, Mark.MAGHRIB -> z[2]; else -> null }?.let {
-                Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).makruh(RoundedCornerShape(26.dp)).padding(horizontal = 18.dp, vertical = 15.dp)) {
-                    Text("Makruh ${PrayerComputer.fmt(it.from, s.use24Hour)} to ${PrayerComputer.fmt(it.to, s.use24Hour)}", style = type.titleMedium, color = Color.White)
-                    Text(
-                        when (mark) {
-                            Mark.SUNRISE -> "Wait until the sun is fully up."
-                            Mark.DHUHR -> "The sun is overhead. Dhuhr begins when it has passed."
-                            Mark.ASR -> "Pray Asr before the sun turns pale."
-                            else -> "Hold back other prayers until the sun has set. If you have not prayed Asr yet, still pray it."
-                        }, style = type.bodyMedium, color = Color(0xFFFFF0E6),
-                    )
-                }
+        }
+        if (mark != Mark.TAHAJJUD) Panel { Match(mark, here.minute, s, onChange) }
+        val z = remember(date, s) { AvoidTimes.of(PrayerComputer.compute(date, s), s) }
+        when (mark) { Mark.SUNRISE -> z[0]; Mark.DHUHR -> z[1]; Mark.ASR, Mark.MAGHRIB -> z[2]; else -> null }?.let {
+            Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).makruh(RoundedCornerShape(26.dp)).padding(horizontal = 18.dp, vertical = 15.dp)) {
+                Text("Makruh ${PrayerComputer.fmt(it.from, s.use24Hour)} to ${PrayerComputer.fmt(it.to, s.use24Hour)}", style = type.titleMedium, color = Color.White)
+                Text(
+                    when (mark) {
+                        Mark.SUNRISE -> "Wait until the sun is fully up."
+                        Mark.DHUHR -> "The sun is overhead. Dhuhr begins when it has passed."
+                        Mark.ASR -> "Pray Asr before the sun turns pale."
+                        else -> "Hold back other prayers until the sun has set. If you have not prayed Asr yet, still pray it."
+                    }, style = type.bodyMedium, color = Color(0xFFFFF0E6),
+                )
             }
         }
     }
+}
+
+/** Measures [under] on its own to learn how much height it leaves free, up to [most], and hands that to the [page]. */
+@Composable
+private fun Filling(under: @Composable () -> Unit, taken: Dp, most: Dp, page: @Composable BoxScope.(Dp) -> Unit) = SubcomposeLayout(Modifier.fillMaxSize()) { limits ->
+    val width = (limits.maxWidth - 32.dp.roundToPx()).coerceAtLeast(0)
+    val low = subcompose(0, under).maxOfOrNull { it.minIntrinsicHeight(width) } ?: 0
+    val free = (limits.maxHeight.toDp() - taken - low.toDp()).coerceIn(0.dp, most)
+    val all = subcompose(1) { Box(Modifier.fillMaxSize()) { page(free) } }.map { it.measure(limits) }
+    layout(limits.maxWidth, limits.maxHeight) { all.forEach { it.place(0, 0) } }
 }
 
 /** How far this time has run, between it and the one that ends it. */

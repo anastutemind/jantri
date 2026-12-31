@@ -281,7 +281,7 @@ private fun MoonHero(
                     ) {
                         Text(d.format(shortDay), style = type.titleSmall, color = if (on) skin.onInk else skin.ink, maxLines = 1)
                         Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(9.dp).background(z?.let(::bandColor) ?: Color.Transparent, CircleShape))
+                            Box(Modifier.size(11.dp).background(if (on && z != null) skin.sheet else Color.Transparent, CircleShape).padding(1.5.dp).background(z?.let { bandColor(it) } ?: Color.Transparent, CircleShape))
                             Text(if (z == null) " " else if (z == Crescent.Zone.B) "If very clear" else bandName(z), Modifier.padding(start = 5.dp), style = type.labelSmall, color = if (on) skin.onInk else skin.soft, maxLines = 1)
                         }
                     }
@@ -356,7 +356,7 @@ private fun MonthSteps(s: Settings, m: IslamicMonth, today: LocalDate) {
         }
         if (m.shift == 0) certainty(m, s)?.let {
             Spacer(Modifier.height(12.dp))
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = LocalScene.current.ink)
+            Text(it, Modifier.even(), style = MaterialTheme.typography.bodyMedium, color = LocalScene.current.ink)
         }
     }
 }
@@ -487,7 +487,7 @@ private fun MapCard(
     Column(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp)) {
             Text("Where the moon can be seen", style = MaterialTheme.typography.titleLarge, color = LocalScene.current.ink)
-            Text("Three evenings around the new moon, at each place's own sunset", style = MaterialTheme.typography.bodyMedium, color = LocalScene.current.soft)
+            Text("Three evenings around the new moon, at each place's own sunset", Modifier.even(), style = MaterialTheme.typography.bodyMedium, color = LocalScene.current.soft)
         }
         WorldMap(
             earth = earth, bands = map?.bands,
@@ -597,7 +597,7 @@ private fun SkyCard(s: Settings, e: Crescent.Evening, disc: Bitmap?) {
     SectionCard(title = "From ${s.placeName}") {
         Text("${bandName(e.zone)} on ${e.date.format(shortDay)}", style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(4.dp))
-        Text(advice(e, s), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(advice(e, s), Modifier.even(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val sunset = e.sunset
         if (sunset == null || e.moonSetsFirst || e.moonAltitude <= 0) return@SectionCard
         Spacer(Modifier.height(14.dp))

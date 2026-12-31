@@ -15,9 +15,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
 import com.anaskhan.jantri.core.Store
 import com.anaskhan.jantri.ui.AlarmScreen
 import com.anaskhan.jantri.ui.JantriTheme
+import com.anaskhan.jantri.ui.skinOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -39,12 +41,13 @@ class AlarmActivity : ComponentActivity() {
             window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val clear = android.graphics.Color.TRANSPARENT
-        enableEdgeToEdge(SystemBarStyle.dark(clear), SystemBarStyle.dark(clear))
         kind = intent.getStringExtra(Scheduler.EXTRA_KIND).orEmpty()
         val settings = Store(this).load()
+        // The alarm wears the same design as the app, light or dark.
+        val dark = WidgetArt(this, settings).dark; val clear = android.graphics.Color.TRANSPARENT; val bars = if (dark) SystemBarStyle.dark(clear) else SystemBarStyle.light(clear, clear)
+        enableEdgeToEdge(bars, bars); window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(skinOf(settings.design, dark).base.toArgb()))
         setContent {
-            JantriTheme(dark = true, design = settings.design) {
+            JantriTheme(dark = dark, design = settings.design) {
                 val ringing by ringing.collectAsStateWithLifecycle()
                 // Stopped from the notification, or rung out.
                 LaunchedEffect(ringing) { if (ringing == null) finish() }

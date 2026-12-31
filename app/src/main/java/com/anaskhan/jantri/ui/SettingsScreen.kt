@@ -35,8 +35,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -347,27 +347,7 @@ private fun ChoiceDialog(
     onDismiss: () -> Unit,
     onPick: (String) -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(Modifier.heightIn(max = 420.dp)) {
-                LazyColumn {
-                    items(items) { (id, label) ->
-                        Text(
-                            label,
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onPick(id) }
-                                .padding(vertical = 12.dp),
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
-    )
+    Popup(title, onDismiss, "Close") { LazyColumn(Modifier.heightIn(max = 400.dp)) { items(items) { (id, label) -> Pick(label) { onPick(id) } } } }
 }
 
 @Composable
@@ -375,41 +355,15 @@ internal fun CityPickerDialog(onDismiss: () -> Unit, onPick: (City) -> Unit, fin
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     val results = remember(query) { Cities.search(context, query, 60) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("City") },
-        text = {
-            Column(Modifier.heightIn(max = 460.dp)) {
-                finder?.let { f ->
-                    androidx.compose.material3.Button(onClick = f.start, enabled = !f.looking, modifier = Modifier.fillMaxWidth()) { Text(if (f.looking) "Finding you" else "Use my location") }
-                    f.note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
-                }
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    singleLine = true,
-                    label = { Text("Search a town or city") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(8.dp))
-                if (results.isEmpty()) Text("No place by that name. Try the nearest large town.", style = MaterialTheme.typography.bodyMedium)
-                LazyColumn {
-                    items(results) { city ->
-                        Column(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable { onPick(city) }
-                                .padding(vertical = 10.dp),
-                        ) {
-                            Text(city.name, style = MaterialTheme.typography.bodyLarge)
-                            Text(city.state, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+    Popup("City", onDismiss, "Cancel", i = 1) {
+        finder?.let { f ->
+            androidx.compose.material3.Button(onClick = f.start, enabled = !f.looking, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(if (f.looking) "Finding you" else "Use my location", style = MaterialTheme.typography.titleMedium) }
+            f.note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
+        }
+        OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true, label = { Text("Search a town or city") }, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
+        if (results.isEmpty()) Text("No place by that name. Try the nearest large town.", Modifier.even(), style = MaterialTheme.typography.bodyMedium)
+        LazyColumn(Modifier.heightIn(max = 330.dp)) { items(results) { city -> Pick(city.name, city.state) { onPick(city) } } }
+    }
 }
 
 @Composable
@@ -421,39 +375,15 @@ private fun CoordinatesDialog(
 ) {
     var latText by remember { mutableStateOf(lat.toString()) }
     var lngText by remember { mutableStateOf(lng.toString()) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Coordinates") },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = latText,
-                    onValueChange = { latText = it },
-                    label = { Text("Latitude") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = lngText,
-                    onValueChange = { lngText = it },
-                    label = { Text("Longitude") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val la = latText.toDoubleOrNull()
-                val lo = lngText.toDoubleOrNull()
-                if (la != null && lo != null && la in -90.0..90.0 && lo in -180.0..180.0) onSave(la, lo)
-            }) { Text("Save") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+    val la = latText.toDoubleOrNull(); val lo = lngText.toDoubleOrNull(); val good = la != null && lo != null && la in -90.0..90.0 && lo in -180.0..180.0
+    Popup("Coordinates", onDismiss, "Save", { if (good) onSave(la!!, lo!!) }, "Cancel", i = 2) {
+        @Composable fun one(name: String, value: String, last: Boolean, on: (String) -> Unit) = OutlinedTextField(
+            value = value, onValueChange = on, label = { Text(name) }, singleLine = true, shape = RoundedCornerShape(16.dp),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = if (last) ImeAction.Done else ImeAction.Next), modifier = Modifier.fillMaxWidth(),
+        )
+        one("Latitude", latText, false) { latText = it }; one("Longitude", lngText, true) { lngText = it }
+        if (!good) Text("Latitude goes from -90 to 90 and longitude from -180 to 180.", Modifier.even(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+    }
 }
 
 /** The two margins people set to agree with the sheet on the mosque's wall, before anything else. */

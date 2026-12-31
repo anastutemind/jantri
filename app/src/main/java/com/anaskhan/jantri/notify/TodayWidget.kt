@@ -13,6 +13,7 @@ import android.view.View
 import android.widget.RemoteViews
 import com.anaskhan.jantri.MainActivity
 import com.anaskhan.jantri.R
+import com.anaskhan.jantri.core.Design
 import com.anaskhan.jantri.core.Settings
 import com.anaskhan.jantri.core.Store
 import java.time.LocalDateTime
@@ -43,7 +44,10 @@ abstract class PictureWidget : AppWidgetProvider() {
         }
     }
 
-    protected fun picture(context: Context, art: Bitmap, words: String) = RemoteViews(context.packageName, R.layout.today_widget).apply {
+    /** The live countdown can only have the lettering its layout was made with, so each lettering has a layout. */
+    private fun layout(s: Settings) = when (s.design) { Design.ZAMEEN -> R.layout.today_widget; Design.TASBIH -> R.layout.today_widget_beads; Design.SAAYA -> R.layout.today_widget_dial; Design.ZEENA, Design.SAAHUL -> R.layout.today_widget_stairs }
+
+    protected fun picture(context: Context, s: Settings, art: Bitmap, words: String) = RemoteViews(context.packageName, layout(s)).apply {
         setImageViewBitmap(R.id.widget_art, art)
         setContentDescription(R.id.widget_art, words)
         setViewVisibility(R.id.widget_count, View.GONE)
@@ -65,11 +69,11 @@ abstract class PictureWidget : AppWidgetProvider() {
 class TodayWidget : PictureWidget() {
     override fun views(context: Context, s: Settings, w: Int, h: Int): RemoteViews {
         val at = LocalDateTime.now(s.zone); val t = WidgetWords.of(s, at)
-        return picture(context, WidgetArt(context, s).today(w, h, at, t), "${t.date}, ${t.place}. ${t.first} ${t.firstTime}. ${t.second} ${t.secondTime}.").apply {
+        return picture(context, s, WidgetArt(context, s).today(w, h, at, t), "${t.date}, ${t.place}. ${t.first} ${t.firstTime}. ${t.second} ${t.secondTime}.").apply {
             if (h >= WidgetArt.TALL) {
                 setViewVisibility(R.id.widget_count, View.VISIBLE)
                 setChronometer(R.id.widget_count, SystemClock.elapsedRealtime() + ChronoUnit.MILLIS.between(ZonedDateTime.now(s.zone), t.firstAt), "in %s", true)
-                setChronometerCountDown(R.id.widget_count, true)
+                setChronometerCountDown(R.id.widget_count, true); setTextColor(R.id.widget_count, WidgetArt(context, s).accent)
                 setViewPadding(R.id.widget_count, ((18 + WidgetArt(context, s).wide(t.first, 14f) + 5) * context.resources.displayMetrics.density).toInt(), 0, 0, 0)
             }
         }
@@ -78,35 +82,35 @@ class TodayWidget : PictureWidget() {
 
 class PrayersWidget : PictureWidget() {
     override fun views(context: Context, s: Settings, w: Int, h: Int): RemoteViews {
-        val t = WidgetWords.of(s, LocalDateTime.now(s.zone))
-        return picture(context, WidgetArt(context, s).prayers(w, h, t), "${t.date}. " + t.prayers.joinToString(", ") { "${it.first} ${it.second}" } + ". Next is ${t.prayers[t.next].first}.")
+        val at = LocalDateTime.now(s.zone); val t = WidgetWords.of(s, at)
+        return picture(context, s, WidgetArt(context, s).prayers(w, h, at, t), "${t.date}. " + t.prayers.joinToString(", ") { "${it.first} ${it.second}" } + ". Next is ${t.prayers[t.next].first}.")
     }
 }
 
 class MoonWidget : PictureWidget() {
     override fun views(context: Context, s: Settings, w: Int, h: Int): RemoteViews {
         val at = LocalDateTime.now(s.zone); val t = WidgetWords.of(s, at)
-        return picture(context, WidgetArt(context, s).moon(w, h, at, t), "The moon tonight. ${t.date}. ${t.ramadan}.")
+        return picture(context, s, WidgetArt(context, s).moon(w, h, at, t), "The moon tonight. ${t.date}. ${t.ramadan}.")
     }
 }
 
 class NextWidget : PictureWidget() {
     override fun views(context: Context, s: Settings, w: Int, h: Int): RemoteViews {
-        val t = WidgetWords.of(s, LocalDateTime.now(s.zone)); val (name, time) = t.prayers[t.next]
-        return picture(context, WidgetArt(context, s).next(w, h, t), "Next prayer: $name at $time. ${t.date}.")
+        val at = LocalDateTime.now(s.zone); val t = WidgetWords.of(s, at); val (name, time) = t.prayers[t.next]
+        return picture(context, s, WidgetArt(context, s).next(w, h, at, t), "Next prayer: $name at $time. ${t.date}.")
     }
 }
 
 class WeekWidget : PictureWidget() {
     override fun views(context: Context, s: Settings, w: Int, h: Int): RemoteViews {
         val days = WidgetWords.week(s, LocalDateTime.now(s.zone))
-        return picture(context, WidgetArt(context, s).week(w, h, days), days.joinToString(". ") { "${it.day} ${it.date}: sehri ends ${it.sehri}, iftar ${it.iftar}" })
+        return picture(context, s, WidgetArt(context, s).week(w, h, days), days.joinToString(". ") { "${it.day} ${it.date}: sehri ends ${it.sehri}, iftar ${it.iftar}" })
     }
 }
 
 class RamadanWidget : PictureWidget() {
     override fun views(context: Context, s: Settings, w: Int, h: Int): RemoteViews {
         val r = WidgetWords.countdown(s, LocalDateTime.now(s.zone))
-        return picture(context, WidgetArt(context, s).ramadan(w, h, r), "${r.top} ${r.big} ${r.under}. ${r.foot}.")
+        return picture(context, s, WidgetArt(context, s).ramadan(w, h, r), "${r.top} ${r.big} ${r.under}. ${r.foot}.")
     }
 }

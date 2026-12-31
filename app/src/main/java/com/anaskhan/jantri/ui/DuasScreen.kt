@@ -55,7 +55,7 @@ fun DuasScreen(first: Int = 0) {
         }
         if (about) Panel {
             run {
-                Text("Only from the Quran and hadith graded sahih, each with its source.", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodyMedium)
+                Text("Only from the Quran and hadith graded sahih, each with its source.", Modifier.padding(top = 10.dp).even(), style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(10.dp))
                 TajweedKey()
                 Spacer(Modifier.height(12.dp))

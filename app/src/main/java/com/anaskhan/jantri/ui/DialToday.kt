@@ -85,8 +85,9 @@ internal fun dial(minute: Float, r: Float): Offset { val a = Math.toRadians(minu
 /** A name on the dial: the middle of its two lines, how large it is, and where it wants to be. */
 internal class Name(val mark: Mark, val minute: Int, val half: Size, val want: Offset) { var at = want }
 
-/** Moves the names off one another, off the pin and inside the rim. Each keeps as near its own mark as it can. */
-internal fun settle(tags: List<Name>, inner: Float, gap: Float) {
+/** Moves the names off one another, off the pin, inside the rim and off the shadow at minute [shade]: a time that has passed stands behind the shadow and one to come ahead of it. Each keeps as near its own mark as it can. */
+internal fun settle(tags: List<Name>, inner: Float, gap: Float, shade: Int) {
+    val turn = Math.toRadians(shade / 4.0); val ahead = Offset(-cos(turn).toFloat(), -sin(turn).toFloat()); val along = Offset(-sin(turn).toFloat(), cos(turn).toFloat())
     repeat(160) { round ->
         for (a in tags) a.at += (a.want - a.at) * (if (round < 130) 0.05f else 0f)
         for (i in tags.indices) for (j in i + 1 until tags.size) {
@@ -97,6 +98,10 @@ internal fun settle(tags: List<Name>, inner: Float, gap: Float) {
         for (a in tags) {
             // Every corner stays inside the rim; the middle is kept for the pin.
             for (sx in listOf(-1, 1)) for (sy in listOf(-1, 1)) { val c = Offset(a.at.x + sx * a.half.width, (a.at.y + sy * a.half.height) / LEAN); val far = hypot(c.x, c.y); if (far > inner) a.at -= Offset(c.x, c.y * LEAN) * ((far - inner) / far) }
+            val side = ((a.minute - shade + 720).mod(1440)) - 720
+            if (abs(side) < 330 && a.at.x * along.x + a.at.y * along.y > 0) {
+                val way = if (side > 0) ahead else -ahead; val free = abs(way.x) * a.half.width + abs(way.y) * a.half.height + gap * 1.5f; val off = a.at.x * way.x + a.at.y * way.y; if (off < free) a.at += way * (free - off)
+            }
             val near = Offset(a.at.x.coerceIn(-a.half.width, a.half.width).let { a.at.x - it }, a.at.y.coerceIn(-a.half.height, a.half.height).let { a.at.y - it }); val d = hypot(near.x, near.y); val keep = inner * 0.20f
             if (d < keep) { val l = hypot(a.at.x, a.at.y).coerceAtLeast(1f); a.at += a.at / l * (keep - d) }
         }
@@ -149,7 +154,7 @@ internal fun DialToday(v: TodayView) {
         val measurer = rememberTextMeasurer(); val f = fit * (r / 186f)
         val name = type.titleMedium.copy(fontSize = (17 * f).sp, lineHeight = (20 * f).sp, fontWeight = FontWeight.Medium); val time = name.copy(fontSize = (21 * f).sp, lineHeight = (24 * f).sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
         val bell = (17 * r / 186f).dp
-        val tags = remember(all, s, r, scale, skin.design) {
+        val tags = remember(all, s, r, scale, skin.design, minute) {
             all.filter { !it.mark.meal }.map { m ->
                 val a = measurer.measure(m.mark.label, name).size; val b = measurer.measure(PrayerComputer.fmt(m.minute, s.use24Hour).substringBefore(' '), time).size
                 val w = with(density) { maxOf(a.width.toDp(), b.width.toDp() + (if (m.mark.prayer != null) bell + 5.dp else 0.dp)) }.value / 2; val h = with(density) { (a.height + b.height).toDp() }.value / 2
@@ -157,7 +162,7 @@ internal fun DialToday(v: TodayView) {
                 val dir = dial(m.minute.toFloat(), 1f); var k = r * 0.86f; fun out(sx: Int, sy: Int) = hypot(dir.x * k + sx * w, (dir.y * k + sy * h) / LEAN) > r * 0.835f
                 while (k > r * 0.3f && (out(-1, -1) || out(-1, 1) || out(1, -1) || out(1, 1))) k -= r * 0.01f
                 Name(m.mark, m.minute, Size(w, h), dir * k)
-            }.also { settle(it, r * 0.84f, 5f) }
+            }.also { settle(it, r * 0.84f, 5f, minute) }
         }
         Box(Modifier.fillMaxWidth().height(tall).clipToBounds()) {
             Canvas(Modifier.matchParentSize()) { stone(Offset(this.size.width / 2, cy.toPx()), r.dp.toPx(), skin, disc, shown, all, next) }
@@ -165,9 +170,9 @@ internal fun DialToday(v: TodayView) {
             Canvas(Modifier.matchParentSize()) {
                 val c = Offset(this.size.width / 2, cy.toPx())
                 tags.forEach { t ->
-                    val mark = dial(t.minute.toFloat(), r * 0.85f); val near = Offset(mark.x.coerceIn(t.at.x - t.half.width - 3, t.at.x + t.half.width + 3), mark.y.coerceIn(t.at.y - t.half.height - 1, t.at.y + t.half.height + 1)); val gap = (mark - near).getDistance()
+                    val mark = dial(t.minute.toFloat(), r * 0.862f); val near = Offset(mark.x.coerceIn(t.at.x - t.half.width - 3, t.at.x + t.half.width + 3), mark.y.coerceIn(t.at.y - t.half.height - 1, t.at.y + t.half.height + 1)); val gap = (mark - near).getDistance()
                     fun q(o: Offset) = c + Offset(o.x.dp.toPx(), o.y.dp.toPx())
-                    if (gap > 13) { val d = (mark - near) / gap; drawLine((if (t.mark == next) skin.accent else skin.ink).copy(alpha = 0.38f), q(near + d * 3f), q(mark - d * 2f), 1.dp.toPx()) }
+                    if (gap > 16) { val d = (mark - near) / gap; drawLine((if (t.mark == next) skin.accent else skin.ink).copy(alpha = 0.50f), q(near + d * 4f), q(mark), 1.2.dp.toPx()) }
                 }
             }
             Canvas(Modifier.matchParentSize()) { pin(Offset(this.size.width / 2, cy.toPx()), r.dp.toPx(), skin, shown, pin, cast) }
@@ -188,8 +193,8 @@ internal fun DialToday(v: TodayView) {
                     }
                 },
             )
-            tags.forEach { t ->
-                val on = t.mark == next; val ink = if (on) skin.accent else skin.ink; val rings = Moments.rings(t.mark, s); val x = full / 2 + (t.at.x - t.half.width).dp; val y = cy + (t.at.y - t.half.height).dp
+            tags.forEach { t -> androidx.compose.runtime.key(t.mark) {
+                val on = t.mark == next; val ink = if (on) skin.accent else skin.ink; val rings = Moments.rings(t.mark, s); val at by androidx.compose.animation.core.animateOffsetAsState(t.at, tween(700), label = "name"); val x = full / 2 + (at.x - t.half.width).dp; val y = cy + (at.y - t.half.height).dp
                 Column(Modifier.offset(x = x - 6.dp, y = y - 4.dp).width((t.half.width * 2 + 12).dp).clickable(role = Role.Button, onClickLabel = "Open ${t.mark.label}", interactionSource = null, indication = null) { v.onOpen(t.mark, today) }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(t.mark.label, style = name.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium), color = ink, maxLines = 1, softWrap = false)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -198,7 +203,7 @@ internal fun DialToday(v: TodayView) {
                         if (rings != null) Box(Modifier.size(bell)) { PlainBell(rings, t.mark.label, ink, bell, Modifier.requiredSize(40.dp)) { v.onChange(Moments.ring(t.mark, !rings, s)) } }
                     }
                 }
-            }
+            } }
             if (held) Look(shown, all, s, full, cy, r)
             Column(Modifier.fillMaxWidth().padding(top = v.top, start = 20.dp, end = 16.dp)) { DayLine(v) }
             Column(Modifier.fillMaxWidth().padding(top = v.top + 52.dp), horizontalAlignment = Alignment.CenterHorizontally) {

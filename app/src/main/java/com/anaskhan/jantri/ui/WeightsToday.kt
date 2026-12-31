@@ -89,7 +89,7 @@ internal fun DrawScope.hung(c: Clay, tint: Color, top: Offset, foot: Offset, h: 
     val im = c.weight ?: return; val w = h * im.width / im.height; val string = if (dark) Color(0xFFE6D5BC) else Color(0xFF4A4640); val dx = h * 0.17f; val dy = h * 0.24f
     if (!still) clipRect(bottom = floor.coerceAtMost(size.height * 4), left = -size.width, right = size.width * 2) {
         rotate(turn, top + Offset(dx, dy)) {
-            drawLine(Color.Black.copy(alpha = (if (dark) 0.26f else 0.13f) * alpha), top + Offset(dx, 0f), Offset(foot.x + dx, foot.y - h + dy), h * 0.030f)
+            drawLine(Color.Black.copy(alpha = (if (dark) 0.26f else 0.13f) * alpha), top + Offset(dx, 0f), Offset(foot.x + dx, foot.y - h * 0.90f + dy), h * 0.030f)
             c.cast?.let { val q = h * 1.6f; drawImage(it, dstOffset = IntOffset((foot.x + dx - q / 2).roundToInt(), (foot.y + dy - h / 2 - q / 2).roundToInt()), dstSize = IntSize(q.roundToInt(), q.roundToInt()), alpha = (if (dark) 0.52f else 0.27f) * alpha, filterQuality = FilterQuality.Medium) }
         }
     }

@@ -88,19 +88,22 @@ internal fun EarthAt(mark: Mark, date: LocalDate, s: Settings, modifier: Modifie
     }
 }
 
-/** A stone of the string by itself, large, on its cord. It settles as if just let go. */
+/** A stone of the string by itself, large, on its cord. It settles as if just let go. [across] lays the string on its side, running off to the right. */
 @Composable
-internal fun OneStone(mark: Mark, side: Dp, modifier: Modifier = Modifier, moving: Boolean = true, swing: Float = 1f, tail: Boolean = true) {
+internal fun OneStone(mark: Mark, side: Dp, modifier: Modifier = Modifier, moving: Boolean = true, swing: Float = 1f, tail: Boolean = true, across: Boolean = false) {
     val dusk = dusk(); val res = LocalContext.current.resources; val stone = remember(mark) { decode(res, stones[mark.ordinal]) }; val shade = remember { decode(res, R.drawable.shade_stone) }
     val cord = remember { decode(res, R.drawable.bead_cord) }; val seed = remember { decode(res, R.drawable.bead_seed) }; val little = remember { decode(res, R.drawable.shade_seed) }
     val drop = remember(mark) { Animatable(if (moving) -swing else 0f) }
     LaunchedEffect(mark) { drop.animateTo(0f, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessVeryLow)) }
-    Canvas(modifier.graphicsLayer { translationY = drop.value * side.toPx() * 0.55f }) {
-        val r = side.toPx() / 2; val c = Offset(size.width / 2, size.height / 2); val unit = r / 0.46f
+    Canvas(modifier.graphicsLayer { val d = drop.value * side.toPx() * 0.55f; if (across) translationX = -d else translationY = d }) {
+        val r = side.toPx() / 2; val c = Offset(size.width / 2, size.height / 2); val unit = r / 0.46f; val far = size.maxDimension * 1.4f
+        // Along the string: up is off the top of the page, or off its right side when it lies across.
+        fun on(d: Float) = if (across) Offset(c.x + d, c.y) else Offset(c.x, c.y - d)
         shade?.let { shadow(it, c, r * 9.565f, dusk) }
-        hang(c.copy(y = -size.height), c.y, unit, cord, null); if (tail) hang(c, size.height * 2, unit, cord, null)
-        for (way in if (tail) listOf(-1, 1) else listOf(-1)) for (i in 0 until 9) { val p = Offset(c.x, c.y + way * (r * 1.30f + unit * 0.085f * (1 + 2 * i))); little?.let { shadow(it, p, 1.4f * unit, dusk) }; seed?.let { put(it, p, 0.24f * unit) } }
-        stone?.let { put(it, c, r * 3.043f) }
+        if (across) cord?.let { val twist = 0.1848f * unit; var d = 0f; while (d < far) { put(it, on(d), 0.1215f * unit, twist + 1.5f, turn = 90f); d += twist } }
+        else { hang(c.copy(y = -size.height), c.y, unit, cord, null); if (tail) hang(c, size.height * 2, unit, cord, null) }
+        for (way in if (tail) listOf(1, -1) else listOf(1)) for (i in 0 until 9) { val p = on(way * (r * 1.30f + unit * 0.085f * (1 + 2 * i))); little?.let { shadow(it, p, 1.4f * unit, dusk) }; seed?.let { put(it, p, 0.24f * unit) } }
+        stone?.let { put(it, c, r * 3.043f, turn = if (across) 90f else 0f) }
     }
 }
 
@@ -166,7 +169,7 @@ internal fun Amulet(moon: ImageBitmap?, center: Float, modifier: Modifier) {
 
 /** One step coming out of the wall, with the ball on it. It drops in when the page opens. */
 @Composable
-internal fun OneStep(modifier: Modifier, mark: Mark, moving: Boolean, ringing: Boolean = false) {
+internal fun OneStep(modifier: Modifier, mark: Mark, moving: Boolean, ringing: Boolean = false, lower: Dp = 0.dp) {
     val res = LocalContext.current.resources; val dark = LocalSkin.current.dark
     val wall = remember(dark, ringing) { decode(res, if (ringing) (if (dark) R.drawable.zeena_alarm else R.drawable.zeena_alarm_light) else if (dark) R.drawable.zeena_page else R.drawable.zeena_page_light) }
     val ball = remember(dark) { decode(res, if (dark) R.drawable.zeena_ball else R.drawable.zeena_ball_light) }; val cast = remember { decode(res, R.drawable.zeena_cast) }
@@ -182,10 +185,10 @@ internal fun OneStep(modifier: Modifier, mark: Mark, moving: Boolean, ringing: B
     Canvas(modifier) {
         val im = wall ?: return@Canvas; val px = im.width / 412f; val u = size.width / 412f; val w = size.width.roundToInt(); val step = if (ringing) 560f else 252f
         // The part with the step keeps its shape; what is under it only grows longer. For an alarm the step stands where the page has room for it.
-        val top = if (ringing) (size.height * 0.60f) else (step * u); val cut = step + 70f
+        val top = if (ringing) (size.height * 0.60f) else (step * u + lower.toPx()); val cut = step + 70f
         fun strip(from: Float, to: Float, y0: Float, y1: Float) = drawImage(im, IntOffset(0, (from * px).roundToInt()), IntSize(im.width, ((to - from) * px).roundToInt()), IntOffset(0, y0.roundToInt()), IntSize(w, (y1.roundToInt() - y0.roundToInt()).coerceAtLeast(1)), filterQuality = FilterQuality.Medium)
         strip(0f, step - 40, 0f, top - 40 * u); strip(step - 40, cut, top - 40 * u, top + 70 * u); strip(cut, 892f, top + 70 * u, maxOf(size.height, top + 71 * u))
-        val r = (if (ringing) 30f else 31f) * u; val x = (if (ringing) 206f else 331f) * u; val floor = top - r * 1.558f; val c = Offset(x, floor - high.value * (if (ringing) 150f else 120f) * u)
+        val r = (if (ringing) 30f else 31f) * u + lower.toPx() * 0.13f; val x = (if (ringing) 206f else 331f) * u; val floor = top - r * 1.558f; val c = Offset(x, floor - high.value * (if (ringing) 150f else 120f) * u)
         cast?.let { put(it, Offset(x + high.value * 60 * u, floor + high.value * 20 * u), r * 7.4f, alpha = (if (dark) 0.66f else 0.55f) * (1 - 0.5f * high.value)) }; ball?.let { put(it, c, r * 2.08f) }
     }
 }

@@ -60,7 +60,7 @@ internal fun Ornament(i: Int, modifier: Modifier) {
             val ball = remember { decode(res, R.drawable.zeena_ball_white) }; val cast = remember { decode(res, R.drawable.zeena_cast) }
             Canvas(modifier) {
                 val y = size.height * 0.80f; val r = size.width * 0.27f; val c = Offset(center.x, y - r - 2.dp.toPx()); slab(Offset(0f, y), Size(size.width, size.height - y), skin)
-                cast?.let { put(it, c, r * 7.4f, alpha = if (skin.dark) 0.55f else 0.40f) }; ball?.let { painted(it, c, r * 2.08f, PAINT[i % 8]) }
+                cast?.let { put(it, c, r * 5.6f, alpha = if (skin.dark) 0.42f else 0.26f) }; ball?.let { painted(it, c, r * 2.08f, PAINT[i % 8]) }
             }
         }
         Design.SAAYA -> {

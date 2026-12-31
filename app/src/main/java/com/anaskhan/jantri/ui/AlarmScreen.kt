@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -108,9 +109,9 @@ fun AlarmScreen(kind: String, settings: Settings, at: LocalDateTime? = null, onS
                 Figures(PrayerComputer.fmt(minute, settings.use24Hour).substringBefore(' '), figures(if (flat) 64f else 104f))
             }
             Column(Modifier.widthIn(max = 480.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(words?.body.orEmpty(), Modifier.padding(horizontal = 14.dp, vertical = 8.dp), style = type.titleMedium.lifted(), color = skin.ink, textAlign = TextAlign.Center)
+                Text(words?.body.orEmpty(), Modifier.padding(horizontal = 14.dp, vertical = 8.dp).then(if (skin.design == Design.ZEENA) Modifier.background(skin.sheet, RoundedCornerShape(20.dp)).padding(horizontal = 18.dp, vertical = 10.dp) else Modifier).even(), style = type.titleMedium.lifted(), color = skin.ink, textAlign = TextAlign.Center)
                 if (words?.canSnooze == true) {
-                    OutlinedButton(onSnooze, Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = CircleShape, colors = ButtonDefaults.outlinedButtonColors(containerColor = skin.glass, contentColor = skin.ink)) {
+                    OutlinedButton(onSnooze, Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = CircleShape, colors = ButtonDefaults.outlinedButtonColors(containerColor = skin.sheet, contentColor = skin.ink)) {
                         Text("Snooze ${Scheduler.SNOOZE_MINUTES} minutes", style = type.titleMedium)
                     }
                 }
@@ -126,7 +127,7 @@ private fun SlideToStop(mark: Mark, moving: Boolean, onStop: () -> Unit) {
     val skin = LocalSkin.current; val scope = rememberCoroutineScope(); val x = remember { Animatable(0f) }
     val beat by if (moving) rememberInfiniteTransition(label = "ring").animateFloat(0f, 1f, infiniteRepeatable(tween(1000), RepeatMode.Reverse), label = "beat") else remember { mutableStateOf(0f) }
     BoxWithConstraints(
-        Modifier.fillMaxWidth().height(84.dp).background(skin.field.copy(alpha = 0.94f), CircleShape).border(1.5.dp, skin.rim, CircleShape)
+        Modifier.fillMaxWidth().height(84.dp).background(skin.field, CircleShape).border(1.5.dp, skin.rim, CircleShape)
             .clearAndSetSemantics { contentDescription = "Stop"; role = Role.Button; onClick("Stop") { onStop(); true } },
     ) {
         val far = constraints.maxWidth - with(androidx.compose.ui.platform.LocalDensity.current) { 84.dp.toPx() }

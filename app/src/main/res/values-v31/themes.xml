@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Jantri.Zameen">
+        <item name="android:windowBackground">@color/ground_zameen</item>
+        <item name="android:windowSplashScreenBackground">@color/ground_zameen</item>
+    </style>
+    <style name="Theme.Jantri.Tasbih">
+        <item name="android:windowBackground">@color/ground_tasbih</item>
+        <item name="android:windowSplashScreenBackground">@color/ground_tasbih</item>
+    </style>
+    <style name="Theme.Jantri.Zeena">
+        <item name="android:windowBackground">@color/ground_zeena</item>
+        <item name="android:windowSplashScreenBackground">@color/ground_zeena</item>
+    </style>
+    <style name="Theme.Jantri.Saaya">
+        <item name="android:windowBackground">@color/ground_saaya</item>
+        <item name="android:windowSplashScreenBackground">@color/ground_saaya</item>
+    </style>
+    <style name="Theme.Jantri.Saahul">
+        <item name="android:windowBackground">@color/ground_saahul</item>
+        <item name="android:windowSplashScreenBackground">@color/ground_saahul</item>
+    </style>
+</resources>

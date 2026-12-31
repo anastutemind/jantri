@@ -85,7 +85,7 @@ private val StairsDark = Skin(
     Color(0xFFFFB08C), Color(0xFFFFB08C), Color(0xFFB04E2C), Color(0xFF953C1E), Color(0xFFFF9D8E), light = FontWeight.SemiBold,
 )
 private val StairsLight = Skin(
-    Design.ZEENA, false, Color(0xFF3A2417), Color(0xFF482A1A), Color(0xFF6E1F08), Color(0xFFA33A1E), Color(0xFFFFF6EC), Color(0xFFD49A74), Color(0xFFE9DCCA),
+    Design.ZEENA, false, Color(0xFF2E1B10), Color(0xFF4A2D1C), Color(0xFF123756), Color(0xFFA33A1E), Color(0xFFFFF6EC), Color(0xFFD8B195), Color(0xFFE9DCCA),
     Color(0xFFF3E9DB), Color(0xFFE6D8C5), Color(0xFFD9C7AF), Color(0xFF9A846C), Color(0xFFF5DACA), Color(0xFF6A2008), Color(0xD9F3E9DB),
     Color(0xFF6A1E08), Color(0xFF9C3216), Color(0xFFB5472A), Color(0xFF9A381C), Color(0xFFA81F14), light = FontWeight.SemiBold,
 )
@@ -183,9 +183,12 @@ private val BeadsType = letters(Hanken, FontWeight.Normal, FontWeight.Bold)
 private val StairsType = letters(Outfit, FontWeight.Normal, FontWeight.SemiBold)
 private val DialType = letters(Jost, FontWeight.Normal, FontWeight.SemiBold)
 
+/** The lettering of a design. */
+internal fun lettersOf(d: Design) = when (d) { Design.ZAMEEN -> EarthType; Design.TASBIH -> BeadsType; Design.ZEENA, Design.SAAHUL -> StairsType; Design.SAAYA -> DialType }
+
 @Composable
 fun JantriTheme(dark: Boolean = isSystemInDarkTheme(), design: Design = Design.ZAMEEN, content: @Composable () -> Unit) {
     val skin = skinOf(design, dark); val scheme = remember(skin) { skin.scheme() }; val scene = remember(skin) { skin.scene() }
-    val type = when (design) { Design.ZAMEEN -> EarthType; Design.TASBIH -> BeadsType; Design.ZEENA -> StairsType; Design.SAAYA -> DialType; Design.SAAHUL -> StairsType }
+    val type = lettersOf(design)
     CompositionLocalProvider(LocalScene provides scene, LocalSkin provides skin) { MaterialTheme(colorScheme = scheme, typography = type, content = content) }
 }

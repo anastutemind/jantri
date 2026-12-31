@@ -177,7 +177,7 @@ internal fun figures(size: Float): TextStyle {
 /** A line of small words over a picture. */
 @Composable
 internal fun Note(text: String, modifier: Modifier = Modifier, strong: Boolean = false, color: Color = if (strong) LocalSkin.current.ink else LocalSkin.current.soft) =
-    Text(text, modifier, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (strong) FontWeight.SemiBold else null).lifted(), color = color)
+    Text(text, modifier.even(), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (strong) FontWeight.SemiBold else null).lifted(), color = color)
 
 /** Where the light and dark switch stands on every page: at the right end of the first line, [TOP] under the clock and battery. */
 internal val TOP = 4.dp
