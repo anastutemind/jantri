@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.anaskhan.jantri.R
 import com.anaskhan.jantri.core.Design
+import com.anaskhan.jantri.core.Settings
 import kotlinx.coroutines.launch
 import kotlin.math.hypot
 
@@ -71,8 +72,9 @@ private fun face(d: Design, dark: Boolean) = when (d) {
 
 /** The designs, as they look on Today. One tap changes every screen. */
 @Composable
-internal fun DesignPage(now: Design) {
-    val skin = LocalSkin.current; val pick = LocalRestyle.current; val type = MaterialTheme.typography
+internal fun DesignPage(s: Settings, onChange: (Settings) -> Unit) {
+    val now = s.design
+    val skin = LocalSkin.current; val pick = LocalRestyle.current; val play = LocalPlay.current; val type = MaterialTheme.typography
     Note("Tap one to use it. Your times and alerts stay.", Modifier.padding(start = 6.dp, bottom = 14.dp), strong = true)
     Design.entries.chunked(2).forEach { pair ->
         Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -97,7 +99,15 @@ internal fun DesignPage(now: Design) {
     }
     Panel {
         Text("Movement", style = type.titleMedium)
-        Text("If your phone is set to remove animations, everything stays still.", style = type.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(now.play, Modifier.even(), style = type.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("If your phone is set to remove animations, everything stays still.", Modifier.even(), style = type.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ToggleRow("Light vibration", "A small tap when something moves under your finger", s.touchTaps) { onChange(s.copy(touchTaps = it)) }
+    }
+    Panel {
+        Text("Sounds", style = type.titleMedium)
+        Text("They follow the silent switch and never play over the azaan, an alarm or music.", Modifier.even(), style = type.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // The sound of the design in use comes first.
+        Sfx.entries.sortedByDescending { it.of == now }.forEach { x -> ToggleRow(x.label, x.detail, x.name !in s.quiet) { on -> onChange(s.copy(quiet = if (on) s.quiet - x.name else s.quiet + x.name)); if (on) play.hit(x) } }
     }
 }
 

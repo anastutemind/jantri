@@ -57,6 +57,10 @@ data class Settings(
 
     /** Daily alerts beyond the fast, any of [PrayerAlert]. */
     val prayerAlerts: Set<PrayerAlert> = emptySet(),
+    /** The small sounds that are turned off, by name. */
+    val quiet: Set<String> = emptySet(),
+    /** A light tap under the finger when something on the page is moved. */
+    val touchTaps: Boolean = true,
     /** Ring until dismissed, on the phone's alarm volume, instead of a single chime. */
     val ringAsAlarm: Boolean = false,
     /** What the alarm plays: "" for the azaan at iftar and prayers with a chime for the rest, "chime" for the chime always,

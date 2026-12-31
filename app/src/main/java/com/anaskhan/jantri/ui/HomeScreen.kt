@@ -155,7 +155,8 @@ val LocalFlip = androidx.compose.runtime.staticCompositionLocalOf { {} }
 @Composable
 fun ThemeButton(modifier: Modifier = Modifier) {
     val dark = LocalSkin.current.dark
-    IconButton(onClick = LocalFlip.current, modifier = modifier.size(48.dp)) {
+    val flip = LocalFlip.current; val play = LocalPlay.current
+    IconButton(onClick = { play.hit(Sfx.TOUCH, 0.8f); flip() }, modifier = modifier.size(48.dp)) {
         Icon(if (dark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode, if (dark) "Switch to light theme" else "Switch to dark theme", Modifier.size(24.dp), tint = LocalSkin.current.ink)
     }
 }

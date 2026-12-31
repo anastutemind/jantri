@@ -71,7 +71,7 @@ internal class WidgetPaint(private val res: Resources, private val s: Settings, 
         when (skin.design) {
             Design.ZAMEEN -> put(moon(at, (r * 2.4f).roundToInt().coerceIn(40, 420)), c, r * 2)
             Design.TASBIH -> {
-                val dusk = if (dark) 0.80f else 0.50f; val q = r * 0.84f; decode(res, R.drawable.shade_stone)?.let { shadow(it, c, q * 9.565f, dusk) }
+                val dusk = if (dark) 0.80f else 0.34f; val q = r * 0.84f; decode(res, R.drawable.shade_stone)?.let { shadow(it, c, q * 9.565f, dusk) }
                 if (hang) { hang(Offset(c.x, -4f), c.y, q / 0.40f, decode(res, R.drawable.bead_cord), null); decode(res, R.drawable.bead_seed)?.let { b -> var y = c.y - q * 1.42f; while (y > -q) { put(b, Offset(c.x, y), q * 0.62f); y -= q * 0.42f } } }
                 decode(res, stones[mark.ordinal])?.let { put(it, c, q * 3.043f, turn = if (hang) 0f else 90f) }
             }
@@ -153,7 +153,7 @@ internal class WidgetPaint(private val res: Resources, private val s: Settings, 
         if (r >= 16) thing(markOf(name), Offset(mid.d, (if (skin.design == Design.ZEENA) r + 8 else r + 10).d), r.d, at)
         val size = minOf(24f, H * 0.17f)
         if (skin.design == Design.ZEENA && r >= 16) { slab(Offset(0f, (r + 8 + r * 0.80f + 2.5f).d), Size(this.size.width, this.size.height), skin); thing(markOf(name), Offset(mid.d, (r + 8).d), r.d, at, hang = false) }
-        say(name, mid, H - 51, size, skin.accent, true, At.MIDDLE, W - 24); say(time, mid, H - 28, size * 0.94f, skin.ink, true, At.MIDDLE, W - 24); say(t.date, mid, H - 11, 12.5f, skin.soft, at = At.MIDDLE, max = W - 24)
+        say(name, mid, H - 51, size, skin.accent, true, At.MIDDLE, W - 24); say(time, mid, H - 28, size * 0.94f, skin.ink, true, At.MIDDLE, W - 24); say(t.date, mid, H - 11, 12.5f, skin.ink, at = At.MIDDLE, max = W - 24)
     }
 
     /** The coming days' fasts in rows, as many as there is room for. */

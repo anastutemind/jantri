@@ -1,5 +1,10 @@
 package com.anaskhan.jantri.ui
 
+import kotlinx.coroutines.launch
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -173,25 +178,38 @@ internal fun EarthToday(v: TodayView) {
         val from = 130f
         fun at(k: Float, minute: Long = tick): Instant = Instant.ofEpochSecond((minute * 60 - (from * 60 * (1 - k)).toLong()))
         val latest by rememberUpdatedState(Triple(lines, next, tick))
+        /** How far a finger has turned the Earth, in degrees. At nought it stands over you. */
+        val spin = remember { Animatable(0f) }; val scope = rememberCoroutineScope(); val play = LocalPlay.current
+        fun turned(by: Float) = if (by == 0f) eye else EarthEye(eye.lat, (eye.lng + by + 540).mod(360.0) - 180, eye.r, eye.cx, eye.cy)
+        LaunchedEffect(Unit) { var at = 0; snapshotFlow { (spin.value / 9).roundToInt() }.collect { if (it != at) { at = it; play.hit(Sfx.EARTH, (abs(spin.velocity) / 260f).coerceIn(0.30f, 0.9f)) } } }
         LaunchedEffect(art != null) { if (art != null && v.animate) { run.animateTo(1f, tween(2600, easing = FastOutSlowInEasing)) } }
         LaunchedEffect(picture != null) { if (picture != null && v.animate) seen.animateTo(1f, tween(700)) }
         LaunchedEffect(art, all, skin.dark) {
             val a = art ?: return@LaunchedEffect
             // A slow phone is given fewer dots to draw while the Earth is turning.
-            var coarse = 2
-            snapshotFlow { Triple(run.value, latest.third, latest.second) }.distinctUntilChanged().conflate().collect { (k, minuteNow, n) ->
+            var coarse = 2; var part = 2; var small: EarthArt? = null
+            snapshotFlow { Triple(run.value, latest.third, latest.second) to spin.value }.distinctUntilChanged().conflate().collect { (what, by) ->
+                val (k, minuteNow, n) = what
                 // The minute has to come from the flow: this block lives on while the page around it is drawn anew.
                 val t = at(k, minuteNow); val sun = Overhead.at(t); val coming = lineOf(n) ?: SunLine.Kind.FAJR
                 val glows = latest.first.map { Glow(it, if (it.kind == coming) 1.0 else when (it.kind) { SunLine.Kind.ISHA -> 0.8; SunLine.Kind.NOON -> 0.25; else -> 0.5 }) }
                 val dark = ((-4 - sun.height(s.lat, s.lng)) / 14).coerceIn(0.0, 1.0)
                 val began = System.nanoTime()
+                if (by != 0f) {
+                    // Turning, the ground itself is laid again each time, at a half or a third of the dots.
+                    val maps = EarthArt.Maps.of(res); val g = small ?: EarthArt.blank(w / part, h / part, eye.scaled(1.0 / part)).also { small = it }
+                    g.turn(maps, turned(by).scaled(1.0 / part)); picture = g.lit(sun, glows, bandsOf(all, latest.first, coming, s, today), 1.12 + 0.55 * dark, 1, !skin.dark).asImageBitmap()
+                    if (part == 2 && System.nanoTime() - began > 45_000_000L) { part = 3; small = null }
+                    return@collect
+                }
+                small = null
                 picture = a.lit(sun, glows, bandsOf(all, latest.first, coming, s, today), 1.12 + 0.55 * dark, if (k < 1f) coarse else 1, !skin.dark).asImageBitmap()
                 if (k < 1f && System.nanoTime() - began > 40_000_000L) coarse = 3
             }
         }
         val sun = remember(tick, run.value) { Overhead.at(at(run.value)) }
         val measurer = rememberTextMeasurer()
-        val you = eye.spot(s.lat, s.lng).let { Offset((it[0] / px).toFloat(), (it[1] / px).toFloat()) }
+        val view = turned(spin.value); val here = view.spot(s.lat, s.lng); val shown = here[2] > 0.12; val you = Offset((here[0] / px).toFloat(), (here[1] / px).toFloat())
         val tag = type.titleMedium.copy(fontSize = (16 * u * big / scale).sp, lineHeight = (20 * u * big / scale).sp)
 
         Box(Modifier.fillMaxWidth().height(tall).background(space(skin))) {
@@ -209,18 +227,18 @@ internal fun EarthToday(v: TodayView) {
                 drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.6f to skin.base.copy(alpha = 0.80f), 1f to skin.base, startY = size.height - 210.dp.toPx(), endY = size.height))
                 // You, and the lines' names.
                 val me = Offset(you.x.dp.toPx(), you.y.dp.toPx()); val k = seen.value
-                drawCircle((if (skin.dark) Color.White else skin.ink).copy(alpha = 0.26f * k), 12.dp.toPx() * u, me); if (!skin.dark) drawCircle(skin.ink.copy(alpha = k), 9.dp.toPx() * u, me); drawCircle(Color.White.copy(alpha = k), (if (skin.dark) 7 else 6).dp.toPx() * u, me)
-                val name = measurer.measure("You", tag.copy(fontSize = tag.fontSize * 0.84f, color = Color.White.copy(alpha = k), shadow = onGround)); drawText(name, topLeft = Offset(me.x - name.size.width / 2, me.y + 15.dp.toPx() * u))
-                val taken = mutableListOf(Rect(me, 26.dp.toPx()), Rect(me.x - name.size.width / 2, me.y, me.x + name.size.width / 2, me.y + 40.dp.toPx() * u))
+                if (shown) { drawCircle((if (skin.dark) Color.White else skin.ink).copy(alpha = 0.26f * k), 12.dp.toPx() * u, me); if (!skin.dark) drawCircle(skin.ink.copy(alpha = k), 9.dp.toPx() * u, me); drawCircle(Color.White.copy(alpha = k), (if (skin.dark) 7 else 6).dp.toPx() * u, me) }
+                val name = measurer.measure("You", tag.copy(fontSize = tag.fontSize * 0.84f, color = Color.White.copy(alpha = k), shadow = onGround)); if (shown) drawText(name, topLeft = Offset(me.x - name.size.width / 2, me.y + 15.dp.toPx() * u))
+                val taken = if (!shown) mutableListOf() else mutableListOf(Rect(me, 26.dp.toPx()), Rect(me.x - name.size.width / 2, me.y, me.x + name.size.width / 2, me.y + 40.dp.toPx() * u))
                 val zone = Rect(12.dp.toPx(), (head + 26.dp).toPx(), size.width - 12.dp.toPx(), foot.toPx() - 14.dp.toPx())
                 fun along(l: SunLine): List<Offset> = (-44..44).mapNotNull { d ->
-                    val lat = eye.lat + d; if (abs(lat) > 80) return@mapNotNull null
-                    l.lng(lat, sun)?.let { eye.spot(lat, it) }?.takeIf { it[2] > 0.10 }?.let { Offset((it[0] / px).toFloat().dp.toPx(), (it[1] / px).toFloat().dp.toPx()) }
+                    val lat = view.lat + d; if (abs(lat) > 80) return@mapNotNull null
+                    l.lng(lat, sun)?.let { view.spot(lat, it) }?.takeIf { it[2] > 0.10 }?.let { Offset((it[0] / px).toFloat().dp.toPx(), (it[1] / px).toFloat().dp.toPx()) }
                 }
                 val coming = lineOf(next); val order = lines.sortedByDescending { it.kind == coming }
                 // A city where the coming time is now.
                 order.first().takeIf { it.kind == coming }?.let { l ->
-                    known.mapNotNull { c -> val off = l.past(c.lat, c.lng, sun) ?: return@mapNotNull null; if (abs(off) > 0.8 || abs(c.lat - s.lat) + abs(c.lng - s.lng) < 3) null else eye.spot(c.lat, c.lng).takeIf { it[2] > 0.25 }?.let { Triple(c, Offset((it[0] / px).toFloat().dp.toPx(), (it[1] / px).toFloat().dp.toPx()), abs(off)) } }
+                    known.mapNotNull { c -> val off = l.past(c.lat, c.lng, sun) ?: return@mapNotNull null; if (abs(off) > 0.8 || abs(c.lat - s.lat) + abs(c.lng - s.lng) < 3) null else view.spot(c.lat, c.lng).takeIf { it[2] > 0.25 }?.let { Triple(c, Offset((it[0] / px).toFloat().dp.toPx(), (it[1] / px).toFloat().dp.toPx()), abs(off)) } }
                         .filter { zone.contains(it.second) }.sortedBy { it.third }.firstNotNullOfOrNull { (c, p, _) ->
                             val small = tag.copy(fontSize = tag.fontSize * 0.82f, lineHeight = tag.lineHeight * 0.86f, shadow = onGround)
                             val t = measurer.measure(buildAnnotatedString { withStyle(SpanStyle(color = Color.White)) { append(c.name) }; append("\n"); withStyle(SpanStyle(color = if (skin.dark) Color(0xFFFFD9A8) else Color.White, fontWeight = FontWeight.Medium)) { append(there(l.kind)) } }, small)
@@ -247,7 +265,24 @@ internal fun EarthToday(v: TodayView) {
                     drawRoundRect(colour(m, skin.dark).copy(alpha = k), box.topLeft, box.size, CornerRadius(hh)); drawText(t, topLeft = Offset(box.left + 11.dp.toPx(), box.top + 4.dp.toPx()), alpha = k)
                 }
             }
-            if (v.animate && picture != null) Pulse(Modifier.offset(x = you.x.dp - (33 * u).dp, y = you.y.dp - (33 * u).dp).size((66 * u).dp))
+            if (v.animate && picture != null && spin.value == 0f) Pulse(Modifier.offset(x = you.x.dp - (33 * u).dp, y = you.y.dp - (33 * u).dp).size((66 * u).dp))
+            // The Earth can be spun with a finger. It runs on, slows down, waits a moment and comes back the short way.
+            Box(
+                Modifier.fillMaxWidth().offset(y = head + 20.dp).height(foot - head - 34.dp).pointerInput(eye) {
+                    val ball = r / px * density.density; val pace = androidx.compose.ui.input.pointer.util.VelocityTracker(); fun degrees(x: Float) = -x / ball * 57.3f * 1.08f
+                    detectHorizontalDragGestures(
+                        onDragStart = { pace.resetTracking(); scope.launch { spin.stop(); EarthArt.Maps.of(res) } },
+                        onDragEnd = {
+                            val fast = degrees(pace.calculateVelocity().x).coerceIn(-520f, 520f)
+                            scope.launch {
+                                spin.animateDecay(fast, exponentialDecay(frictionMultiplier = 0.55f)); kotlinx.coroutines.delay(1100)
+                                spin.snapTo((spin.value + 180).mod(360f) - 180); spin.animateTo(0f, tween((700 + abs(spin.value) * 11).toInt(), easing = FastOutSlowInEasing))
+                            }
+                        },
+                        onDragCancel = { scope.launch { spin.animateTo(0f, tween(900, easing = FastOutSlowInEasing)) } },
+                    ) { c, dx -> c.consume(); pace.addPosition(c.uptimeMillis, c.position); scope.launch { spin.snapTo(spin.value + degrees(dx)) } }
+                },
+            )
             Column(Modifier.fillMaxWidth().padding(top = v.top, start = 20.dp, end = 16.dp)) {
                 DayLine(v)
                 Text(
@@ -313,8 +348,8 @@ private fun EarthTimes(v: TodayView, all: List<Moment>, next: Mark, minute: Int,
 
 /** A bell drawn in a line: struck through and faint when it will not ring. */
 @Composable
-internal fun PlainBell(on: Boolean, name: String, ink: Color, size: Dp, modifier: Modifier = Modifier, align: Alignment = Alignment.Center, onClick: () -> Unit) = Box(
-    modifier.clickable(role = Role.Switch, onClickLabel = if (on) "Turn off the alert for $name" else "Turn on the alert for $name", onClick = onClick)
+internal fun PlainBell(on: Boolean, name: String, ink: Color, size: Dp, modifier: Modifier = Modifier, align: Alignment = Alignment.Center, onClick: () -> Unit) { val play = LocalPlay.current; Box(
+    modifier.clip(RoundedCornerShape(14.dp)).clickable(role = Role.Switch, onClickLabel = if (on) "Turn off the alert for $name" else "Turn on the alert for $name") { play.hit(Sfx.TOUCH, 0.7f); onClick() }
         .semantics { contentDescription = "Alert for $name, ${if (on) "on" else "off"}" },
     contentAlignment = align,
-) { Icon(if (on) Icons.Outlined.Notifications else Icons.Outlined.NotificationsOff, null, Modifier.padding(top = if (align == Alignment.TopCenter) 3.dp else 0.dp).size(size), tint = ink.copy(alpha = if (on) 0.95f else 0.45f)) }
+) { Icon(if (on) Icons.Outlined.Notifications else Icons.Outlined.NotificationsOff, null, Modifier.padding(top = if (align == Alignment.TopCenter) 3.dp else 0.dp).size(size), tint = ink.copy(alpha = if (on) 0.95f else 0.45f)) } }

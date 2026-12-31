@@ -1,5 +1,12 @@
 package com.anaskhan.jantri.ui
 
+import kotlin.math.abs
+import kotlinx.coroutines.launch
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -140,6 +147,18 @@ internal fun BeadsToday(v: TodayView) {
             val was = lay(before, a.coerceAtMost(before.size - 1))
             day.indices.map { i -> Spot(day[i], i, target.y[i] - span * (1 - p), if (i == next) 1f else 0f) } + before.indices.map { i -> Spot(before[i], i, was.y[i] + span * p, if (i == a) 1f else 0f) }
         }
+        // A finger can slide a stone along the cord. It pushes the ones it meets, the names stay where they are, and the string settles when it is let go.
+        val tug = remember { Animatable(0f) }; var held by remember { mutableIntStateOf(-1) }; val scope = rememberCoroutineScope(); val play = LocalPlay.current
+        fun size(q: Spot) = (SMALL + (LARGE - SMALL) * q.large) * z / k * 1.10f
+        fun pushed(by: Float): Pair<List<Float>, Int> {
+            val order = spots.sortedBy { it.at }; val g = order.indexOfFirst { it.b.m.mark.ordinal == held && it.b.date == date }; if (g < 0 || by == 0f) return spots.map { it.at } to 0
+            val at = order.map { it.at }.toFloatArray(); at[g] += 74f * kotlin.math.tanh(by / 90f); var met = 0
+            for (i in g - 1 downTo 0) { val most = at[i + 1] - size(order[i]) - size(order[i + 1]) - if (order[i].b.m.makruh != null) CLAY * 0.7f else 0f; if (at[i] > most) { at[i] = most; met++ } else break }
+            for (i in g + 1 until at.size) { val least = at[i - 1] + size(order[i]) + size(order[i - 1]) + if (order[i - 1].b.m.makruh != null) CLAY * 0.7f else 0f; if (at[i] < least) { at[i] = least; met++ } else break }
+            return spots.map { q -> at[order.indexOf(q)] } to met
+        }
+        val (lies, touching) = pushed(tug.value); val met = remember { intArrayOf(0) }
+        androidx.compose.runtime.SideEffect { if (touching > met[0]) play.hit(Sfx.BEADS, (0.55f + 0.12f * touching).coerceAtMost(1f)); met[0] = touching }
         val counter = target.counter
         // One small bead for every ten minutes still to go, five at most.
         val parts = v.left.split(":").map { it.toIntOrNull() ?: 0 }; val togo = parts[0] * 60 + parts[1] + if (parts[2] > 0) 1 else 0; val seeds = ((togo + 9) / 10).coerceIn(0, 5)
@@ -159,20 +178,21 @@ internal fun BeadsToday(v: TodayView) {
                 val unit = 100 * z * dp
                 class Thing(val kind: Int, val at: Float, val r: Float, val i: Int = 0)
                 val things = mutableListOf<Thing>()
-                spots.forEach { q ->
+                val moved = spots.indices.map { Spot(spots[it].b, spots[it].i, lies[it], spots[it].large) }
+                moved.forEach { q ->
                     val r = (SMALL + (LARGE - SMALL) * q.large) / 100 * unit; val py = y(q.at).toPx()
                     things += Thing(0, py, r, q.b.m.mark.ordinal)
                     if (q.b.m.makruh != null) things += Thing(2, py + r + (10.5f * z) * dp, 0f)
                 }
-                val end = spots.maxBy { it.at }.let { y(it.at + if (it.large > 0.5f) STEP + GAP - 14 else 46f + if (it.b.m.makruh != null) CLAY else 0f).toPx() }
+                val end = moved.maxBy { it.at }.let { y(it.at + if (it.large > 0.5f) STEP + GAP - 14 else 46f + if (it.b.m.makruh != null) CLAY else 0f).toPx() }
                 // The small beads hang between the counter's stone and the one that came down last.
-                val near = spots.filter { it.b.date == date }.maxByOrNull { it.large }
+                val near = moved.filter { it.b.date == date }.maxByOrNull { it.large }
                 if (near != null) for (i in 0 until seeds) {
-                    val low = spots.filter { it.at > near.at && it.b.date == near.b.date }.minByOrNull { it.at }?.let { y(it.at).toPx() - SMALL / 100 * unit * 1.36f } ?: (end - 22 * z * dp)
+                    val low = moved.filter { it.at > near.at && it.b.date == near.b.date }.minByOrNull { it.at }?.let { y(it.at).toPx() - SMALL / 100 * unit * 1.36f } ?: (end - 22 * z * dp)
                     val high = y(near.at).toPx() + LARGE / 100 * unit * 1.30f + if (near.b.m.makruh != null) 17 * z * dp else 0f
                     val step = minOf((low - high) / 5.1f, 16.6f * z * dp); val py = low - step * (i + 0.5f); if (py > high) things += Thing(1, py, 0f)
                 }
-                val first = spots.minBy { it.at }.let { y(it.at).toPx() - (SMALL + (LARGE - SMALL) * it.large) / 100 * unit * 1.4f }
+                val first = moved.minBy { it.at }.let { y(it.at).toPx() - (SMALL + (LARGE - SMALL) * it.large) / 100 * unit * 1.4f }
                 var up = first - 8 * z * dp; while (up > -20 * dp) { things += Thing(1, up, 0f); up -= 16.6f * z * dp }
                 // Shadows first, so that none falls on a stone; then the cord; then the stones.
                 val twist = 0.1848f * unit; var c = -twist
@@ -191,6 +211,15 @@ internal fun BeadsToday(v: TodayView) {
             }
             val pad = (134 * u).dp;  val fit = scale.coerceAtMost(1.22f) / scale
             DayLine(v, Modifier.padding(top = v.top, start = pad, end = 16.dp))
+            Box(
+                Modifier.width(pad - 4.dp).fillMaxHeight().pointerInput(k, top) {
+                    detectVerticalDragGestures(
+                        onDragStart = { o -> val g = spots.filter { it.b.date == date }.minByOrNull { abs(y(it.at).toPx() - o.y) }; held = g?.b?.m?.mark?.ordinal ?: -1; scope.launch { tug.snapTo(0f) } },
+                        onDragEnd = { scope.launch { val from = tug.value; var back = false; tug.animateTo(0f, spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessLow)) { if (!back && value * from <= 0) { back = true; play.hit(Sfx.BEADS, 0.6f) } } } },
+                        onDragCancel = { scope.launch { tug.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessLow)) } },
+                    ) { c, dy -> c.consume(); scope.launch { tug.snapTo(tug.value + dy / density / k) } }
+                },
+            )
             spots.forEach { q ->
                 val r = (SMALL + (LARGE - SMALL) * q.large) * z
                 // Passing under the place and the date, a line fades out.

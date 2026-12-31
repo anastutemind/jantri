@@ -164,7 +164,23 @@ internal fun DialToday(v: TodayView) {
                 Name(m.mark, m.minute, Size(w, h), dir * k)
             }.also { settle(it, r * 0.84f, 5f, minute) }
         }
-        Box(Modifier.fillMaxWidth().height(tall).clipToBounds()) {
+        Box(
+            // On the page itself, so that a finger that comes down on a name can carry the shadow too.
+            Modifier.fillMaxWidth().height(tall).clipToBounds().pointerInput(cy, r) {
+                    val c = Offset(this.size.width / 2f, cy.toPx()); val rim = r.dp.toPx(); fun minuteAt(p: Offset) = (Math.toDegrees(atan2(-(p.x - c.x), (p.y - c.y) / LEAN).toDouble()) * 4).toFloat().mod(1440f)
+                    fun apart(a: Float, b: Float): Float = ((a - b + 720f).mod(1440f)) - 720f
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false); val far = (down.position - c).getDistance(); if (far > rim || far < rim * 0.10f || abs(apart(minuteAt(down.position), shown)) > 75f) return@awaitEachGesture
+                        val go = awaitTouchSlopOrCancellation(down.id) { ch, _ -> ch.consume() } ?: return@awaitEachGesture
+                        held = true; var last = minuteAt(go.position); var mark = (shown / 60).toInt(); scope.launch { off.snapTo(off.value + apart(last, shown)) }
+                        drag(go.id) { ch ->
+                            val m = minuteAt(ch.position); val d = apart(m, last); last = m; ch.consume(); scope.launch { off.snapTo(off.value + d) }
+                            val h = (m / 60).toInt(); if (h != mark) { mark = h; play.hit(Sfx.STONE, if (h % 6 == 0) 1f else 0.55f) }
+                        }
+                        held = false; val back = apart(live + off.value, live); scope.launch { off.snapTo(back); off.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessVeryLow * 1.3f)) }
+                    }
+                },
+        ) {
             Canvas(Modifier.matchParentSize()) { stone(Offset(this.size.width / 2, cy.toPx()), r.dp.toPx(), skin, disc, shown, all, next) }
             // Names that had to move away from their marks are tied to them.
             Canvas(Modifier.matchParentSize()) {
@@ -178,20 +194,7 @@ internal fun DialToday(v: TodayView) {
             Canvas(Modifier.matchParentSize()) { pin(Offset(this.size.width / 2, cy.toPx()), r.dp.toPx(), skin, shown, pin, cast) }
             // The whole stone can be stroked round; a tap goes through to the names, and an up or down stroke away from the shadow still moves the page.
             Box(
-                Modifier.offset(x = full / 2 - r.dp, y = cy - r.dp).size((r * 2).dp).semantics { contentDescription = "A dial of the day. The shadow points to ${PrayerComputer.fmt(minute, s.use24Hour)}" }.pointerInput(Unit) {
-                    val c = Offset(this.size.width / 2f, this.size.height / 2f); fun minuteAt(p: Offset) = (Math.toDegrees(atan2(-(p.x - c.x), (p.y - c.y) / LEAN).toDouble()) * 4).toFloat().mod(1440f)
-                    fun apart(a: Float, b: Float): Float = ((a - b + 720f).mod(1440f)) - 720f
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false); val far = (down.position - c).getDistance(); if (far > c.x || far < c.x * 0.10f || abs(apart(minuteAt(down.position), shown)) > 75f) return@awaitEachGesture
-                        val go = awaitTouchSlopOrCancellation(down.id) { ch, _ -> ch.consume() } ?: return@awaitEachGesture
-                        held = true; var last = minuteAt(go.position); var mark = (shown / 60).toInt(); scope.launch { off.snapTo(off.value + apart(last, shown)) }
-                        drag(go.id) { ch ->
-                            val m = minuteAt(ch.position); val d = apart(m, last); last = m; ch.consume(); scope.launch { off.snapTo(off.value + d) }
-                            val h = (m / 60).toInt(); if (h != mark) { mark = h; play.hit(Sfx.STONE, if (h % 6 == 0) 1f else 0.55f) }
-                        }
-                        held = false; val back = apart(live + off.value, live); scope.launch { off.snapTo(back); off.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessVeryLow * 1.3f)) }
-                    }
-                },
+                Modifier.offset(x = full / 2 - r.dp, y = cy - r.dp).size((r * 2).dp).semantics { contentDescription = "A dial of the day. The shadow points to ${PrayerComputer.fmt(minute, s.use24Hour)}" },
             )
             tags.forEach { t -> androidx.compose.runtime.key(t.mark) {
                 val on = t.mark == next; val ink = if (on) skin.accent else skin.ink; val rings = Moments.rings(t.mark, s); val at by androidx.compose.animation.core.animateOffsetAsState(t.at, tween(700), label = "name"); val x = full / 2 + (at.x - t.half.width).dp; val y = cy + (at.y - t.half.height).dp
@@ -234,14 +237,15 @@ internal fun DialToday(v: TodayView) {
     }
 }
 
-/** While a finger holds the shadow, the time it points to and what that time is stand on a small sheet over the pin. The counter goes on with the real time. */
+/** While a finger holds the shadow, the time it points to and what that time is stand on a small sheet under the dial. The counter goes on with the real time. */
 @Composable
 private fun Look(at: Float, all: List<Moment>, s: Settings, wide: Dp, cy: Dp, r: Float) {
     val skin = LocalSkin.current; val type = MaterialTheme.typography; val m = at.toInt()
     val zone: AvoidTime? = all.mapNotNull { it.makruh }.firstOrNull { it.holds(m) }; val now = all.lastOrNull { !it.mark.meal && it.minute <= m }?.mark ?: Mark.ISHA
-    Box(Modifier.offset(y = cy - (r * 0.52f).dp).width(wide), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.clip(RoundedCornerShape(16.dp)).background(skin.ink).padding(horizontal = 16.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(PrayerComputer.fmt(m, s.use24Hour), style = type.titleLarge.copy(fontFeatureSettings = "tnum"), color = skin.sheet, maxLines = 1)
+    // On one line under the stone, where it covers no name.
+    Box(Modifier.offset(y = cy + (r * LEAN).dp + 12.dp).width(wide), contentAlignment = Alignment.TopCenter) {
+        Row(Modifier.clip(RoundedCornerShape(20.dp)).background(skin.ink).padding(horizontal = 18.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(PrayerComputer.fmt(m, s.use24Hour), style = type.titleMedium.copy(fontFeatureSettings = "tnum"), color = skin.sheet, maxLines = 1)
             Text(if (zone != null) "Makruh" else if (now == Mark.SUNRISE) "Before Dhuhr" else if (now == Mark.TAHAJJUD) "Tahajjud" else "Time of ${now.label}", style = type.bodyMedium, color = skin.sheet.copy(alpha = 0.85f), maxLines = 1)
         }
     }

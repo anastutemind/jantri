@@ -248,7 +248,7 @@ fun SettingsScreen(
         }
 
             }
-            SettingsPage.DESIGN -> DesignPage(settings.design)
+            SettingsPage.DESIGN -> DesignPage(settings, onChange)
             SettingsPage.LOOK -> {
         SectionCard(title = "Theme") {
             Choice(listOf("Phone's setting", "Light", "Dark"), settings.look.ordinal, Modifier.fillMaxWidth()) {

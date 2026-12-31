@@ -129,9 +129,12 @@ class MainActivity : ComponentActivity() {
                 onDispose { }
             }
             LaunchedEffect(settings.look, settings.design, dark) { dress(settings.look, settings.design, dark) }
+            val view = androidx.compose.ui.platform.LocalView.current; val live by rememberUpdatedState(settings)
+            val sounds = remember { com.anaskhan.jantri.notify.Sounds(applicationContext, view) { live } }
+            DisposableEffect(Unit) { onDispose { sounds.close() } }
             JantriTheme(dark, settings.design) { com.anaskhan.jantri.ui.Restyling({ settings = settings.copy(design = it); store.save(settings); Scheduler.refresh(this@MainActivity, settings) }) { androidx.compose.runtime.CompositionLocalProvider(com.anaskhan.jantri.ui.LocalFlip provides {
                 settings = settings.copy(look = if (dark) Look.LIGHT else Look.DARK); store.save(settings); Scheduler.refresh(this@MainActivity, settings)
-            }, com.anaskhan.jantri.ui.LocalPlaceNow provides (settings.lat to settings.lng)) {
+            }, com.anaskhan.jantri.ui.LocalPlaceNow provides (settings.lat to settings.lng), com.anaskhan.jantri.ui.LocalPlay provides sounds) {
                 if (widgets.isNotEmpty()) com.anaskhan.jantri.ui.WidgetChooser(widgets.map { it.loadLabel(packageManager) }, { widgets = emptyList() }) { i -> place(widgets[i]); widgets = emptyList() }
                 var tab by rememberSaveable { mutableIntStateOf(when (go) { "ramadan" -> 1; "duas" -> 3; else -> 0 }) }
                 var printing by rememberSaveable { mutableStateOf(go == "print") }
