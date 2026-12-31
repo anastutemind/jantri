@@ -87,7 +87,7 @@ private val StairsDark = Skin(
 private val StairsLight = Skin(
     Design.ZEENA, false, Color(0xFF2E1B10), Color(0xFF4A2D1C), Color(0xFF123756), Color(0xFFA33A1E), Color(0xFFFFF6EC), Color(0xFFD8B195), Color(0xFFE9DCCA),
     Color(0xFFF3E9DB), Color(0xFFE6D8C5), Color(0xFFD9C7AF), Color(0xFF9A846C), Color(0xFFF5DACA), Color(0xFF6A2008), Color(0xD9F3E9DB),
-    Color(0xFF6A1E08), Color(0xFF9C3216), Color(0xFFB5472A), Color(0xFF9A381C), Color(0xFFA81F14), light = FontWeight.SemiBold,
+    Color(0xFF6A1E08), Color(0xFF7E2812), Color(0xFFB5472A), Color(0xFF9A381C), Color(0xFFA81F14), light = FontWeight.SemiBold,
 )
 private val DialDark = Skin(
     Design.SAAYA, true, Color(0xFFEDE7DA), Color(0xFFBDB9AF), Color(0xFFF2895F), Color(0xFFF2895F), Color(0xFF2A0E02), Color(0xFF1B1D1F), Color(0xFF1B1D1F),
@@ -106,9 +106,9 @@ private val ClayDark = Skin(
     Color(0xFFFF9676), Color(0xFFFFA58A), Color(0xFFD9583A), Color(0xFFB5432A), Color(0xFFFFB0A0),
 )
 private val ClayLight = Skin(
-    Design.SAAHUL, false, Color(0xFF2C2A28), Color(0xFF55514C), Color(0xFFA02E1A), Color(0xFFA93420), Color.White, Color(0xFFB9C9CC), Color(0xFFD9D4C9),
+    Design.SAAHUL, false, Color(0xFF2C2A28), Color(0xFF55514C), Color(0xFF882912), Color(0xFFA93420), Color.White, Color(0xFFB9C9CC), Color(0xFFD9D4C9),
     Color(0xFFF6F2EA), Color(0xFFE8E2D6), Color(0xFFD8D1C3), Color(0xFF8F887C), Color(0xFFF4DAD2), Color(0xFF6A1C0E), Color(0xD9F6F2EA),
-    Color(0xFFA02E1A), Color(0xFFA02E1A), Color(0xFFC2412B), Color(0xFF9E3420), Color(0xFFB3261E),
+    Color(0xFF882912), Color(0xFF962B16), Color(0xFFC2412B), Color(0xFF9E3420), Color(0xFFB3261E),
 )
 
 fun skinOf(design: Design, dark: Boolean): Skin = when (design) {

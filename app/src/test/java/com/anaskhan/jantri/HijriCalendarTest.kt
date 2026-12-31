@@ -82,9 +82,13 @@ class HijriCalendarTest {
         was.keys().forEach { assertEquals(it, was.get(it).toString(), again.get(it).toString()) }
 
         // Version 3.0.0 wrote the same with a design of its own: that one is swapped, and nothing else.
-        for ((had, gets) in mapOf("AASMAN" to com.anaskhan.jantri.core.Design.ZAMEEN, "BAGH" to com.anaskhan.jantri.core.Design.TASBIH, "TASBIH" to com.anaskhan.jantri.core.Design.TASBIH)) {
+        for ((had, gets) in mapOf("AASMAN" to com.anaskhan.jantri.core.Design.ZAMEEN, "BAGH" to com.anaskhan.jantri.core.Design.TASBIH, "TASBIH" to com.anaskhan.jantri.core.Design.TASBIH, "SAAYA" to com.anaskhan.jantri.core.Design.SAAYA)) {
             val now = store.decode(org.json.JSONObject(old).put("design", had))
             assertEquals(gets, now.design); assertEquals(read, now.copy(design = read.design))
         }
+
+        // Sounds and the light tap are new: an older phone starts with them on, and what is switched off stays off.
+        assertEquals(emptySet<String>(), read.quiet); assertEquals(true, read.touchTaps)
+        val hushed = read.copy(quiet = setOf("BEADS", "EARTH"), touchTaps = false); assertEquals(hushed, store.decode(store.encode(hushed)))
     }
 }
