@@ -55,10 +55,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.anaskhan.jantri.R
 import com.anaskhan.jantri.core.PrayerComputer
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.roundToInt
+import kotlin.math.sign
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -106,6 +109,9 @@ internal fun DrawScope.contact(foot: Offset, h: Float, lift: Float, dark: Boolea
     drawOval(Brush.radialGradient(0f to ink, 0.62f to ink.copy(alpha = ink.alpha * 0.72f), 1f to Color.Transparent, center = Offset(x, y), radius = w * 0.72f), Offset(x - w * 0.72f, y - h * 0.13f), Size(w * 1.44f, h * 0.26f))
 }
 
+/** How far apart the middles of two neighbours must stay: side by side they touch, and one that hangs lower is only passed by a string. */
+private fun apart(a: Float, b: Float, tall: Float, wide: Float) = if (abs(a - b) < tall * 0.92f) wide * 0.97f else wide * 0.56f
+
 /** A push: the swing dies away by itself, slower on a long string. [t] is seconds since. */
 internal fun sway(t: Float, long: Float, push: Float): Float = push * exp(-0.85f * t) * sin(2 * PI.toFloat() * t / (0.75f + 1.15f * sqrt(long.coerceIn(0.02f, 1f)))) * (1 - t / SWAY).coerceIn(0f, 1f)
 internal const val SWAY = 6f
@@ -135,6 +141,13 @@ internal fun WeightsToday(v: TodayView) {
         val half = maxOf((36 * u).dp, (24.5f * z * big).dp + 10.dp); val step = (maxWidth - half * 2) / 6; val h = minOf(72f * z, step.value * 1.30f).dp
         val reach = floor - rail - h - (26 * u).dp
         LongPage(tall > page.height + 1.dp)
+        // A weight that swings into the one beside it knocks it on.
+        fun strike(i: Int, by: Float) {
+            push(i, by); val n = i - by.sign.toInt(); if (n !in 0..6 || hung[n].mark == down) return
+            val rope = (floor - 9.dp - rail - h / 2 - reach * lift(hung[i])).value; val swing = rope * sin(Math.toRadians(abs(by).toDouble())).toFloat() * 0.85f
+            val gap = step.value - apart((reach * lift(hung[i])).value, (reach * lift(hung[n])).value, h.value, h.value * (clay.weight?.let { it.width.toFloat() / it.height } ?: 1f))
+            if (swing > gap && abs(by) > 2.5f) scope.launch { delay((kotlin.math.asin(gap / swing) / (2 * PI) * 1000 * (0.75f + 1.15f * sqrt((1 - lift(hung[i])).coerceIn(0.02f, 1f)))).toLong()); play.hit(Sfx.CLAY, 0.35f); strike(n, by * 0.6f) }
+        }
         Box(Modifier.fillMaxWidth().height(tall).clipToBounds()) {
             Canvas(Modifier.matchParentSize()) {
                 val im = room ?: return@Canvas; val px = im.width / 412f; val w = size.width.roundToInt(); val k = size.width / 412f
@@ -144,16 +157,21 @@ internal fun WeightsToday(v: TodayView) {
             }
             Canvas(Modifier.matchParentSize()) {
                 val top = rail.toPx() - 3; val f = floor.toPx() - 9.dp.toPx() * u; val back = f - (FLOOR - BACK - 9) * size.width / 412f; val hp = h.toPx()
+                // Where each would hang and how far each would swing, before they are kept from passing through one another.
+                val wide = clay.weight?.let { hp * it.width / it.height } ?: hp; val far = FloatArray(7); val long = FloatArray(7); val low = FloatArray(7); val held = BooleanArray(7)
+                hung.forEachIndexed { i, m -> val k = smooth(((come.value * 1.5f) - i * 0.07f).coerceIn(0f, 1f)); low[i] = 1.12f * reach.toPx() * (1 - k) + lift(m) * reach.toPx() * k; long[i] = f - low[i] - hp / 2 - top; held[i] = m.mark == down && k == 1f; far[i] = if (held[i]) 0f else -long[i] * sin(Math.toRadians(sway(swings[i].value, 1 - lift(m), ways[i]).toDouble())).toFloat() }
+                val side = half.toPx() - wide * 0.52f
+                repeat(3) { far[0] = maxOf(far[0], -side); far[6] = minOf(far[6], side); for (i in 0 until 6) { val miss = apart(low[i], low[i + 1], hp, wide) - (step.toPx() + far[i + 1] - far[i]); if (miss > 0) { val share = if (held[i]) 0f else if (held[i + 1]) 1f else 0.5f; far[i] -= miss * share; far[i + 1] += miss * (1 - share) } } }
                 hung.forEachIndexed { i, m ->
                     val x = (half + step * i).toPx(); val k = smooth(((come.value * 1.5f) - i * 0.07f).coerceIn(0f, 1f)); val up = lift(m) * reach.toPx(); val at = 1.12f * reach.toPx() * (1 - k) + up * k; val stands = m.mark == down && k == 1f
-                    val turn = if (stands) 0f else sway(swings[i].value, 1 - lift(m), ways[i]); contact(Offset(x, f - at), hp, at, skin.dark)
+                    val turn = -Math.toDegrees(kotlin.math.asin((far[i] / long[i].coerceAtLeast(1f)).coerceIn(-0.5f, 0.5f)).toDouble()).toFloat(); contact(Offset(x, f - at), hp, at, skin.dark)
                     hung(clay, clay(m.mark, skin.dark), Offset(x, top), Offset(x, f - at), hp, skin.dark, turn, back)
                 }
             }
             hung.forEachIndexed { i, m ->
                 val y = floor - 9.dp - reach * lift(m) - h
                 Box(Modifier.offset(x = half + step * i - step / 2, y = y - 6.dp).size(width = step, height = h + 12.dp).clickable(role = Role.Button, onClickLabel = "Let it swing", interactionSource = null, indication = null) {
-                    push(i, if (i % 2 == 0) 9f else -9f); play.hit(Sfx.CLAY, 0.5f)
+                    strike(i, if (i % 2 == 0) 9f else -9f); play.hit(Sfx.CLAY, 0.5f)
                 }.semantics { contentDescription = "The weight of ${m.mark.label}" })
             }
             Column(Modifier.fillMaxWidth().padding(top = v.top, start = 20.dp, end = 16.dp)) {

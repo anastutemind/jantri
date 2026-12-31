@@ -226,9 +226,13 @@ internal fun EarthToday(v: TodayView) {
                 }
                 drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.6f to skin.base.copy(alpha = 0.80f), 1f to skin.base, startY = size.height - 210.dp.toPx(), endY = size.height))
                 // You, and the lines' names.
-                val me = Offset(you.x.dp.toPx(), you.y.dp.toPx()); val k = seen.value
-                if (shown) { drawCircle((if (skin.dark) Color.White else skin.ink).copy(alpha = 0.26f * k), 12.dp.toPx() * u, me); if (!skin.dark) drawCircle(skin.ink.copy(alpha = k), 9.dp.toPx() * u, me); drawCircle(Color.White.copy(alpha = k), (if (skin.dark) 7 else 6).dp.toPx() * u, me) }
-                val name = measurer.measure("You", tag.copy(fontSize = tag.fontSize * 0.84f, color = Color.White.copy(alpha = k), shadow = onGround)); if (shown) drawText(name, topLeft = Offset(me.x - name.size.width / 2, me.y + 15.dp.toPx() * u))
+                val me = Offset(you.x.dp.toPx(), you.y.dp.toPx())
+                // While the Earth is turned by hand the names stand back: the lines run close together near its edge.
+                val k = seen.value * (1 - abs(spin.value) / 7).coerceIn(0f, 1f); val edge = ((size.width - me.x) / 20.dp.toPx() - 1).coerceIn(0f, 1f) * (me.x / 20.dp.toPx() - 1).coerceIn(0f, 1f) * seen.value
+                if (shown) { drawCircle((if (skin.dark) Color.White else skin.ink).copy(alpha = 0.26f * edge), 12.dp.toPx() * u, me); if (!skin.dark) drawCircle(skin.ink.copy(alpha = edge), 9.dp.toPx() * u, me); drawCircle(Color.White.copy(alpha = edge), (if (skin.dark) 7 else 6).dp.toPx() * u, me) }
+                val name = measurer.measure("You", tag.copy(fontSize = tag.fontSize * 0.84f, color = Color.White.copy(alpha = edge), shadow = onGround)); // By day the ground is bright and striped, so words on it get a soft shade of their own.
+                fun shade(x: Float, y: Float, w: Int, h: Int, a: Float) { if (!skin.dark) drawRoundRect(Color(0xFF0B1E33).copy(alpha = 0.42f * a), Offset(x - 7.dp.toPx(), y - 1.dp.toPx()), Size(w + 14.dp.toPx(), h + 2.dp.toPx()), CornerRadius(9.dp.toPx())) }
+                if (shown) { val x = me.x - name.size.width / 2; val y = me.y + 15.dp.toPx() * u; shade(x, y, name.size.width, name.size.height, edge); drawText(name, topLeft = Offset(x, y)) }
                 val taken = if (!shown) mutableListOf() else mutableListOf(Rect(me, 26.dp.toPx()), Rect(me.x - name.size.width / 2, me.y, me.x + name.size.width / 2, me.y + 40.dp.toPx() * u))
                 val zone = Rect(12.dp.toPx(), (head + 26.dp).toPx(), size.width - 12.dp.toPx(), foot.toPx() - 14.dp.toPx())
                 fun along(l: SunLine): List<Offset> = (-44..44).mapNotNull { d ->
@@ -241,12 +245,12 @@ internal fun EarthToday(v: TodayView) {
                     known.mapNotNull { c -> val off = l.past(c.lat, c.lng, sun) ?: return@mapNotNull null; if (abs(off) > 0.8 || abs(c.lat - s.lat) + abs(c.lng - s.lng) < 3) null else view.spot(c.lat, c.lng).takeIf { it[2] > 0.25 }?.let { Triple(c, Offset((it[0] / px).toFloat().dp.toPx(), (it[1] / px).toFloat().dp.toPx()), abs(off)) } }
                         .filter { zone.contains(it.second) }.sortedBy { it.third }.firstNotNullOfOrNull { (c, p, _) ->
                             val small = tag.copy(fontSize = tag.fontSize * 0.82f, lineHeight = tag.lineHeight * 0.86f, shadow = onGround)
-                            val t = measurer.measure(buildAnnotatedString { withStyle(SpanStyle(color = Color.White)) { append(c.name) }; append("\n"); withStyle(SpanStyle(color = if (skin.dark) Color(0xFFFFD9A8) else Color.White, fontWeight = FontWeight.Medium)) { append(there(l.kind)) } }, small)
+                            val t = measurer.measure(buildAnnotatedString { withStyle(SpanStyle(color = Color.White.copy(alpha = k))) { append(c.name) }; append("\n"); withStyle(SpanStyle(color = (if (skin.dark) Color(0xFFFFD9A8) else Color.White).copy(alpha = k), fontWeight = FontWeight.Medium)) { append(there(l.kind)) } }, small)
                             // To the right of its place or to the left, and never over anything already written.
                             listOf(p.x + 14.dp.toPx(), p.x - 14.dp.toPx() - t.size.width).firstOrNull { x -> x >= zone.left && x + t.size.width <= zone.right && Rect(x - 8, p.y - t.size.height / 2, x + t.size.width + 8, p.y + t.size.height / 2).let { b -> taken.none { it.overlaps(b) } } }?.let { Triple(p, it, t) }
                         }?.let { (p, x, t) ->
                             drawCircle(Brush.radialGradient(listOf(colour(next, skin.dark).copy(alpha = 0.9f * k), Color.Transparent), p, 13.dp.toPx()), 13.dp.toPx(), p); drawCircle((if (skin.dark) Color(0xFFFFE9CC) else skin.accent).copy(alpha = k), 4.dp.toPx(), p)
-                            drawText(t, topLeft = Offset(x, p.y - t.size.height / 2), alpha = k); taken += Rect(x - 8, p.y - t.size.height / 2, x + t.size.width + 8, p.y + t.size.height / 2)
+                            shade(x, p.y - t.size.height / 2, t.size.width, t.size.height, k); drawText(t, topLeft = Offset(x, p.y - t.size.height / 2), alpha = k); taken += Rect(x - 8, p.y - t.size.height / 2, x + t.size.width + 8, p.y + t.size.height / 2)
                         }
                 }
                 // Named: the one that is coming, the one after it and the one that passed last.

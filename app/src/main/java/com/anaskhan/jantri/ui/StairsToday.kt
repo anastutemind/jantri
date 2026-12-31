@@ -56,14 +56,14 @@ import java.time.LocalDate
 import kotlin.math.roundToInt
 
 /** The stairs with the ball on step nought, one, two and so on, each with the step after it in clay red. */
-private val lightStairs = intArrayOf(R.drawable.zeena_0_light, R.drawable.zeena_1_light, R.drawable.zeena_2_light, R.drawable.zeena_3_light, R.drawable.zeena_4_light, R.drawable.zeena_5_light, R.drawable.zeena_6_light, R.drawable.zeena_7_light)
-private val darkStairs = intArrayOf(R.drawable.zeena_0, R.drawable.zeena_1, R.drawable.zeena_2, R.drawable.zeena_3, R.drawable.zeena_4, R.drawable.zeena_5, R.drawable.zeena_6, R.drawable.zeena_7)
+private val lightStairs = intArrayOf(R.drawable.zeena_1_light, R.drawable.zeena_2_light, R.drawable.zeena_3_light, R.drawable.zeena_4_light, R.drawable.zeena_5_light, R.drawable.zeena_6_light)
+private val darkStairs = intArrayOf(R.drawable.zeena_1, R.drawable.zeena_2, R.drawable.zeena_3, R.drawable.zeena_4, R.drawable.zeena_5, R.drawable.zeena_6)
 
 /** The pictures are 412 by 892. The first step's face begins at [HEAD], each face is [PITCH] high, and a step's top is [TREAD] deep. */
 private const val HEAD = 262f; private const val PITCH = 57f; private const val TREAD = 29f; private const val STEPS = 9
 /** How far out each step stands, when the ball is on step [now]. */
 internal fun stepEdges(now: Int): FloatArray {
-    val e = FloatArray(STEPS); e[0] = if (now == 0) 276f else 178f
+    val e = FloatArray(STEPS); e[0] = 178f
     for (i in 1 until STEPS) e[i] = e[i - 1] + if (i == now) 104f else if (i < now) 14f else 16f
     e[STEPS - 1] = 412f; return e
 }
@@ -85,14 +85,17 @@ private fun stairs(v: TodayView): Stairs {
     fun day(d: LocalDate) = Moments.of(d, v.s).map { Step(it, d) }
     if (mark == Mark.TAHAJJUD) {
         val first = if (minute < day(today).first().m.minute) today else today.plusDays(1)
-        return Stairs(listOf(day(first.minusDays(1)).last()) + day(first).dropLast(1), 0)
+        return Stairs(day(first.minusDays(1)).takeLast(2) + day(first).dropLast(2), 1)
     }
     // Past midnight, but Isha still to come: the evening belongs to the day before.
     val d = if (mark == Mark.ISHA && day(today.minusDays(1)).last().m.minute - 1440 > minute) today.minusDays(1) else today; val all = day(d).toMutableList()
     // On a fast the counter runs straight to iftar, so its step comes before Maghrib's.
     val a = all.indexOfFirst { it.m.mark == Mark.MAGHRIB }; if (mark == Mark.IFTAR && minute < all[a].m.minute) all.add(a, all.removeAt(a + 1))
     val at = all.indexOfFirst { it.m.mark == mark }
-    return Stairs(all, if (mark == Mark.DHUHR && minute < all[at - 1].m.minute) at - 2 else (at - 1).coerceIn(0, STEPS - 2))
+    val now = if (mark == Mark.DHUHR && minute < all[at - 1].m.minute) at - 2 else (at - 1).coerceIn(0, STEPS - 2)
+    // The ball never stands on the top step, where it would cover the countdown: the evening before goes above it.
+    // Nor is the coming time ever the lowest step, whose colour would run on under the makruh line and the tabs: the night's first step goes below it.
+    return when { now == 0 -> Stairs(listOf(day(d.minusDays(1)).last()) + all.dropLast(1), 1); now > STEPS - 3 -> Stairs(all.drop(1) + day(d.plusDays(1)).first(), now - 1); else -> Stairs(all, now) }
 }
 
 /** Where along its step the ball is, nought to one: slower over the painted ribs, which are drawn wider than those minutes are. */
@@ -109,8 +112,8 @@ internal fun StairsToday(v: TodayView) {
     // The picture follows the ball, not the clock: it changes when the ball has landed.
     var shown by remember { mutableStateOf(st) }; var key by remember { mutableIntStateOf(here) }
     val stay = here == key; if (stay && shown !== st) shown = st
-    val now = shown.now; val edge = stepEdges(now); val left = if (now == 0) 26f else edge[now - 1]
-    val picture = remember(now, skin.dark) { decode(res, (if (skin.dark) darkStairs else lightStairs)[now]) }
+    val now = shown.now; val edge = stepEdges(now); val left = edge[now - 1]
+    val picture = remember(now, skin.dark) { decode(res, (if (skin.dark) darkStairs else lightStairs)[now - 1]) }
     val ball = remember(skin.dark) { decode(res, if (skin.dark) R.drawable.zeena_ball else R.drawable.zeena_ball_light) }
     val cast = remember { decode(res, R.drawable.zeena_cast) }
     val rest = left + BALL + 3 + (edge[now] - left - 2 * BALL - 5) * (if (stay) shown.along(minute, today) else 1f)
@@ -126,7 +129,7 @@ internal fun StairsToday(v: TodayView) {
         }
         way = emptyList()
     }
-    LaunchedEffect(Unit) { if (v.animate && !home) { home = true; if (now > 0) go(fall(edge, now, rest)) } }
+    LaunchedEffect(Unit) { if (v.animate && !home) { home = true; go(fall(edge, now, rest)) } }
     LaunchedEffect(here) {
         if (here != key) {
             // The time has come: over the edge and down one step.
@@ -192,19 +195,19 @@ private fun place(hops: List<Hop>, t: Float): Pair<Float, Float> {
     return (a.x + (b.x - a.x) * k) to y
 }
 
-/** From the top of the stairs down to where the ball belongs. */
+/** In from the side, below the countdown, against the top step and down to where the ball belongs. */
 private fun fall(edge: FloatArray, now: Int, rest: Float): List<Hop> = buildList {
-    var t = 0f; add(Hop(40f, -4.4f, 0f, t, 0f))
-    val x0 = if (now == 0) rest else edge[0] - 12; t += 0.42f; add(Hop(x0 * 0.72f, -0f, 0f, t, 0.9f))
-    for (i in 1..now) { t += 0.23f; add(Hop(if (i == now) (edge[i - 1] + BALL + 3).coerceAtMost(rest) else edge[i] - 6, i.toFloat(), 0.42f, t, 0.75f)) }
+    var t = 0f; add(Hop(470f, 0.55f, 0f, t, 0f))
+    t += 0.52f; add(Hop((edge[0] + BALL + 3).let { if (now == 1) it.coerceAtMost(rest) else it }, 1f, 0.22f, t, 0.9f))
+    for (i in 2..now) { t += 0.23f; add(Hop(if (i == now) (edge[i - 1] + BALL + 3).coerceAtMost(rest) else edge[i] - 6, i.toFloat(), 0.42f, t, 0.75f)) }
     val on = last().x; t += 0.20f; add(Hop(on + (rest - on) * 0.35f, now.toFloat(), 0.16f, t, 0.35f)); t += 0.45f; add(Hop(rest, now.toFloat(), 0f, t, 0f))
 }
 
-/** Tapped: off its step, down to the floor and out, then in again from the top. */
+/** Tapped: off its step, down to the floor and out, then in again from the side. */
 private fun tumble(edge: FloatArray, now: Int, rest: Float): List<Hop> = buildList {
     var t = 0f; add(Hop(rest, now.toFloat(), 0f, t, 0f)); t += 0.30f; add(Hop(rest, now.toFloat(), 0.5f, t, 0.5f)); t += 0.30f; add(Hop(edge[now] - 4, now.toFloat(), 0.35f, t, 0.5f))
     for (i in now + 1 until STEPS) { t += 0.25f; add(Hop(edge[i - 1] + 10, i.toFloat(), 0.45f, t, 0.85f)) }
-    t += 0.35f; add(Hop(470f, STEPS + 0.6f, 0.4f, t, 0f)); val back = t + 0.25f; add(Hop(40f, -4.4f, 0f, back, 0f))
+    t += 0.35f; add(Hop(470f, STEPS + 0.6f, 0.4f, t, 0f)); val back = t + 0.25f; add(Hop(470f, 0.55f, 0f, back, 0f))
     fall(edge, now, rest).drop(1).forEach { add(Hop(it.x, it.y, it.up, back + it.at, it.loud)) }
 }
 
