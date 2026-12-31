@@ -103,7 +103,7 @@ internal class WidgetPaint(private val res: Resources, private val s: Settings, 
             say(t.second, W - 18, H / 2 - 8, 13f, skin.soft, at = At.RIGHT, max = W * 0.42f); say(t.secondTime, W - 18, H / 2 + 18, 20f, skin.ink, true, At.RIGHT); return@sheet
         }
         // The object stands in the upper right, clear of the words on the left and below.
-        val r = ((H - 96) / 2).coerceIn(22f, 46f); val c = Offset((W - 26 - r).d, (if (skin.design == Design.SAAYA || skin.design == Design.ZAMEEN) 14 + r else H - 100 - r).d)
+        val r = ((H - (if (skin.design == Design.SAAYA || skin.design == Design.ZAMEEN) 114 else 96)) / 2).coerceIn(18f, 46f); val c = Offset((W - 26 - r).d, (if (skin.design == Design.SAAYA || skin.design == Design.ZAMEEN) 14 + r else H - 100 - r).d)
         if (skin.design == Design.SAAHUL) {
             // All five prayers, each as high as it is far off.
             val names = t.prayers.map { markOf(it.first) }; val all = Moments.of(at.toLocalDate(), s).associateBy { it.mark }; val from = W * 0.46f; val step = (W - 18 - from) / 5; val h = minOf(step * 1.15f, 34f); val rail = 9f; val low = H - 100
@@ -149,7 +149,7 @@ internal class WidgetPaint(private val res: Resources, private val s: Settings, 
 
     /** The next prayer, large enough to read at a glance, under its own object. */
     fun DrawScope.next(at: LocalDateTime, t: WidgetWords) = sheet { W, H ->
-        ground(if (skin.design == Design.ZAMEEN) 0.55f else 0f); val (name, time) = t.prayers[t.next]; val mid = W / 2; val r = ((H - 92) / 2).coerceIn(0f, 40f)
+        ground(if (skin.design == Design.ZAMEEN) 0.32f else 0f); val (name, time) = t.prayers[t.next]; val mid = W / 2; val r = ((H - 92) / 2).coerceIn(0f, 40f)
         if (r >= 16) thing(markOf(name), Offset(mid.d, (if (skin.design == Design.ZEENA) r + 8 else r + 10).d), r.d, at)
         val size = minOf(24f, H * 0.17f)
         if (skin.design == Design.ZEENA && r >= 16) { slab(Offset(0f, (r + 8 + r * 0.80f + 2.5f).d), Size(this.size.width, this.size.height), skin); thing(markOf(name), Offset(mid.d, (r + 8).d), r.d, at, hang = false) }

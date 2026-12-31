@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,9 +46,17 @@ val Mihrab = androidx.compose.foundation.shape.GenericShape { size, _ ->
 /** How much of the page the bar covers, above the phone's own buttons. */
 val BAR = 84.dp
 
+/** Whether Today is longer than the screen, as with large letters on a small phone. The tabs then need their own ground, since the page passes under them. */
+internal class Room { var long by androidx.compose.runtime.mutableStateOf(false) }
+internal val LocalRoom = androidx.compose.runtime.staticCompositionLocalOf { Room() }
+
+@Composable
+internal fun LongPage(long: Boolean) { val room = LocalRoom.current; androidx.compose.runtime.SideEffect { room.long = long } }
+
 /** The five pages. The tabs stand on the page's own ground; under the stairs they are the lowest step, with its lit edge on every page but Today, where the stairs run into it. */
 @Composable
 fun BottomBar(tabs: List<Pair<String, ImageVector>>, selected: Int, modifier: Modifier = Modifier, edge: Boolean = selected != 0, onPick: (Int) -> Unit) {
+    val edge = edge || LocalRoom.current.long
     val skin = LocalSkin.current; val step = skin.design == Design.ZEENA || skin.design == Design.SAAHUL
     val small = MaterialTheme.typography.labelMedium.let { it.copy(fontSize = 11.5.sp / LocalDensity.current.fontScale.coerceAtLeast(1f)) }
     Column(modifier.fillMaxWidth()) {

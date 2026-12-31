@@ -127,13 +127,14 @@ internal fun WeightsToday(v: TodayView) {
 
     BoxWithConstraints(Modifier.bleed().fillMaxWidth()) {
         val u = maxWidth.value / 412f; val z = u.coerceIn(0.84f, 1.2f); val fit = scale.coerceAtMost(1.18f) / scale; val big = scale.coerceAtMost(1.18f)
-        val count = short(v.left); val digits = (if (count.length <= 5) 92f else if (count.length == 7) 82f else 72f) * z
+        val count = short(v.left); val digits = (if (count.length <= 5) 92f else if (count.length == 7) 82f else 72f) * z * (page.height / (maxWidth * 2.05f)).coerceIn(0.78f, 1f)
         val rail = v.top + 52.dp + (24 * z * big).dp + (digits * 1.02f).dp + 50.dp * u.coerceAtMost(1.1f)
         val line = (36 * z * big).dp; val under = (106 * z * big).dp + line * 2 + 4.dp
-        val tall = maxOf(page.height, rail + 260.dp + under + page.bar); val floor = tall - page.bar - under
+        val tall = maxOf(page.height, rail + 148.dp + under + page.bar); val floor = tall - page.bar - under
         // The first and the last keep clear of the edges of a narrow phone, whatever the size of the letters.
         val half = maxOf((36 * u).dp, (24.5f * z * big).dp + 10.dp); val step = (maxWidth - half * 2) / 6; val h = minOf(72f * z, step.value * 1.30f).dp
         val reach = floor - rail - h - (26 * u).dp
+        LongPage(tall > page.height + 1.dp)
         Box(Modifier.fillMaxWidth().height(tall).clipToBounds()) {
             Canvas(Modifier.matchParentSize()) {
                 val im = room ?: return@Canvas; val px = im.width / 412f; val w = size.width.roundToInt(); val k = size.width / 412f

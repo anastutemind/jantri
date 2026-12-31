@@ -137,11 +137,12 @@ internal fun StairsToday(v: TodayView) {
 
     BoxWithConstraints(Modifier.bleed().fillMaxWidth()) {
         val u = maxWidth.value / 412f; val z = u.coerceIn(0.84f, 1.2f); val fit = scale.coerceAtMost(1.18f) / scale; val big = scale.coerceAtMost(1.18f)
-        val label = v.top + 52.dp; val count = short(v.left); val digits = (if (count.length <= 5) 108f else if (count.length == 7) 82f else 70f) * z
+        val label = v.top + 52.dp; val count = short(v.left); val digits = (if (count.length <= 5) 108f else if (count.length == 7) 82f else 70f) * z * (page.height / (maxWidth * 2.05f)).coerceIn(0.78f, 1f)
         val head = label + (26 * z * big).dp + (digits * 1.02f).dp + (12 * z).dp + (TREAD * u).dp
         // The last step's face, then a line for the makruh time, then the tabs.
-        val foot = (34 * big).dp; val tall = maxOf(page.height, head + (PITCH * 0.80f * u * STEPS * (0.5f + 0.5f * big)).dp + foot + page.bar)
+        val foot = (34 * big).dp; val tall = maxOf(page.height, head + (PITCH * 0.68f * u * STEPS * (0.5f + 0.5f * big)).dp + foot + page.bar)
         val pitch = ((tall - page.bar - foot - head) / STEPS).coerceAtMost((PITCH * 1.22f * u).dp); val top = tall - page.bar - foot - pitch * STEPS
+        LongPage(tall > page.height + 1.dp)
         Box(Modifier.fillMaxWidth().height(tall).clipToBounds()) {
             Canvas(Modifier.matchParentSize()) {
                 val im = picture ?: return@Canvas; val px = im.width / 412f; val w = size.width.roundToInt()
