@@ -264,8 +264,11 @@ internal class EarthArt private constructor(private val w: Int, private val h: I
     /** The maps of the ground, read whole. The phone may let go of them when it needs the room. */
     internal class Maps(val day: Sheet, val lights: Grey, val low: Grey, val clouds: Grey) {
         companion object {
-            private var held = java.lang.ref.SoftReference<Maps>(null)
-            suspend fun of(res: Resources): Maps = held.get() ?: kotlinx.coroutines.withContext(Dispatchers.Default) {
+            @Volatile private var held = java.lang.ref.SoftReference<Maps>(null)
+            @Volatile private var used = 0L
+            /** The maps take some fifty megabytes, so they are let go once the Earth has not been turned for [ms]. */
+            fun drop(ms: Long = 0) { if (System.currentTimeMillis() - used >= ms) held = java.lang.ref.SoftReference<Maps>(null) }
+            suspend fun of(res: Resources): Maps = held.get().also { used = System.currentTimeMillis() } ?: kotlinx.coroutines.withContext(Dispatchers.Default) {
                 Maps(Sheet.read(res, R.drawable.zameen_day), Grey.read(res, R.drawable.zameen_lights), Grey.read(res, R.drawable.zameen_ground), Grey.read(res, R.drawable.zameen_clouds)).also { held = java.lang.ref.SoftReference(it) }
             }
         }

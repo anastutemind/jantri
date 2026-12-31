@@ -105,7 +105,7 @@ internal fun RamadanHero(
             androidx.compose.ui.text.buildAnnotatedString {
                 pushStyle(androidx.compose.ui.text.SpanStyle(color = skin.accent, fontWeight = FontWeight.Bold))
                 append(if (day != null) "Day $day" else if (wait == 1L) "1 day to go" else if (wait > 0) "$wait days to go" else "Complete"); pop()
-                append(if (day != null) ", ${30 - day} days left" else if (wait > 0) ", from ${start.format(midDay)} if the moon is seen" else "")
+                append(if (day == 30) ", the last day" else if (day == 29) ", 1 day left" else if (day != null) ", ${30 - day} days left" else if (wait > 0) ", from ${start.format(midDay)} if the moon is seen" else "")
             }, Modifier.padding(start = 6.dp, end = 6.dp), style = type.bodyMedium.lifted(), color = skin.ink,
         )
         when (skin.design) {

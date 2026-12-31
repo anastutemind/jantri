@@ -183,6 +183,8 @@ internal fun EarthToday(v: TodayView) {
         fun turned(by: Float) = if (by == 0f) eye else EarthEye(eye.lat, (eye.lng + by + 540).mod(360.0) - 180, eye.r, eye.cx, eye.cy)
         LaunchedEffect(Unit) { var at = 0; snapshotFlow { (spin.value / 9).roundToInt() }.collect { if (it != at) { at = it; play.hit(Sfx.EARTH, (abs(spin.velocity) / 260f).coerceIn(0.30f, 0.9f)) } } }
         LaunchedEffect(art != null) { if (art != null && v.animate) { run.animateTo(1f, tween(2600, easing = FastOutSlowInEasing)) } }
+        LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(30_000); EarthArt.Maps.drop(60_000) } }
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { EarthArt.Maps.drop() } }
         LaunchedEffect(picture != null) { if (picture != null && v.animate) seen.animateTo(1f, tween(700)) }
         LaunchedEffect(art, all, skin.dark) {
             val a = art ?: return@LaunchedEffect
