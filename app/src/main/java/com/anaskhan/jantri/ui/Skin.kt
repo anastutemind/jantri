@@ -70,7 +70,10 @@ internal fun TextStyle.lifted() = copy(shadow = onPicture)
 /** The still picture behind a page. */
 @Composable
 fun Backdrop(kind: Int, modifier: Modifier = Modifier) {
-    val sky = LocalSkin.current.design == Design.AASMAN
+    val skin = LocalSkin.current; val sky = skin.sky
+    if (skin.bare) return Box(modifier.fillMaxSize().background(skin.base)) {
+        Picture(if (skin.design == Design.TASBIH) R.drawable.tasbih_cloth else R.drawable.zameen_page, Modifier.fillMaxSize(), alpha = if (skin.design == Design.TASBIH) 0.86f else 1f)
+    }
     val picture = if (sky) when (kind) { 2 -> R.drawable.aasman_night; 4 -> R.drawable.aasman_page; else -> R.drawable.aasman_night } else R.drawable.bagh_page
     Box(modifier.fillMaxSize().background(Color(if (sky) 0xFF04081C else 0xFF050B08))) {
         Picture(picture, Modifier.fillMaxSize())
@@ -153,7 +156,7 @@ internal fun Bell(on: Boolean, name: String, modifier: Modifier = Modifier, roun
 internal fun Figures(text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = LocalSkin.current.ink) {
     val measurer = rememberTextMeasurer()
     val wide = androidx.compose.runtime.remember(style) { "0123456789".maxOf { measurer.measure(it.toString(), style).size.width } }
-    val cell = with(androidx.compose.ui.platform.LocalDensity.current) { (wide * if (LocalSkin.current.design == Design.BAGH) 0.93f else 0.98f).toDp() }
+    val cell = with(androidx.compose.ui.platform.LocalDensity.current) { (wide * when (LocalSkin.current.design) { Design.BAGH -> 0.93f; Design.AASMAN -> 0.98f; Design.ZAMEEN -> 0.955f; Design.TASBIH -> 0.94f }).toDp() }
     Row(modifier.clearAndSetSemantics { this.text = AnnotatedString(text) }, horizontalArrangement = Arrangement.Start) {
         text.forEach { c ->
             if (c.isDigit()) Box(Modifier.width(cell).wrapContentWidth(unbounded = true)) { Text(c.toString(), style = style, color = color, maxLines = 1, softWrap = false) }
@@ -166,6 +169,7 @@ internal fun Figures(text: String, style: TextStyle, modifier: Modifier = Modifi
 @Composable
 internal fun figures(size: Float): TextStyle {
     val skin = LocalSkin.current
+    if (skin.design == Design.TASBIH) return TextStyle(fontFamily = Fraunces, fontWeight = FontWeight.SemiBold, fontSize = (size * 0.84f).sp, lineHeight = (size * 0.86f).sp, letterSpacing = (-size * 0.016f).sp)
     return MaterialTheme.typography.displaySmall.copy(fontSize = size.sp, lineHeight = (size * 0.98f).sp, fontWeight = skin.light, letterSpacing = (-size * 0.035f).sp).lifted()
 }
 

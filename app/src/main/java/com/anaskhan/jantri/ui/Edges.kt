@@ -22,6 +22,6 @@ fun Modifier.bleed(side: Dp = 16.dp): Modifier = layout { m, c ->
 /** Once a page under a full-width picture is scrolled, its lettering must not run into the clock and battery. */
 @Composable
 fun StatusStrip(top: Dp, scrolled: () -> Int) {
-    val page = Color(if (LocalSkin.current.design == Design.AASMAN) 0xFF04081C else 0xFF050B08)
+    val page = LocalSkin.current.base
     Box(Modifier.fillMaxWidth().height(top).drawBehind { drawRect(page.copy(alpha = 0.92f * (scrolled() / 48.dp.toPx()).coerceIn(0f, 1f))) })
 }

@@ -47,20 +47,20 @@ val BAR = 84.dp
 /** The five pages: a glass pill over the sky, or a dark bed at the garden's foot. */
 @Composable
 fun BottomBar(tabs: List<Pair<String, ImageVector>>, selected: Int, modifier: Modifier = Modifier, onPick: (Int) -> Unit) {
-    val skin = LocalSkin.current; val sky = skin.design == Design.AASMAN; val pill = RoundedCornerShape(34.dp)
+    val skin = LocalSkin.current; val sky = skin.sky; val pill = RoundedCornerShape(34.dp)
     val small = MaterialTheme.typography.labelMedium.let { it.copy(fontSize = (if (sky) 11.5.sp else 12.5.sp) / LocalDensity.current.fontScale.coerceAtLeast(1f)) }
     Row(
         modifier.fillMaxWidth()
-            .then(if (sky) Modifier else Modifier.background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFA050B08), Color(0xFF050B08), Color(0xFF050B08)))))
+            .then(if (sky && !skin.bare) Modifier else Modifier.background(Brush.verticalGradient(listOf(Color.Transparent, skin.base.copy(alpha = if (skin.bare) 0.92f else 0.98f), skin.base, skin.base))))
             .navigationBarsPadding()
-            .then(if (sky) Modifier.padding(horizontal = 14.dp, vertical = 8.dp).clip(pill).background(Color(0xEB0A0E22)).border(1.dp, skin.rim, pill).padding(6.dp) else Modifier.padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 6.dp)),
+            .then(if (sky && !skin.bare) Modifier.padding(horizontal = 14.dp, vertical = 8.dp).clip(pill).background(Color(0xEB0A0E22)).border(1.dp, skin.rim, pill).padding(6.dp) else Modifier.padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 6.dp)),
         horizontalArrangement = Arrangement.SpaceAround,
     ) {
         tabs.forEachIndexed { i, (label, icon) ->
             val on = i == selected; val rise by animateFloatAsState(if (on) 1f else 0f, tween(260), label = "tab")
-            val ink = if (sky) lerp(Color.White.copy(alpha = 0.76f), skin.onInk, rise) else lerp(Color(0xFFCFE0D6), Color.White, rise)
+            val ink = if (skin.bare) lerp(skin.soft.copy(alpha = 0.82f), skin.accent, rise) else if (sky) lerp(Color.White.copy(alpha = 0.76f), skin.onInk, rise) else lerp(Color(0xFFCFE0D6), Color.White, rise)
             Column(
-                Modifier.weight(1f).then(if (sky) Modifier.clip(RoundedCornerShape(28.dp)).background(Color.White.copy(alpha = rise)) else Modifier.clip(RoundedCornerShape(18.dp)))
+                Modifier.weight(1f).then(if (sky && !skin.bare) Modifier.clip(RoundedCornerShape(28.dp)).background(Color.White.copy(alpha = rise)) else Modifier.clip(RoundedCornerShape(18.dp)))
                     .selectable(on, role = Role.Tab) { onPick(i) }.padding(vertical = if (sky) 8.dp else 3.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {

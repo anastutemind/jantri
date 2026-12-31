@@ -79,7 +79,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private val headDate = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
+internal val headDate = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
 
 /** What the first screen shows, worked out once a minute at most. */
 internal class TodayView(
@@ -91,7 +91,12 @@ internal class TodayView(
 /** The first screen: every time of the day on one picture, and how long to the next. */
 @Composable
 internal fun TodayHero(v: TodayView) {
-    if (LocalSkin.current.design == Design.AASMAN) SkyToday(v) else GardenToday(v)
+    when (LocalSkin.current.design) {
+        Design.AASMAN -> SkyToday(v)
+        Design.BAGH -> GardenToday(v)
+        Design.ZAMEEN -> EarthToday(v)
+        Design.TASBIH -> BeadsToday(v)
+    }
 }
 
 @Composable
@@ -109,7 +114,7 @@ private fun Head(v: TodayView, u: Float) {
         Spacer(Modifier.height((3 * u).dp))
         Text(v.label, style = type.titleLarge.copy(fontSize = (21 * u).sp).lifted(), color = skin.accent)
         // Ten hours and more need a second figure in front, so the row is set a little smaller.
-        val size = (if (v.left.length > 7) 82f else if (skin.design == Design.AASMAN) 98f else 82f) * u / big
+        val size = (if (v.left.length > 7) 82f else if (skin.sky) 98f else 82f) * u / big
         Figures(v.left, figures(size), Modifier.offset(x = (-3).dp, y = (-5 * u).dp))
     }
 }
@@ -175,7 +180,7 @@ private fun SkyToday(v: TodayView) {
 }
 
 /** Three things share a line here, so letters grow with the phone's setting only as far as all three still fit. */
-private fun androidx.compose.ui.text.TextStyle.fit(scale: Float) = copy(fontSize = fontSize * (scale.coerceAtMost(1.18f) / scale), lineHeight = lineHeight * (scale.coerceAtMost(1.18f) / scale))
+internal fun androidx.compose.ui.text.TextStyle.fit(scale: Float) = copy(fontSize = fontSize * (scale.coerceAtMost(1.18f) / scale), lineHeight = lineHeight * (scale.coerceAtMost(1.18f) / scale))
 
 /** The sun's own height among the letters: a little under the line of a time when that time comes. */
 private fun mid(l: Line) = when (l.at.mark) { Mark.SUNRISE -> 13f; Mark.DHUHR -> 13f; Mark.ASR -> 13f; Mark.MAGHRIB -> 14f; Mark.SEHRI -> 13f; else -> 0f }

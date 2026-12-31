@@ -101,11 +101,13 @@ class WidgetArt(private val context: Context, private val s: Settings) {
     }
 
     /** The colours of the design picked in the app: night blue and dawn gold for the sky, dark leaf and rose for the garden. */
-    private val sky = s.design == com.anaskhan.jantri.core.Design.AASMAN
+    private val sky = s.design != com.anaskhan.jantri.core.Design.BAGH
+    private val earth = s.design == com.anaskhan.jantri.core.Design.ZAMEEN; private val beads = s.design == com.anaskhan.jantri.core.Design.TASBIH
+    private fun own(earthDark: Long, earthLight: Long, beadsDark: Long, beadsLight: Long, else_: Int) = if (earth) (if (dark) earthDark else earthLight).toInt() else if (beads) (if (dark) beadsDark else beadsLight).toInt() else else_
     private fun pick(skyDark: Long, skyLight: Long, gardenDark: Long, gardenLight: Long) = (if (sky) (if (dark) skyDark else skyLight) else (if (dark) gardenDark else gardenLight)).toInt()
-    private val paper = pick(0xFF0E1534, 0xFFFFFFFF, 0xFF0F1D16, 0xFFFFF7EF); private val ink = pick(0xFFF7F8FF, 0xFF0D1836, 0xFFF6F1E4, 0xFF1E1A12)
-    private val soft = pick(0xFFBFC7E6, 0xFF4C587A, 0xFFC6D3C7, 0xFF5E564A); private val rule = pick(0xFF344072, 0xFFD6DDEE, 0xFF2E463A, 0xFFE6D9CA)
-    private val mark = pick(0xFFFFD98C, 0xFF14306E, 0xFFFFB6CF, 0xFFA81F54); private val onMark = pick(0xFF2A1B00, 0xFFFFFFFF, 0xFF3A0A1E, 0xFFFFFFFF)
+    private val paper = own(0xFF0B1120, 0xFFFFFFFF, 0xFF07291F, 0xFFFFF7EF, pick(0xFF0E1534, 0xFFFFFFFF, 0xFF0F1D16, 0xFFFFF7EF)); private val ink = own(0xFFFFFFFF, 0xFF0D1836, 0xFFF6EEDC, 0xFF1E1A12, pick(0xFFF7F8FF, 0xFF0D1836, 0xFFF6F1E4, 0xFF1E1A12))
+    private val soft = own(0xFFC9D2E3, 0xFF4C587A, 0xFFCFE0D3, 0xFF5E564A, pick(0xFFBFC7E6, 0xFF4C587A, 0xFFC6D3C7, 0xFF5E564A)); private val rule = own(0xFF27324A, 0xFFD6DDEE, 0xFF1F5244, 0xFFE6D9CA, pick(0xFF344072, 0xFFD6DDEE, 0xFF2E463A, 0xFFE6D9CA))
+    private val mark = own(0xFFFFB45E, 0xFF14306E, 0xFFFFB07A, 0xFF8A3A17, pick(0xFFFFD98C, 0xFF14306E, 0xFFFFB6CF, 0xFFA81F54)); private val onMark = own(0xFF1A0E04, 0xFFFFFFFF, 0xFF2A1206, 0xFFFFFFFF, pick(0xFF2A1B00, 0xFFFFFFFF, 0xFF3A0A1E, 0xFFFFFFFF))
 
     /** Draws in dp on a [w] by [h] dp card with rounded corners. */
     private fun card(w: Int, h: Int, draw: Canvas.() -> Unit): Bitmap {
@@ -190,7 +192,7 @@ class WidgetArt(private val context: Context, private val s: Settings) {
     /** The next prayer, large enough to read at a glance. */
     fun next(w: Int, h: Int, t: WidgetWords): Bitmap = card(w, h) {
         val W = w.toFloat(); val H = h.toFloat(); val (name, time) = t.prayers[t.next]; val soft = (if (sky) 0xFFD5DDF8 else 0xFFDCE6DC).toInt(); val mid = W / 2; val size = minOf(38f, H * 0.23f)
-        drawRect(0f, 0f, W, H, Paint().apply { shader = LinearGradient(0f, 0f, W * 0.3f, H, (if (sky) 0xFF1C3A86 else 0xFF1F4A33).toInt(), (if (sky) 0xFF0A1440 else 0xFF0A1A11).toInt(), Shader.TileMode.CLAMP) })
+        drawRect(0f, 0f, W, H, Paint().apply { shader = LinearGradient(0f, 0f, W * 0.3f, H, own(0xFF16254A, 0xFF16254A, 0xFF0F5241, 0xFF0F5241, (if (sky) 0xFF1C3A86 else 0xFF1F4A33).toInt()), own(0xFF02050D, 0xFF02050D, 0xFF03170F, 0xFF03170F, (if (sky) 0xFF0A1440 else 0xFF0A1A11).toInt()), Shader.TileMode.CLAMP) })
         say("Next prayer", mid, 27f, 14f, soft, align = Paint.Align.CENTER, max = W - 24)
         say(name, mid, H / 2 + 1, size, Color.WHITE, true, Paint.Align.CENTER, W - 24)
         say(time, mid, H / 2 + size * 0.86f, size * 0.74f, GOLD, true, Paint.Align.CENTER, W - 24)
@@ -212,7 +214,7 @@ class WidgetArt(private val context: Context, private val s: Settings) {
 
     fun ramadan(w: Int, h: Int, r: WidgetWords.Companion.Count): Bitmap = card(w, h) {
         val W = w.toFloat(); val H = h.toFloat(); val mid = W / 2; val size = minOf(62f, H * 0.36f); val star = Paint(Paint.ANTI_ALIAS_FLAG)
-        drawRect(0f, 0f, W, H, Paint().apply { shader = LinearGradient(0f, 0f, W * 0.3f, H, (if (sky) 0xFF14245E else 0xFF17352A).toInt(), (if (sky) 0xFF070C26 else 0xFF07110C).toInt(), Shader.TileMode.CLAMP) })
+        drawRect(0f, 0f, W, H, Paint().apply { shader = LinearGradient(0f, 0f, W * 0.3f, H, own(0xFF101C38, 0xFF101C38, 0xFF0C4436, 0xFF0C4436, (if (sky) 0xFF14245E else 0xFF17352A).toInt()), own(0xFF02050D, 0xFF02050D, 0xFF03170F, 0xFF03170F, (if (sky) 0xFF070C26 else 0xFF07110C).toInt()), Shader.TileMode.CLAMP) })
         for (i in 0 until 40) { star.color = Color.argb(50 + i * 37 % 130, 255, 255, 255); drawCircle((i * 97.3f) % W, (i * 53.9f) % (H - 34), 0.35f + i % 4 * 0.16f, star) }
         say(r.top, mid, 28f, 16f, GOLD, true, Paint.Align.CENTER, W - 24)
         say(r.big, mid, H / 2 + size * 0.3f, size, Color.WHITE, true, Paint.Align.CENTER, W - 24)

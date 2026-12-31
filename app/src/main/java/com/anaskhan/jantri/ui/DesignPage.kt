@@ -66,12 +66,12 @@ internal fun DesignPage(now: Design) {
     val skin = LocalSkin.current; val pick = LocalRestyle.current; val type = MaterialTheme.typography
     Note("Tap one to use it. Your times and alerts stay.", Modifier.padding(start = 4.dp, bottom = 14.dp), strong = true)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Design.entries.forEach { d ->
+        Design.offered.forEach { d ->
             val on = d == now; var at by remember { mutableStateOf(Offset.Zero) }; val shape = RoundedCornerShape(24.dp)
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.onGloballyPositioned { at = it.boundsInRoot().center }) {
                     Picture(
-                        if (d == Design.AASMAN) R.drawable.design_aasman else R.drawable.design_bagh,
+                        when (d) { Design.AASMAN -> R.drawable.design_aasman; Design.BAGH -> R.drawable.design_bagh; Design.ZAMEEN -> R.drawable.design_zameen; Design.TASBIH -> R.drawable.design_tasbih },
                         Modifier.fillMaxWidth().aspectRatio(412f / 860f).clip(shape).border(if (on) 4.dp else 1.dp, if (on) skin.on else skin.rim, shape)
                             .clickable(role = Role.RadioButton) { pick(d, at) }.semantics { selected = on; contentDescription = d.title }, ContentScale.Crop,
                     )

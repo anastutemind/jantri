@@ -102,14 +102,14 @@ fun PlaceQuestion(s: Settings, onChange: (Settings) -> Unit) {
 
 /** The place every time on the page belongs to, one tap from being changed. */
 @Composable
-fun PlaceLine(s: Settings, onChange: (Settings) -> Unit) {
+fun PlaceLine(s: Settings, onChange: (Settings) -> Unit, plain: Boolean = false) {
     var open by rememberSaveable { mutableStateOf(false) }
     Row(
         Modifier.clickable(onClickLabel = "Change place") { open = true }.heightIn(min = 40.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Icon(Icons.Outlined.Place, null, Modifier.size(18.dp))
-        Text(if (s.placeIsGuess) "${s.placeName.substringBefore(",")}, set yours" else s.placeName, style = MaterialTheme.typography.bodyMedium, textDecoration = TextDecoration.Underline, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(if (s.placeIsGuess) "${s.placeName.substringBefore(",")}, set yours" else if (plain) s.placeName.substringBefore(",") else s.placeName, style = MaterialTheme.typography.bodyMedium, textDecoration = if (plain) null else TextDecoration.Underline, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     if (open) PlacePicker(s, { open = false }) { onChange(it); open = false }
 }

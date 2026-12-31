@@ -57,14 +57,16 @@ Ramadan day 1 defaults to the date the new crescent should first be visible to t
 
 Settings > Design changes how the whole app looks. The times, alerts and pages are the same in both.
 
-- **Aasman** shows the whole day as one sky. The sun moves down past each time, and at night the moon does.
-- **Bagh** shows a garden. Each prayer has a flower that opens when its time comes.
+- **Zameen** shows the Earth from space. Each prayer is a line across it, drawn where that time is at this minute, and it crosses your place at the minute the app gives. `SunLineTest` holds the lines to the timetable.
+- **Tasbih** shows a string of beads, a stone for each time. The next bead comes down when its time comes.
 
-Makruh times are marked with a colour, a pattern and the word, so they never depend on colour alone. The skies and flowers are pictures made for this app. The typefaces, Hanken Grotesk and Laila, are under the Open Font License.
+A phone that had one of the first two designs, Aasman or Bagh, gets Zameen or Tasbih in its place and keeps everything else.
+
+Makruh times are marked with a colour, a pattern and the word, so they never depend on colour alone. The Earth is NASA's Blue Marble and city lights, lit by the app itself under clouds made for it. The beads and the cloth are pictures made for this app. The typefaces, Hanken Grotesk, Space Grotesk and Fraunces, are under the Open Font License.
 
 ## The sun and moon now
 
-The globe button on Today opens the sky over your place: the sun and moon at their calculated positions, the moon's real phase, and light that follows the sun's height. The gold line fills from the end of sehri to iftar. Drag it sideways to see any other hour of the day.
+"The sun and moon now", further down on Today, opens the sky over your place: the sun and moon at their calculated positions, the moon's real phase, and light that follows the sun's height. The gold line fills from the end of sehri to iftar. Drag it sideways to see any other hour of the day.
 
 ## The Moon tab
 

@@ -15,7 +15,7 @@ import com.anaskhan.jantri.ui.LocalSkin
 
 /** A screen on the picture and in the colours it has inside the app. */
 @Composable
-internal fun Stage(dark: Boolean, design: Design = Design.AASMAN, tab: Int = 0, content: @Composable () -> Unit) = JantriTheme(dark = dark, design = design) {
+internal fun Stage(dark: Boolean, design: Design = Design.ZAMEEN, tab: Int = 0, content: @Composable () -> Unit) = JantriTheme(dark = dark, design = design) {
     CompositionLocalProvider(LocalContentColor provides LocalSkin.current.ink) {
         Box(Modifier.fillMaxSize()) { Backdrop(tab); Box(Modifier.padding(horizontal = 16.dp)) { content() } }
     }
