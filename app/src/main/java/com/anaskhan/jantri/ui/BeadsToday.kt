@@ -190,7 +190,7 @@ internal fun BeadsToday(v: TodayView) {
                 drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.55f to skin.base.copy(alpha = 0.92f), 1f to skin.base, startY = size.height - page.bar.toPx() - 44.dp.toPx(), endY = size.height))
             }
             val pad = (134 * u).dp;  val fit = scale.coerceAtMost(1.22f) / scale
-            Row(Modifier.fillMaxWidth().padding(top = v.top - 1.dp, start = pad, end = 20.dp).alpha(1f), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(top = (v.top - 1.dp).coerceAtLeast(0.dp), start = pad, end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 CompositionLocalProvider(LocalContentColor provides skin.soft) { Box(Modifier.widthIn(max = side)) { PlaceLine(s, v.onChange, plain = true) } }
                 DayText(v, type.bodyMedium, Modifier.weight(1f).padding(start = 10.dp))
             }
