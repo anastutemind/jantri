@@ -93,13 +93,16 @@ object MoonRender {
      * The moon as it hangs in the sky: real surface, lit from where the sun is.
      * [elongation] is its distance from the sun; the two angles are clockwise from up.
      */
-    fun disc(texture: Bitmap, size: Int, elongation: Double, northAngle: Double, limbAngle: Double, twilight: Boolean = false): Bitmap {
+    fun disc(texture: Bitmap, size: Int, elongation: Double, northAngle: Double, limbAngle: Double, twilight: Boolean = false, day: Boolean = false): Bitmap {
         val tw = texture.width; val th = texture.height
         val tex = pixels(texture)
-        val e = Math.toRadians(elongation.coerceIn(0.5, 180.0))
+        // By day a crescent under 27 degrees is drawn as one of 27, or it could not be told from the edge.
+        val e = Math.toRadians(elongation.coerceIn(if (day) 27.0 else 0.5, 180.0))
         val limb = Math.toRadians(limbAngle); val north = Math.toRadians(northAngle)
         val sx = sin(e) * sin(limb); val sy = sin(e) * cos(limb); val sz = -cos(e)
         val cn = cos(north); val sn = sin(north)
+        // White on a pale sky would be lost, so a thin crescent is gold by day.
+        val gold = ((Math.toRadians(56.0) - e) / Math.toRadians(26.0)).coerceIn(0.0, 1.0)
         // A camera opens up for a thin crescent; without this it would be near black.
         val exposure = 1.0 / max(sin(min(e, PI / 2)), 0.05)
         val radius = size / 2.0 - 1.0
@@ -128,10 +131,16 @@ object MoonRender {
             val r = min(255.0, lit + earthshine * 0.80)
             val g = min(255.0, lit * 0.975 + earthshine * 0.92)
             val b = min(255.0, lit * 0.91 + earthshine * 1.15)
+            // By day the lit part is a warm white with its seas, and the rest a quiet blue a little deeper than the sky.
+            if (day) {
+                val k = sun.coerceIn(0.0, 1.0).let { it * it * (3 - 2 * it) }; val face = (tone / 255.0).pow(0.62)
+                fun mix(dark: Double, light: Double) = (dark * (0.86 + 0.28 * face) * (1 - k) + light * (0.52 + 0.56 * face) * k).coerceIn(0.0, 255.0).toInt()
+                out[py * size + px] = ((edge * 255).toInt() shl 24) or (mix(118.0, 255.0 - 4 * gold) shl 16) or (mix(142.0, 250.0 - 58 * gold) shl 8) or mix(184.0, 236.0 - 150 * gold); continue
+            }
             // Against a bright sky the unlit part cannot be seen at all.
             if (!twilight) out[py * size + px] = ((edge * 255).toInt() shl 24) or (r.toInt() shl 16) or (g.toInt() shl 8) or b.toInt()
         }
-        if (twilight || e < Math.toRadians(35.0)) bloom(out, glow, size)
+        if (!day && (twilight || e < Math.toRadians(35.0))) bloom(out, glow, size)
         // Light only ever adds to the sky, so the colour stays white and only its strength varies.
         if (twilight) for (i in out.indices) out[i] = (out[i] and 0xFF000000.toInt()) or 0xFFF8E6
         return Bitmap.createBitmap(out, size, size, Bitmap.Config.ARGB_8888)

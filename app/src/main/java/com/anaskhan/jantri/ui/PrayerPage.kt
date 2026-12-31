@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -66,45 +67,33 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-internal fun Flower.picture() = when (this) {
-    Flower.JASMINE -> R.drawable.flower_jasmine; Flower.LOTUS -> R.drawable.flower_lotus; Flower.SUNFLOWER -> R.drawable.flower_sunflower
-    Flower.HIBISCUS -> R.drawable.flower_hibiscus; Flower.ROSE -> R.drawable.flower_rose
-}
-
-/** A flower cut out of its picture, turning a very little as if in moving air. */
-@Composable
-internal fun Bloom(flower: Flower, modifier: Modifier, moving: Boolean = true) {
-    val turn = if (moving) rememberInfiniteTransition(label = "air").animateFloat(-1.6f, 1.6f, infiniteRepeatable(tween(4600), RepeatMode.Reverse), label = "turn") else remember { mutableStateOf(0f) }
-    Picture(flower.picture(), modifier.graphicsLayer { rotationZ = turn.value; val g = 1f + turn.value * 0.004f; scaleX = g; scaleY = g }, androidx.compose.ui.layout.ContentScale.Fit, Alignment.Center)
-}
-
 /** One time on its own: its alert, the minutes that make it agree with the mosque, and the makruh stretch beside it. */
 @Composable
 internal fun PrayerPage(mark: Mark, date: LocalDate, s: Settings, now: LocalDateTime, onMark: (Mark) -> Unit, onBack: () -> Unit, onChange: (Settings) -> Unit, onAlerts: () -> Unit, top: Dp = 0.dp, moving: Boolean = true) {
-    val skin = LocalSkin.current; val type = MaterialTheme.typography; val sky = skin.sky && skin.design != Design.TASBIH; val beads = skin.design == Design.TASBIH
+    val skin = LocalSkin.current; val type = MaterialTheme.typography; val earth = skin.design == Design.ZAMEEN
     val all = remember(date, s) { Moments.of(date, s) }
     val here = all.first { it.mark == mark }
     Box(Modifier.fillMaxSize()) {
-        if (skin.design == Design.ZAMEEN) EarthAt(mark, date, s, moving = moving) else if (sky) SkyBehind(mark) else Backdrop(0)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = top + 4.dp, bottom = page().bar + 12.dp).padding(horizontal = 16.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                GlassButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onClick = onBack)
-                Row {
+        when (skin.design) { Design.ZAMEEN -> EarthAt(mark, date, s, moving = moving); Design.ZEENA -> OneStep(Modifier.fillMaxSize(), mark, moving); else -> Backdrop() }
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = top, bottom = page().bar + 12.dp).padding(horizontal = 16.dp)) {
+            // The first line stays clear of the string, which hangs behind everything else.
+            Box(Modifier.fillMaxWidth().height(if (earth) 344.dp else 334.dp)) {
+                if (skin.design == Design.TASBIH) OneStone(mark, 126.dp, Modifier.align(Alignment.TopEnd).offset(x = 19.dp, y = 46.dp).size(width = 186.dp, height = 246.dp), moving, tail = false)
+                if (skin.design == Design.SAAHUL) OneWeight(mark, 128.dp, Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = 50.dp).size(width = 170.dp, height = 226.dp), moving, rail = true)
+                if (skin.design == Design.SAAYA) SmallDial(here.minute, all, mark, Modifier.align(Alignment.TopEnd).offset(x = 22.dp, y = 54.dp).size(214.dp), moving)
+                TopLine {
+                    GlassButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", Modifier.offset(x = (-2).dp), onClick = onBack)
+                    Spacer(Modifier.weight(1f))
                     val i = Mark.entries.indexOf(mark); val n = Mark.entries.size
                     GlassButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, Mark.entries[(i + n - 1) % n].label) { onMark(Mark.entries[(i + n - 1) % n]) }
                     GlassButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, Mark.entries[(i + 1) % n].label) { onMark(Mark.entries[(i + 1) % n]) }
+                    if (skin.design == Design.TASBIH) Spacer(Modifier.width(46.dp))
                 }
-            }
-            Box(Modifier.fillMaxWidth().height(if (sky) 292.dp else 282.dp)) {
-                if (skin.design == Design.ZAMEEN) Unit
-                else if (beads) OneStone(mark, 138.dp, Modifier.align(Alignment.TopEnd).offset(x = (-3).dp, y = (-6).dp).size(width = 186.dp, height = 246.dp), moving, tail = false)
-                else if (sky) Orb(mark, Modifier.matchParentSize(), moving)
-                else Bloom(mark.flower, Modifier.align(Alignment.TopEnd).offset(x = 30.dp, y = (-22).dp).size(248.dp), moving)
-                Column(Modifier.padding(start = 6.dp, top = 14.dp)) {
+                Column(Modifier.padding(start = 6.dp, top = 66.dp)) {
                     Text(mark.label, Modifier.semantics { heading() }, style = type.headlineLarge.lifted(), color = skin.ink)
                     val time = PrayerComputer.fmt(here.minute, s.use24Hour); val tail = time.substringAfter(' ', "")
-                    Figures(time.substringBefore(' '), figures(if (sky) 88f else 74f), Modifier.offset(x = (-3).dp))
-                    Note(Moments.rule(mark, s).let { r -> if (tail.isEmpty()) r else "$tail, ${if (r.startsWith("Fajr")) r else r.replaceFirstChar(Char::lowercase)}" }, if (sky) Modifier else Modifier.padding(end = 168.dp), strong = true)
+                    Figures(time.substringBefore(' '), figures(if (earth) 88f else 74f), Modifier.offset(x = (-3).dp))
+                    Note(Moments.rule(mark, s).let { r -> if (tail.isEmpty()) r else "$tail, ${if (r.startsWith("Fajr")) r else r.replaceFirstChar(Char::lowercase)}" }, if (earth) Modifier else Modifier.padding(end = if (skin.design == Design.SAAYA) 186.dp else 168.dp), strong = true)
                 }
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp)) { Along(here, all, date, s, now) }
             }
@@ -117,7 +106,7 @@ internal fun PrayerPage(mark: Mark, date: LocalDate, s: Settings, now: LocalDate
                         (if (!s.ringAsAlarm) "One chime" else if (s.alarmSound.isEmpty() && mark != Mark.SEHRI && mark != Mark.TAHAJJUD) "Rings with the azaan" else "Rings like an alarm") + if (inFast) ", in Ramadan" else ", every day",
                         on,
                     ) { onChange(Moments.ring(mark, it, s)) }
-                    if (mark.meal) TextButton(onClick = onAlerts, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text("Early warnings and sounds") }
+                    if (mark.meal) Link("Early warnings and sounds", onClick = onAlerts)
                 }
             }
             if (mark != Mark.TAHAJJUD) Panel { Match(mark, here.minute, s, onChange) }
@@ -131,7 +120,7 @@ internal fun PrayerPage(mark: Mark, date: LocalDate, s: Settings, now: LocalDate
                             Mark.DHUHR -> "The sun is overhead. Dhuhr begins when it has passed."
                             Mark.ASR -> "Pray Asr before the sun turns pale."
                             else -> "Hold back other prayers until the sun has set. If you have not prayed Asr yet, still pray it."
-                        }, style = type.bodyMedium, color = Color(0xFFFFEBDD),
+                        }, style = type.bodyMedium, color = Color(0xFFFFF0E6),
                     )
                 }
             }
@@ -158,7 +147,7 @@ private fun Along(here: Moment, all: List<Moment>, date: LocalDate, s: Settings,
     }
     if (until != null) {
         val part = ((m - here.minute).toFloat() / (until.minute - here.minute).coerceAtLeast(1)).coerceIn(0f, 1f)
-        Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.28f))) { Box(Modifier.fillMaxWidth(part).fillMaxHeight().background(skin.on, CircleShape)) }
+        Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(skin.ink.copy(alpha = if (skin.dark) 0.28f else 0.18f))) { Box(Modifier.fillMaxWidth(part).fillMaxHeight().background(skin.accent, CircleShape)) }
     }
 }
 
@@ -182,13 +171,13 @@ private fun Match(mark: Mark, minute: Int, s: Settings, onChange: (Settings) -> 
         Text("Match my mosque", Modifier.weight(1f), style = type.titleMedium)
         Text(if (to == 0) "0 min" else "${if (to > 0) "+" else ""}$to min", style = type.titleMedium, color = scheme.primary)
     }
-    val garden = skin.design == Design.BAGH; val ink = scheme.onSurface
+    val ink = scheme.onSurface
     Slider(
         held, { held = it }, Modifier.fillMaxWidth().semantics { contentDescription = "Minutes for ${mark.label}" }, onValueChangeFinished = { if (to != now) set(to) },
         valueRange = reach.first.toFloat()..reach.last.toFloat(), steps = reach.last - reach.first - 1,
         thumb = {
             if (skin.design == Design.TASBIH) Picture(stones[mark.ordinal], Modifier.size(46.dp).graphicsLayer { rotationZ = 90f }, androidx.compose.ui.layout.ContentScale.Fit, Alignment.Center)
-            else if (garden) Picture(mark.flower.picture(), Modifier.size(46.dp), androidx.compose.ui.layout.ContentScale.Fit, Alignment.Center)
+            else if (skin.design == Design.ZEENA) Picture(if (skin.dark) R.drawable.zeena_ball else R.drawable.zeena_ball_light, Modifier.size(38.dp), androidx.compose.ui.layout.ContentScale.Fit, Alignment.Center)
             else Box(Modifier.size(28.dp).background(scheme.primary, CircleShape).border(3.dp, scheme.surface, CircleShape))
         },
         track = {
@@ -211,26 +200,3 @@ private fun Match(mark: Mark, minute: Int, s: Settings, onChange: (Settings) -> 
     if (mark == Mark.MAGHRIB) Text("Iftar moves with Maghrib.", Modifier.padding(top = 6.dp), style = type.bodySmall, color = scheme.onSurfaceVariant)
 }
 
-/** The sky at a time: day, dusk or night. */
-@Composable
-internal fun SkyBehind(mark: Mark) = Box(Modifier.fillMaxSize().background(Color(0xFF04081C))) {
-    Picture(
-        when (mark) { Mark.SUNRISE, Mark.DHUHR, Mark.ASR -> R.drawable.aasman_noon; Mark.TAHAJJUD, Mark.ISHA -> R.drawable.aasman_night; else -> R.drawable.aasman_page },
-        Modifier.fillMaxSize(), androidx.compose.ui.layout.ContentScale.FillBounds,
-    )
-}
-
-/** The sun as high as it stands at a prayer, or a few stars that come and go. */
-@Composable
-private fun Orb(mark: Mark, modifier: Modifier, moving: Boolean) {
-    val breath = if (moving) rememberInfiniteTransition(label = "orb").animateFloat(0f, 1f, infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Reverse), label = "breath") else remember { mutableStateOf(0.5f) }
-    val spots = remember { java.util.Random(11).let { r -> List(16) { Triple(r.nextFloat(), r.nextFloat(), r.nextFloat()) } } }
-    val day = when (mark) { Mark.SUNRISE -> 0.70f; Mark.DHUHR -> 0.20f; Mark.ASR -> 0.52f; else -> null }
-    Canvas(modifier) {
-        val b = breath.value
-        if (day == null) { spots.forEach { (x, y, p) -> drawCircle(Color.White.copy(alpha = 0.15f + 0.65f * abs(b - p)), (0.7f + p).dp.toPx(), Offset(x * size.width, y * size.height)) }; return@Canvas }
-        val c = Offset(size.width * 0.80f, size.height * day); val far = 190.dp.toPx() * (0.97f + 0.05f * b); val r = 20.dp.toPx()
-        drawCircle(Brush.radialGradient(0f to Color(0xF2FFF0C8), 0.12f to Color(0x99FFE2A0), 0.30f to Color(0x4DFFD58A), 0.6f to Color(0x1AFFCB80), 1f to Color.Transparent, center = c, radius = far), far, c, blendMode = androidx.compose.ui.graphics.BlendMode.Screen)
-        drawCircle(Brush.radialGradient(0f to Color.White, 0.5f to Color.White, 0.75f to Color(0xFFFFF3CF), 1f to Color(0x00FFF3CF), center = c, radius = r * 1.3f), r * 1.3f, c)
-    }
-}

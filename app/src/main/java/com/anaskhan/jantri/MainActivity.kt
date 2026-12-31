@@ -107,12 +107,11 @@ class MainActivity : ComponentActivity() {
                 Look.LIGHT -> false
                 Look.DARK -> true
             }
-            // The clock and battery lie over a picture, which is dark at the top except where the live sky is shown in the light theme.
+            // The clock, the battery and the phone's own buttons are dark on a light page and light on a dark one.
             var showSky by rememberSaveable { mutableStateOf(false) }
-            val pale = showSky && !dark
-            DisposableEffect(pale) {
-                val clear = android.graphics.Color.TRANSPARENT
-                enableEdgeToEdge(if (pale) SystemBarStyle.light(clear, clear) else SystemBarStyle.dark(clear), SystemBarStyle.dark(clear))
+            DisposableEffect(dark) {
+                val clear = android.graphics.Color.TRANSPARENT; val bars = if (dark) SystemBarStyle.dark(clear) else SystemBarStyle.light(clear, clear)
+                enableEdgeToEdge(bars, bars)
                 onDispose { }
             }
             JantriTheme(dark, settings.design) { com.anaskhan.jantri.ui.Restyling({ settings = settings.copy(design = it); store.save(settings); Scheduler.refresh(this@MainActivity, settings) }) { androidx.compose.runtime.CompositionLocalProvider(com.anaskhan.jantri.ui.LocalFlip provides {
@@ -172,7 +171,7 @@ class MainActivity : ComponentActivity() {
                 BoxWithConstraints(Modifier.fillMaxSize()) { androidx.compose.runtime.CompositionLocalProvider(
                     LocalPage provides Page(maxHeight, bars), LocalContentColor provides LocalSkin.current.ink,
                 ) {
-                    Backdrop(tab)
+                    Backdrop()
                     val at = time
                     val over = if (printing) "print" else if (showSky) "sky" else if (at != null) "time" else ""
                     AnimatedContent(
@@ -241,7 +240,7 @@ class MainActivity : ComponentActivity() {
                             } }
                         }
                     }
-                    com.anaskhan.jantri.ui.BottomBar(tabs, tab, Modifier.align(Alignment.BottomCenter)) { if (it == tab) page = null; tab = it; leave() }
+                    com.anaskhan.jantri.ui.BottomBar(tabs, tab, Modifier.align(Alignment.BottomCenter), edge = tab != 0 || over != "") { if (it == tab) page = null; tab = it; leave() }
                 } }
                 }
             } } }

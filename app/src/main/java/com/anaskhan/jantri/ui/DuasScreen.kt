@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -40,31 +41,21 @@ fun DuasScreen(first: Int = 0) {
     val speaker = rememberSpeaker()
     val skin = LocalSkin.current; val ids = GROUPS[part].second
     var at by rememberSaveable(part) { mutableIntStateOf(0) }
-    fun go(by: Int) { val to = at + by; if (to in ids.indices) { at = to; speaker.stop() } }
+    fun go(by: Int) { val to = at + by; if (by != 0 && to in ids.indices) { at = to; speaker.stop() } }
     Column(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth()) {
-            if (skin.design == Design.BAGH) Bloom(Flower.LOTUS, Modifier.align(Alignment.TopEnd).offset(x = 44.dp, y = (-26).dp).size(214.dp))
-            if (skin.design == Design.TASBIH) Strand(listOf(Mark.FAJR, Mark.SEHRI), Modifier.align(Alignment.TopEnd).offset(x = (-44).dp, y = (-24).dp).size(width = 80.dp, height = 128.dp), tasselled = false)
-            Column {
-                PageTitle("Duas")
-                Note("Only from the Quran and hadith graded sahih, each with its source.", Modifier.padding(start = 6.dp, end = if (skin.design == Design.BAGH) 150.dp else if (skin.design == Design.TASBIH) 118.dp else 6.dp))
-                FlowRow(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    GROUPS.forEachIndexed { i, g -> GlassChip(g.first, i == part) { part = i; speaker.stop() } }
-                }
-            }
+        // One dua to a page, written on the design's own ground; a swipe or its own bead brings the next.
+        Column(Modifier.heightIn(min = page().let { it.height - it.bar - 54.dp })) {
+            PageTitle("Duas")
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { GROUPS.forEachIndexed { i, g -> GlassChip(g.first, i == part, Modifier.weight(if (g.first.length > 8) 1.2f else 1f), tight = true) { part = i; speaker.stop() } } }
+            Spacer(Modifier.weight(0.4f).heightIn(min = 14.dp))
+            Column(Modifier.turns(at > 0, at < ids.lastIndex) { go(it) }.padding(horizontal = 6.dp)) { OpenDua(Duas.of(ids[at.coerceIn(ids.indices)]), speaker) }
+            Spacer(Modifier.weight(0.6f).heightIn(min = 10.dp))
+            Places(ids.size, at, ids.map { Duas.of(it).title }, Modifier.bleed()) { go(it - at) }
+            Link(if (about) "Hide the colours and the reciter" else "The colours and the reciter", Modifier.align(Alignment.CenterHorizontally).padding(bottom = 4.dp), ink = skin.accent) { about = !about }
         }
-        // One at a time; a swipe brings the next.
-        Panel {
-            Column(Modifier.turns(at > 0, at < ids.lastIndex) { go(it) }) { DuaBody(Duas.of(ids[at.coerceIn(ids.indices)]), speaker) }
-            Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalIconButton(onClick = { go(-1) }, enabled = at > 0) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Dua before") }
-                Text("${at + 1} of ${ids.size}", Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleSmall)
-                FilledTonalIconButton(onClick = { go(1) }, enabled = at < ids.lastIndex) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next dua") }
-            }
-        }
-        SectionCard {
-            SettingRow("The colours and the reciter", if (about) "Hide" else "Show", "What each colour in the Arabic means, and who is reciting", { about = !about })
-            if (about) {
+        if (about) Panel {
+            run {
+                Text("Only from the Quran and hadith graded sahih, each with its source.", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(10.dp))
                 TajweedKey()
                 Spacer(Modifier.height(12.dp))

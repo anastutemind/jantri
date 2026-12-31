@@ -4,6 +4,7 @@ import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -40,6 +41,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -107,18 +111,15 @@ fun SettingsScreen(
 
     Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth()) {
-            if (page == null && LocalSkin.current.design == com.anaskhan.jantri.core.Design.BAGH) Box(Modifier.matchParentSize().wrapContentSize(Alignment.TopEnd, unbounded = true)) { Bloom(Flower.SUNFLOWER, Modifier.offset(x = (-34).dp, y = (-58).dp).size(150.dp)) }
-            if (page == null && LocalSkin.current.design == com.anaskhan.jantri.core.Design.TASBIH) Box(Modifier.matchParentSize().wrapContentSize(Alignment.TopEnd, unbounded = true)) { Strand(listOf(Mark.MAGHRIB), Modifier.offset(x = (-44).dp, y = (-24).dp).size(width = 80.dp, height = 84.dp), tasselled = false) }
             PageTitle(page?.title ?: "Settings", if (page != null) ({ onPage(null) }) else null)
         }
         Spacer(Modifier.height(8.dp))
         when (page) {
             null -> {
                 MosqueCard(settings, onChange)
-                Panel(inside = 0.dp) { SettingsPage.entries.forEach { p ->
-                    if (p == SettingsPage.ABOUT) PageRow(Icons.Outlined.Print, "Print a jantri", "Ramadan, any month or a whole year", onClick = LocalPrint.current)
-                    PageRow(p.icon, p.title, summary(p, settings), last = p == SettingsPage.ABOUT) { onPage(p) }
-                } }
+                (SettingsPage.entries.map { p -> Tile(p.title, p.icon, summary(p, settings)) { onPage(p) } }.toMutableList().apply { add(6, Tile("Print a jantri", Icons.Outlined.Print, "Any month, or a year", LocalPrint.current)) }).chunked(2).forEachIndexed { k, pair ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.5.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) { pair.forEachIndexed { i, q -> SettingsTile(q, k * 2 + i, Modifier.weight(1f)) } }
+                }
             }
             SettingsPage.PLACE -> {
         SectionCard(title = "Location") {
@@ -135,7 +136,7 @@ fun SettingsScreen(
                 onClick = { editLatLng = true },
             )
             val finder = rememberFinder { onChange(settings.at(context, it)) }
-            TextButton(contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp), enabled = !finder.looking, onClick = finder.start) { Text(if (finder.looking) "Finding you" else "Use my current location") }
+            Link(if (finder.looking) "Finding you" else "Use my current location", enabled = !finder.looking, onClick = finder.start)
             finder.note?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
             }
@@ -153,10 +154,7 @@ fun SettingsScreen(
             Stepper("Asr", settings.adjAsr, { onChange(settings.copy(adjAsr = it)) }, detail = at(now.asr))
             Stepper("Maghrib", settings.adjMaghrib, { onChange(settings.copy(adjMaghrib = it)) }, detail = at(now.maghrib))
             Stepper("Isha", settings.adjIsha, { onChange(settings.copy(adjIsha = it)) }, detail = at(now.isha))
-            if (settings.adjusted) TextButton(
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                onClick = { onChange(settings.copy(adjFajr = 0, adjSunrise = 0, adjDhuhr = 0, adjAsr = 0, adjMaghrib = 0, adjIsha = 0)) },
-            ) { Text("Set all back to 0") }
+            if (settings.adjusted) Link("Set all back to 0") { onChange(settings.copy(adjFajr = 0, adjSunrise = 0, adjDhuhr = 0, adjAsr = 0, adjMaghrib = 0, adjIsha = 0)) }
         }
 
         SectionCard(title = "Calculation method") {
@@ -177,7 +175,7 @@ fun SettingsScreen(
                 value = settings.highLatitudeRule.label.substringBefore(" ("),
                 onClick = { showHighLat = true },
             )
-            TextButton(contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp), onClick = { showMethods = true }) { Text("Why the angles differ") }
+            Link("Why the angles differ") { showMethods = true }
         }
 
         SectionCard(
@@ -464,36 +462,31 @@ private fun MosqueCard(s: Settings, onChange: (Settings) -> Unit) {
     val today = LocalDate.now(s.zone); val t = remember(s, today) { PrayerComputer.compute(today, s) }; val type = MaterialTheme.typography; val soft = MaterialTheme.colorScheme.onSurfaceVariant
     Panel {
         Text("Match your mosque's sheet", style = type.titleMedium)
-        Text("Sehri and iftar follow these two everywhere", style = type.bodyMedium, color = soft)
-        @Composable fun one(name: String, note: String, time: Int, less: () -> Unit, more: () -> Unit, low: Boolean, high: Boolean) = Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { Text(name, style = type.titleSmall); Text(note, style = type.bodySmall, color = soft) }
-            StepButton(up = false, enabled = low, says = "$name earlier", onClick = less)
-            Text(PrayerComputer.fmt(time, s.use24Hour), Modifier.width(92.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = type.titleMedium, maxLines = 1)
-            StepButton(up = true, enabled = high, says = "$name later", onClick = more)
+        @Composable fun one(name: String, note: String, time: Int, less: () -> Unit, more: () -> Unit, low: Boolean, high: Boolean, modifier: Modifier) = Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(name, style = type.bodyMedium, color = soft); Text(PrayerComputer.fmt(time, s.use24Hour).substringBefore(' '), style = type.displaySmall.copy(fontFeatureSettings = "tnum"), maxLines = 1, softWrap = false); Text(note, style = type.bodySmall, color = soft, maxLines = 1)
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) { StepButton(up = false, enabled = low, says = "$name earlier", onClick = less); StepButton(up = true, enabled = high, says = "$name later", onClick = more) }
         }
-        one("Sehri ends", Moments.rule(Mark.SEHRI, s), PrayerComputer.sehriEnd(t, s), { onChange(s.copy(sehriSafetyMin = s.sehriSafetyMin + 1)) }, { onChange(s.copy(sehriSafetyMin = s.sehriSafetyMin - 1)) }, s.sehriSafetyMin < 30, s.sehriSafetyMin > -15)
-        one("Iftar", Moments.rule(Mark.IFTAR, s), PrayerComputer.iftar(t, s), { onChange(s.copy(iftarSafetyMin = s.iftarSafetyMin - 1)) }, { onChange(s.copy(iftarSafetyMin = s.iftarSafetyMin + 1)) }, s.iftarSafetyMin > -15, s.iftarSafetyMin < 30)
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            one("Sehri ends", Moments.rule(Mark.SEHRI, s), PrayerComputer.sehriEnd(t, s), { onChange(s.copy(sehriSafetyMin = s.sehriSafetyMin + 1)) }, { onChange(s.copy(sehriSafetyMin = s.sehriSafetyMin - 1)) }, s.sehriSafetyMin < 30, s.sehriSafetyMin > -15, Modifier.weight(1f))
+            one("Iftar", Moments.rule(Mark.IFTAR, s), PrayerComputer.iftar(t, s), { onChange(s.copy(iftarSafetyMin = s.iftarSafetyMin - 1)) }, { onChange(s.copy(iftarSafetyMin = s.iftarSafetyMin + 1)) }, s.iftarSafetyMin > -15, s.iftarSafetyMin < 30, Modifier.weight(1f))
+        }
     }
 }
 
-/** One line of the list: a sign for what it holds, its name, and how it is set now. */
+private class Tile(val title: String, val icon: ImageVector, val now: String, val open: () -> Unit)
+
+/** One of the pages behind Settings: one of the design's own objects, its name, and what it is set to. */
 @Composable
-private fun PageRow(icon: ImageVector, title: String, now: String, last: Boolean = false, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme; val hair = scheme.outlineVariant; val garden = LocalSkin.current.design == com.anaskhan.jantri.core.Design.BAGH
-    // In the garden each line has a colour of its own; in the sky the sign stands alone.
-    val petal = listOf(0xFF5FBF8A, 0xFFFFD45A, 0xFFF6F1E4, 0xFFFF6FB0, 0xFFFFB6CF, 0xFFFF9C8A, 0xFFC98A5A, 0xFF8FD0E0)[Math.floorMod(SettingsPage.entries.firstOrNull { it.title == title }?.let { if (it == SettingsPage.ABOUT) 7 else it.ordinal } ?: 6, 8)]
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).drawBehind { if (!last) drawLine(hair, Offset(64.dp.toPx(), size.height), Offset(size.width, size.height), 1.dp.toPx()) }.padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(38.dp).then(if (garden) Modifier.background(androidx.compose.ui.graphics.Color(petal), androidx.compose.foundation.shape.CircleShape) else Modifier), contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(23.dp), tint = if (garden) androidx.compose.ui.graphics.Color(0xFF0A2422) else scheme.primary)
+private fun SettingsTile(q: Tile, i: Int, modifier: Modifier) {
+    val skin = LocalSkin.current; val type = MaterialTheme.typography
+    Panel(modifier.fillMaxHeight().padding(vertical = 0.dp), inside = 0.dp, gap = 0.dp) {
+        Box(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = q.open)) {
+            Ornament(i, Modifier.align(Alignment.TopEnd).padding(end = 14.dp).size(width = 44.dp, height = 62.dp))
+            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 12.dp)) {
+                Icon(q.icon, null, Modifier.size(24.dp), tint = skin.key)
+                Text(q.title, Modifier.padding(top = 21.dp), style = type.titleMedium, color = skin.ink, maxLines = 1)
+                Text(q.now, style = type.bodySmall, color = skin.soft, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
         }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(now, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant)
     }
 }

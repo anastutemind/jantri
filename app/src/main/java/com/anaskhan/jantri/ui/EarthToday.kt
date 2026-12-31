@@ -92,10 +92,13 @@ private val known = listOf(
     MapPlace("Chicago", 41.88, -87.63), MapPlace("Mexico City", 19.43, -99.13), MapPlace("Denver", 39.74, -104.99), MapPlace("Los Angeles", 34.05, -118.24), MapPlace("Sydney", -33.87, 151.21), MapPlace("Perth", -31.95, 115.86),
 )
 
-private val gold = Color(0xFFFFB45E); private val dawn = Color(0xFFA9C8FF); private val teal = Color(0xFF7FE9EE)
-private fun colour(m: Mark) = when (m) {
-    Mark.MAGHRIB, Mark.IFTAR -> gold; Mark.ISHA -> teal; Mark.ASR -> Color(0xFFFFDD8E); Mark.DHUHR -> Color(0xFFFFF0C4)
-    Mark.FAJR, Mark.SEHRI -> dawn; Mark.SUNRISE -> Color(0xFFFFD9A0); Mark.TAHAJJUD -> Color(0xFFB4C4F4)
+/** The colour of a time's line: light on the dark Earth, ink on the pale one. */
+private fun colour(m: Mark, dark: Boolean) = if (dark) when (m) {
+    Mark.MAGHRIB, Mark.IFTAR -> Color(0xFFFFB45E); Mark.ISHA -> Color(0xFF7FE9EE); Mark.ASR -> Color(0xFFFFDD8E); Mark.DHUHR -> Color(0xFFFFF0C4)
+    Mark.FAJR, Mark.SEHRI -> Color(0xFFA9C8FF); Mark.SUNRISE -> Color(0xFFFFD9A0); Mark.TAHAJJUD -> Color(0xFFB4C4F4)
+} else when (m) {
+    Mark.MAGHRIB, Mark.IFTAR -> Color(0xFFA83A0A); Mark.ISHA -> Color(0xFF0B5F6E); Mark.ASR -> Color(0xFF8A4B00); Mark.DHUHR -> Color(0xFF775200)
+    Mark.FAJR, Mark.SEHRI -> Color(0xFF2347A0); Mark.SUNRISE -> Color(0xFFA63E1C); Mark.TAHAJJUD -> Color(0xFF3F4A93)
 }
 internal fun lineOf(m: Mark) = when (m) {
     Mark.FAJR, Mark.SEHRI -> SunLine.Kind.FAJR; Mark.SUNRISE -> SunLine.Kind.SUNRISE; Mark.DHUHR -> SunLine.Kind.NOON; Mark.ASR -> SunLine.Kind.ASR
@@ -128,12 +131,25 @@ internal fun DayText(v: TodayView, style: TextStyle, modifier: Modifier) {
         Text(text, style = st, color = LocalSkin.current.soft, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
+/** The first line of Today, the same in every design: the place, the day by both calendars, and the switch. */
+@Composable
+internal fun DayLine(v: TodayView, modifier: Modifier = Modifier) = TopLine(modifier) {
+    CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides LocalSkin.current.ink) { BoxWithConstraints { Box(Modifier.widthIn(max = maxWidth * 0.44f)) { PlaceLine(v.s, v.onChange, plain = true) } } }
+    DayText(v, MaterialTheme.typography.bodyMedium.lifted(), Modifier.weight(1f).padding(start = 10.dp, end = 4.dp))
+}
+
+/** What lies behind the Earth: the dark, or a morning sky seen from very high up. */
+internal fun space(skin: Skin): Brush = if (skin.dark) Brush.verticalGradient(listOf(Color.Black, Color.Black)) else Brush.verticalGradient(0f to Color(0xFFCBDDF4), 0.30f to Color(0xFFDDE8F6), 0.7f to Color(0xFFEDF2F8), 1f to skin.base)
+
 /** The makruh time that is on now or comes next. */
 internal fun makruhNext(all: List<Moment>, minute: Int): AvoidTime = all.mapNotNull { it.makruh }.sortedBy { it.from }.let { z -> z.firstOrNull { it.to > minute } ?: z.first() }
 
 private val stars = java.util.Random(4).let { r -> List(170) { Triple(r.nextFloat(), r.nextFloat(), (0.10f / (1 - r.nextFloat() * 0.97f)).coerceAtMost(1f)) } }
 
 /** What is written on the Earth at one moment. */
+/** White words on land and sea stand on a dark mist in both themes. */
+private val onGround = androidx.compose.ui.graphics.Shadow(Color(0xE6050C1E), Offset(0f, 1f), 11f)
+
 private class Pill(val text: AnnotatedString, val colour: Color, val box: Rect)
 
 @Composable
@@ -145,7 +161,7 @@ internal fun EarthToday(v: TodayView) {
 
     BoxWithConstraints(Modifier.bleed().fillMaxWidth()) {
         val u = (maxWidth.value / 412f).coerceIn(0.84f, 1.2f); val wide = maxWidth; val big = (scale.coerceAtMost(1.18f))
-        val head = v.top + (170 * u).dp * (0.7f + 0.3f * big); val panel = 150.dp * big; val tall = maxOf(page.height, head + 170.dp + panel + page.bar); val foot = tall - page.bar + 4.dp - panel
+        val head = v.top + (178 * u).dp * (0.7f + 0.3f * big); val panel = 150.dp * big; val tall = maxOf(page.height, head + 170.dp + panel + page.bar); val foot = tall - page.bar + 4.dp - panel
         val w = with(density) { wide.roundToPx() }.coerceAtMost(1080); val px = w / wide.value
         // The ball begins under the counter, and the user's place stands in the open part above the panel.
         val r = 345f * u * px; val h = (tall.value * px).roundToInt(); val cy = head.value * px + r
@@ -159,7 +175,7 @@ internal fun EarthToday(v: TodayView) {
         val latest by rememberUpdatedState(Triple(lines, next, tick))
         LaunchedEffect(art != null) { if (art != null && v.animate) { run.animateTo(1f, tween(2600, easing = FastOutSlowInEasing)) } }
         LaunchedEffect(picture != null) { if (picture != null && v.animate) seen.animateTo(1f, tween(700)) }
-        LaunchedEffect(art, all) {
+        LaunchedEffect(art, all, skin.dark) {
             val a = art ?: return@LaunchedEffect
             // A slow phone is given fewer dots to draw while the Earth is turning.
             var coarse = 2
@@ -169,7 +185,7 @@ internal fun EarthToday(v: TodayView) {
                 val glows = latest.first.map { Glow(it, if (it.kind == coming) 1.0 else when (it.kind) { SunLine.Kind.ISHA -> 0.8; SunLine.Kind.NOON -> 0.25; else -> 0.5 }) }
                 val dark = ((-4 - sun.height(s.lat, s.lng)) / 14).coerceIn(0.0, 1.0)
                 val began = System.nanoTime()
-                picture = a.lit(sun, glows, bandsOf(all, latest.first, coming, s, today), 1.12 + 0.55 * dark, if (k < 1f) coarse else 1).asImageBitmap()
+                picture = a.lit(sun, glows, bandsOf(all, latest.first, coming, s, today), 1.12 + 0.55 * dark, if (k < 1f) coarse else 1, !skin.dark).asImageBitmap()
                 if (k < 1f && System.nanoTime() - began > 40_000_000L) coarse = 3
             }
         }
@@ -178,21 +194,23 @@ internal fun EarthToday(v: TodayView) {
         val you = eye.spot(s.lat, s.lng).let { Offset((it[0] / px).toFloat(), (it[1] / px).toFloat()) }
         val tag = type.titleMedium.copy(fontSize = (16 * u * big / scale).sp, lineHeight = (20 * u * big / scale).sp)
 
-        Box(Modifier.fillMaxWidth().height(tall).background(Color.Black)) {
+        Box(Modifier.fillMaxWidth().height(tall).background(space(skin))) {
             Canvas(
                 Modifier.matchParentSize().clickable(role = Role.Button, onClickLabel = "Open the sun and moon now", interactionSource = null, indication = null, onClick = v.onSky)
                     .semantics { contentDescription = "The Earth from space. The line of ${mark(lineOf(next) ?: SunLine.Kind.FAJR).label} is moving west towards you." },
             ) {
                 picture?.let { drawImage(it, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = seen.value, filterQuality = FilterQuality.Medium) }
-                stars.forEach { (x, y, a) ->
+                // Stars only at night, and none behind the words or the counter.
+                if (skin.dark) stars.forEach { (x, y, a) ->
                     val p = Offset(x * size.width, y * (head + 150.dp).toPx()); val c = Offset((eye.cx / px).toFloat().dp.toPx(), (eye.cy / px).toFloat().dp.toPx())
+                    if (p.y > (v.top - 4.dp).toPx() && (p.y < (v.top + 78.dp * u * big).toPx() || p.y < (head + 6.dp).toPx() && p.x < size.width * (if (short(v.left).length <= 5) 0.66f else 1f))) return@forEach
                     if ((p - c).getDistance() > (r / px + 5).dp.toPx()) drawCircle(Color.White.copy(alpha = a), (0.45f + 0.75f * a).dp.toPx(), p)
                 }
                 drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.6f to skin.base.copy(alpha = 0.80f), 1f to skin.base, startY = size.height - 210.dp.toPx(), endY = size.height))
                 // You, and the lines' names.
                 val me = Offset(you.x.dp.toPx(), you.y.dp.toPx()); val k = seen.value
-                drawCircle(Color.White.copy(alpha = 0.26f * k), 12.dp.toPx() * u, me); drawCircle(Color.White.copy(alpha = k), 7.dp.toPx() * u, me)
-                val name = measurer.measure("You", tag.copy(fontSize = tag.fontSize * 0.84f, color = Color.White.copy(alpha = k)).lifted()); drawText(name, topLeft = Offset(me.x - name.size.width / 2, me.y + 15.dp.toPx() * u))
+                drawCircle((if (skin.dark) Color.White else skin.ink).copy(alpha = 0.26f * k), 12.dp.toPx() * u, me); if (!skin.dark) drawCircle(skin.ink.copy(alpha = k), 9.dp.toPx() * u, me); drawCircle(Color.White.copy(alpha = k), (if (skin.dark) 7 else 6).dp.toPx() * u, me)
+                val name = measurer.measure("You", tag.copy(fontSize = tag.fontSize * 0.84f, color = Color.White.copy(alpha = k), shadow = onGround)); drawText(name, topLeft = Offset(me.x - name.size.width / 2, me.y + 15.dp.toPx() * u))
                 val taken = mutableListOf(Rect(me, 26.dp.toPx()), Rect(me.x - name.size.width / 2, me.y, me.x + name.size.width / 2, me.y + 40.dp.toPx() * u))
                 val zone = Rect(12.dp.toPx(), (head + 26.dp).toPx(), size.width - 12.dp.toPx(), foot.toPx() - 14.dp.toPx())
                 fun along(l: SunLine): List<Offset> = (-44..44).mapNotNull { d ->
@@ -203,11 +221,13 @@ internal fun EarthToday(v: TodayView) {
                 // A city where the coming time is now.
                 order.first().takeIf { it.kind == coming }?.let { l ->
                     known.mapNotNull { c -> val off = l.past(c.lat, c.lng, sun) ?: return@mapNotNull null; if (abs(off) > 0.8 || abs(c.lat - s.lat) + abs(c.lng - s.lng) < 3) null else eye.spot(c.lat, c.lng).takeIf { it[2] > 0.25 }?.let { Triple(c, Offset((it[0] / px).toFloat().dp.toPx(), (it[1] / px).toFloat().dp.toPx()), abs(off)) } }
-                        .filter { zone.contains(it.second) }.minByOrNull { it.third }?.let { (c, p, _) ->
-                            val small = tag.copy(fontSize = tag.fontSize * 0.82f, lineHeight = tag.lineHeight * 0.86f).lifted()
-                            val t = measurer.measure(buildAnnotatedString { withStyle(SpanStyle(color = Color.White)) { append(c.name) }; append("\n"); withStyle(SpanStyle(color = Color(0xFFFFD9A8), fontWeight = FontWeight.Medium)) { append(there(l.kind)) } }, small)
-                            val right = p.x + 14.dp.toPx() + t.size.width < zone.right; val x = if (right) p.x + 14.dp.toPx() else p.x - 14.dp.toPx() - t.size.width
-                            drawCircle(Brush.radialGradient(listOf(colour(next).copy(alpha = 0.9f * k), Color.Transparent), p, 13.dp.toPx()), 13.dp.toPx(), p); drawCircle(Color(0xFFFFE9CC).copy(alpha = k), 4.dp.toPx(), p)
+                        .filter { zone.contains(it.second) }.sortedBy { it.third }.firstNotNullOfOrNull { (c, p, _) ->
+                            val small = tag.copy(fontSize = tag.fontSize * 0.82f, lineHeight = tag.lineHeight * 0.86f, shadow = onGround)
+                            val t = measurer.measure(buildAnnotatedString { withStyle(SpanStyle(color = Color.White)) { append(c.name) }; append("\n"); withStyle(SpanStyle(color = if (skin.dark) Color(0xFFFFD9A8) else Color.White, fontWeight = FontWeight.Medium)) { append(there(l.kind)) } }, small)
+                            // To the right of its place or to the left, and never over anything already written.
+                            listOf(p.x + 14.dp.toPx(), p.x - 14.dp.toPx() - t.size.width).firstOrNull { x -> x >= zone.left && x + t.size.width <= zone.right && Rect(x - 8, p.y - t.size.height / 2, x + t.size.width + 8, p.y + t.size.height / 2).let { b -> taken.none { it.overlaps(b) } } }?.let { Triple(p, it, t) }
+                        }?.let { (p, x, t) ->
+                            drawCircle(Brush.radialGradient(listOf(colour(next, skin.dark).copy(alpha = 0.9f * k), Color.Transparent), p, 13.dp.toPx()), 13.dp.toPx(), p); drawCircle((if (skin.dark) Color(0xFFFFE9CC) else skin.accent).copy(alpha = k), 4.dp.toPx(), p)
                             drawText(t, topLeft = Offset(x, p.y - t.size.height / 2), alpha = k); taken += Rect(x - 8, p.y - t.size.height / 2, x + t.size.width + 8, p.y + t.size.height / 2)
                         }
                 }
@@ -216,26 +236,23 @@ internal fun EarthToday(v: TodayView) {
                 order.filter { it.kind == coming || it === gone || it === after }.forEach { l ->
                     val m = mark(l.kind); val path = along(l); if (path.size < 6) return@forEach
                     val time = l.at.atZone(s.zone).let { it.hour * 60 + it.minute }
-                    val t = measurer.measure(buildAnnotatedString { append(m.label); withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("  ${PrayerComputer.fmt(time, s.use24Hour).substringBefore(' ')}") } }, tag.copy(color = Color(0xFF0A0D16)))
+                    val t = measurer.measure(buildAnnotatedString { append(m.label); withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("  ${PrayerComputer.fmt(time, s.use24Hour).substringBefore(' ')}") } }, tag.copy(color = if (skin.dark) Color(0xFF0A0D16) else Color.White))
                     val hw = t.size.width / 2 + 11.dp.toPx(); val hh = t.size.height / 2 + 4.dp.toPx()
                     val want = zone.top + zone.height * if (l.kind == coming) 0.80f else if (l === gone) 0.38f else 0.27f
                     val box = path.filter { it.y - hh > zone.top && it.y + hh < zone.bottom && it.x > zone.left && it.x < zone.right }.sortedBy { abs(it.y - want) }.firstNotNullOfOrNull { p ->
                         val x = (if (l.kind == coming) p.x + hw - 14.dp.toPx() else if (l === gone) p.x + 12.dp.toPx() else p.x).coerceIn(zone.left + hw, zone.right - hw); if (abs(x - p.x) > hw * 0.95f) null else Rect(x - hw, p.y - hh, x + hw, p.y + hh).takeIf { b -> taken.none { it.inflate(6.dp.toPx()).overlaps(b) } }
                     } ?: return@forEach
                     taken += box
-                    drawRoundRect(Color.Black.copy(alpha = 0.28f * k), box.topLeft + Offset(0f, 2.dp.toPx()), Size(box.width, box.height + 1.dp.toPx()), CornerRadius(hh))
-                    drawRoundRect(colour(m).copy(alpha = k), box.topLeft, box.size, CornerRadius(hh)); drawText(t, topLeft = Offset(box.left + 11.dp.toPx(), box.top + 4.dp.toPx()), alpha = k)
+                    drawRoundRect(Color.Black.copy(alpha = (if (skin.dark) 0.28f else 0.14f) * k), box.topLeft + Offset(0f, 2.dp.toPx()), Size(box.width, box.height + 1.dp.toPx()), CornerRadius(hh))
+                    drawRoundRect(colour(m, skin.dark).copy(alpha = k), box.topLeft, box.size, CornerRadius(hh)); drawText(t, topLeft = Offset(box.left + 11.dp.toPx(), box.top + 4.dp.toPx()), alpha = k)
                 }
             }
             if (v.animate && picture != null) Pulse(Modifier.offset(x = you.x.dp - (33 * u).dp, y = you.y.dp - (33 * u).dp).size((66 * u).dp))
-            Column(Modifier.fillMaxWidth().padding(top = v.top + 4.dp, start = 20.dp, end = 20.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides skin.ink) { Box(Modifier.widthIn(max = wide * 0.46f)) { PlaceLine(s, v.onChange, plain = true) } }
-                    DayText(v, type.bodyMedium, Modifier.weight(1f).padding(start = 12.dp))
-                }
+            Column(Modifier.fillMaxWidth().padding(top = v.top, start = 20.dp, end = 16.dp)) {
+                DayLine(v)
                 Text(
                     v.label.substringAfter(". ").let { l -> if (lineOf(next) != null && !next.meal && "," !in l) l.removeSuffix(" in") + " reaches you in" else if (next == Mark.TAHAJJUD) "Tahajjud begins in" else l },
-                    Modifier.padding(top = (8 * u).dp), style = type.titleLarge.copy(fontSize = (19 * u * big / scale).sp, fontWeight = FontWeight.Medium).lifted(), color = colour(next), maxLines = 1,
+                    Modifier.padding(top = (2 * u).dp), style = type.titleLarge.copy(fontSize = (19 * u * big / scale).sp, fontWeight = FontWeight.Medium).lifted(), color = colour(next, skin.dark), maxLines = 1,
                 )
                 val left = short(v.left); val size = (if (left.length <= 5) 92f else if (left.length == 7) 82f else 72f) * u / scale
                 Figures(left, figures(size).copy(shadow = null), Modifier.offset(x = (-5).dp, y = (-4 * u).dp))
@@ -260,27 +277,27 @@ internal fun bandsOf(all: List<Moment>, lines: List<SunLine>, coming: SunLine.Ki
 /** A ring that goes out from where you are, a few times and then no more, so that a phone left open on this page rests. */
 @Composable
 internal fun Pulse(modifier: Modifier) {
-    val out = remember { Animatable(0f) }
+    val out = remember { Animatable(0f) }; val ink = LocalSkin.current.let { if (it.dark) Color.White else it.ink }
     LaunchedEffect(Unit) { repeat(9) { out.snapTo(0f); out.animateTo(1f, tween(2600, easing = LinearEasing)) } }
     // Only this layer is moved and faded from frame to frame; nothing is drawn again.
-    Canvas(modifier.graphicsLayer { val p = out.value; scaleX = 0.22f + 0.78f * p; scaleY = scaleX; alpha = 0.42f * (1 - p) }) { drawCircle(Color.White) }
+    Canvas(modifier.graphicsLayer { val p = out.value; scaleX = 0.22f + 0.78f * p; scaleY = scaleX; alpha = 0.42f * (1 - p) }) { drawCircle(ink) }
 }
 
-/** All nine times and the makruh one, small, on dark glass. */
+/** All nine times and the makruh one, small, on glass. */
 @Composable
 private fun EarthTimes(v: TodayView, all: List<Moment>, next: Mark, minute: Int, modifier: Modifier, f: Float) {
-    val skin = LocalSkin.current; val s = v.s; val z = makruhNext(all, minute); val red = Color(0xFFFF9C86); val shape = RoundedCornerShape(24.dp)
+    val skin = LocalSkin.current; val s = v.s; val z = makruhNext(all, minute); val red = skin.redSheet; val shape = RoundedCornerShape(24.dp)
     fun style(size: Float, weight: FontWeight) = TextStyle(fontSize = (size * f).sp, lineHeight = (size * 1.22f * f).sp, fontWeight = weight)
     val face = MaterialTheme.typography.bodyMedium
-    Column(modifier.fillMaxWidth().clip(shape).background(skin.glass).border(1.dp, skin.rim, shape).padding(horizontal = 6.dp, vertical = 7.dp)) {
+    Column(modifier.fillMaxWidth().clip(shape).background(skin.glass).border(1.dp, skin.rim, shape).padding(start = 6.dp, end = 6.dp, top = 11.dp, bottom = 6.dp)) {
         listOf(all.take(5), all.drop(5)).forEach { row ->
             Row(Modifier.fillMaxWidth().weight(1f)) {
                 row.forEach { m ->
-                    val on = m.mark == next; val ink = if (on) colour(next) else skin.ink; val rings = Moments.rings(m.mark, s)
+                    val on = m.mark == next; val ink = if (on) colour(next, skin.dark) else skin.ink; val rings = Moments.rings(m.mark, s)
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button, onClickLabel = "Open ${m.mark.label}") { v.onOpen(m.mark, v.now.toLocalDate()) }, horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(if (m.mark == Mark.SEHRI) "Sehri" else m.mark.label, style = face.merge(style(12f, FontWeight.Medium)), color = if (on) ink else skin.soft, maxLines = 1, softWrap = false)
                         Text(PrayerComputer.fmt(m.minute, s.use24Hour).substringBefore(' '), style = face.merge(style(18f, if (on) FontWeight.Bold else FontWeight.Medium)).copy(letterSpacing = (-0.4).sp), color = ink, maxLines = 1, softWrap = false)
-                        if (rings != null) PlainBell(rings, m.mark.label, ink, 16.dp, Modifier.fillMaxWidth().weight(1f)) { v.onChange(Moments.ring(m.mark, !rings, s)) }
+                        if (rings != null) PlainBell(rings, m.mark.label, ink, 16.dp, Modifier.fillMaxWidth().weight(1f), Alignment.TopCenter) { v.onChange(Moments.ring(m.mark, !rings, s)) }
                     }
                 }
                 if (row.size == 4) Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -296,8 +313,8 @@ private fun EarthTimes(v: TodayView, all: List<Moment>, next: Mark, minute: Int,
 
 /** A bell drawn in a line: struck through and faint when it will not ring. */
 @Composable
-internal fun PlainBell(on: Boolean, name: String, ink: Color, size: Dp, modifier: Modifier = Modifier, onClick: () -> Unit) = Box(
+internal fun PlainBell(on: Boolean, name: String, ink: Color, size: Dp, modifier: Modifier = Modifier, align: Alignment = Alignment.Center, onClick: () -> Unit) = Box(
     modifier.clickable(role = Role.Switch, onClickLabel = if (on) "Turn off the alert for $name" else "Turn on the alert for $name", onClick = onClick)
         .semantics { contentDescription = "Alert for $name, ${if (on) "on" else "off"}" },
-    contentAlignment = Alignment.Center,
-) { Icon(if (on) Icons.Outlined.Notifications else Icons.Outlined.NotificationsOff, null, Modifier.size(size), tint = ink.copy(alpha = if (on) 0.95f else 0.45f)) }
+    contentAlignment = align,
+) { Icon(if (on) Icons.Outlined.Notifications else Icons.Outlined.NotificationsOff, null, Modifier.padding(top = if (align == Alignment.TopCenter) 3.dp else 0.dp).size(size), tint = ink.copy(alpha = if (on) 0.95f else 0.45f)) }

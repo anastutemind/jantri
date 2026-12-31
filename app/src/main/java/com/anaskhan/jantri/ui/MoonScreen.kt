@@ -173,26 +173,27 @@ fun MoonScreen(
         val texture by produceState<Bitmap?>(null) {
             value = withContext(Dispatchers.IO) { MoonRender.moonTexture(context.resources) }
         }
-        val disc by produceState<Bitmap?>(null, texture, evening) {
+        val skin = LocalSkin.current; val pale = !skin.dark
+        val disc by produceState<Bitmap?>(null, texture, evening, pale) {
             val t = texture; val e = evening
             if (t != null && e != null) value = withContext(Dispatchers.Default) {
-                MoonRender.disc(t, 560, e.skyElongation, e.northAngle, e.limbAngle)
+                MoonRender.disc(t, 560, e.skyElongation, e.northAngle, e.limbAngle, day = pale)
             }
         }
 
-        val duskDisc by produceState<Bitmap?>(null, texture, evening) {
+        val duskDisc by produceState<Bitmap?>(null, texture, evening, pale) {
             val t = texture; val e = evening
             if (t != null && e != null) value = withContext(Dispatchers.Default) {
-                MoonRender.disc(t, 200, e.skyElongation, e.northAngle, e.limbAngle, twilight = true)
+                MoonRender.disc(t, 260, e.skyElongation, e.northAngle, e.limbAngle, twilight = !pale, day = pale)
             }
         }
         val all = remember(list) { list.sortedBy { it.year * 100 + it.month } }
         val at = all.indexOfFirst { it.year == month.year && it.month == month.month }
         MoonHero(
-            settings, month, evening, evenings, here, picked, duskDisc, top, { picked = it },
+            settings, month, today, evening, evenings, here, picked, duskDisc, top, { picked = it },
             onBefore = all.getOrNull(at - 1)?.let { { chosen = "${it.year}-${it.month}" } }, onAfter = all.getOrNull(at + 1)?.let { { chosen = "${it.year}-${it.month}" } },
         )
-        Choice(listOf("Seen from Earth", "From your place", "Dates"), part, Modifier.fillMaxWidth().padding(vertical = 6.dp)) { part = it }
+        Choice(listOf("World map", "Your place", "Dates"), part, Modifier.fillMaxWidth().padding(vertical = 6.dp)) { part = it }
         if (part == 0) Panel(inside = 0.dp) {
             MonthHero(month, today, disc)
             MapCard(context, settings, month, evenings, here, picked, { MonthSteps(settings, month, today) }) { picked = it }
@@ -219,41 +220,36 @@ fun MoonScreen(
 /** The western sky on the evening that decides the month: when to look, which way, and how high. */
 @Composable
 private fun MoonHero(
-    s: Settings, m: IslamicMonth, e: Crescent.Evening?, evenings: List<LocalDate>, here: List<Crescent.Evening>, picked: Int, disc: Bitmap?, top: androidx.compose.ui.unit.Dp,
+    s: Settings, m: IslamicMonth, today: LocalDate, e: Crescent.Evening?, evenings: List<LocalDate>, here: List<Crescent.Evening>, picked: Int, disc: Bitmap?, top: androidx.compose.ui.unit.Dp,
     onPick: (Int) -> Unit, onBefore: (() -> Unit)?, onAfter: (() -> Unit)?,
 ) {
-    val skin = LocalSkin.current; val type = MaterialTheme.typography; val sky = skin.sky; val image = remember(disc) { disc?.asImageBitmap() }
+    val skin = LocalSkin.current; val type = MaterialTheme.typography; val earth = skin.design == Design.ZAMEEN; val image = remember(disc) { disc?.asImageBitmap() }
     val clear = e != null && e.sunset != null && !e.moonSetsFirst && !e.conjunctionAfterSunset && e.moonAltitude > 0
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.bleed().fillMaxWidth()) {
-        val u = (maxWidth / 412f).coerceAtMost(1.35.dp); val foot = u * 512 + top * 0.6f
+        val u = (maxWidth / 412f).coerceAtMost(1.35.dp); val page = page(); val lines = 56.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
+        // The evening, its times and the three views fill the page to the tabs; what is under them begins below.
+        val foot = maxOf(u * 512 + top * 0.6f, page.height - page.bar - lines - 40.dp)
         Box(Modifier.fillMaxWidth().height(foot)) {
-            // The picture ends in the dark of the ground, which the page takes over.
-            if (skin.design == Design.TASBIH) { Picture(R.drawable.tasbih_cloth, Modifier.fillMaxSize()); Amulet(if (clear) image else null, 0.632f, Modifier.fillMaxSize()) }
-            else Picture(if (skin.design == Design.ZAMEEN) R.drawable.zameen_dusk else if (sky) R.drawable.aasman_dusk else R.drawable.bagh_dusk, Modifier.fillMaxSize(), ContentScale.Crop, lift(if (sky) 0.26f else 0.18f))
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = if (skin.design == Design.TASBIH) 0f else 0.18f), 0.4f to Color.Transparent, 0.9f to Color.Transparent, 1f to if (skin.design == Design.TASBIH) Color.Transparent else skin.base)))
-            // The branch on the left hangs lower, clear of the words.
-            if (!sky) listOf(true, false).forEach { left ->
-                Picture(
-                    R.drawable.bagh_dusk_flowers,
-                    Modifier.fillMaxWidth().height(foot).offset(x = if (left) u * -14 else 0.dp, y = if (left) u * 62 else 0.dp)
-                        .drawWithContent { clipRect(left = if (left) 0f else size.width / 2, right = if (left) size.width / 2 else size.width) { this@drawWithContent.drawContent() } },
-                    ContentScale.Crop, lift(0.18f),
-                )
+            // The picture ends in the colour of the page, which goes on under it.
+            when (skin.design) {
+                Design.TASBIH -> { Backdrop(); Amulet(if (clear) image else null, 0.60f, Modifier.fillMaxSize()) }
+                Design.ZAMEEN -> {
+                    Picture(if (skin.dark) R.drawable.zameen_dusk else R.drawable.zameen_dusk_light, Modifier.fillMaxSize(), ContentScale.Crop, lift(0.26f))
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to skin.veil(0.18f), 0.4f to Color.Transparent, 0.9f to Color.Transparent, 1f to skin.base)))
+                }
+                else -> Niche(if (clear) image else null, 0.60f, Modifier.fillMaxSize())
             }
             if (clear && image != null) {
                 // Five to fifteen degrees is where a new crescent stands; the picture keeps to that part of the sky.
-                val up = ((e!!.moonAltitude - 3) / 14).coerceIn(0.0, 1.0).toFloat(); val y = foot * (0.735f - 0.17f * up)
-                val beads = skin.design == Design.TASBIH; val x = if (beads) u * 250 else if (sky) u * 238 else u * 190; val size = 58.dp
-                if (!beads) Image(image, "The moon as it will look", Modifier.offset(x = x - size / 2, y = y - size / 2).size(size))
-                Text(
-                    fists(e.moonAltitude), Modifier.offset(x = x + 40.dp, y = if (beads) foot * 0.632f - 18.dp else y - 26.dp).width(118.dp),
-                    style = type.labelMedium.lifted(), color = skin.ink,
-                )
+                val up = ((e!!.moonAltitude - 3) / 14).coerceIn(0.0, 1.0).toFloat(); val y = foot * (0.665f - 0.16f * up)
+                val x = if (earth) u * 214 else u * (if (skin.design == Design.SAAYA) 292 else 266); val size = 88.dp
+                if (earth) { Image(image, "The moon as it will look", Modifier.offset(x = x - size / 2, y = y - size / 2).size(size)) }
+                if (earth) Text(fists(e.moonAltitude), Modifier.offset(x = x + 54.dp, y = y - 26.dp).width((412 * u.value - x.value - 54 - 12).coerceIn(80f, 118f).dp), style = type.labelMedium.lifted(), color = skin.ink)
+                else Text(fists(e.moonAltitude), Modifier.offset(y = foot * 0.60f + (if (skin.design == Design.SAAYA) 126.dp else 94.dp)).fillMaxWidth(), style = type.labelMedium.lifted(), color = skin.ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
-            Column(Modifier.fillMaxWidth().padding(top = top + 6.dp, start = 22.dp, end = 12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.fillMaxWidth().padding(top = top, start = 22.dp, end = 16.dp)) {
+                TopLine {
                     Text("${m.name} moon", Modifier.weight(1f), style = type.titleMedium.lifted(), color = skin.ink)
-                    ThemeButton()
                     if (onBefore != null) GlassButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Month before", onClick = onBefore)
                     if (onAfter != null) GlassButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Month after", onClick = onAfter)
                 }
@@ -269,13 +265,18 @@ private fun MoonHero(
                             Crescent.Zone.C -> "Only a telescope could find it"; else -> "It is too close to the sun, even for a telescope"
                         }, Modifier.padding(top = 6.dp, end = 12.dp),
                     )
+                    val h = m.headline; val away = ChronoUnit.DAYS.between(today, h.date)
+                    Text(
+                        "${h.title}: ${h.date.format(pattern("EEEE d MMMM"))}, " + when { away > 1 -> "in $away days"; away == 1L -> "tomorrow"; away == 0L -> "today"; else -> "${-away} days ago" },
+                        Modifier.padding(top = 10.dp, end = 12.dp), style = type.titleMedium.lifted(), color = skin.accent,
+                    )
                 }
             }
             Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 evenings.forEachIndexed { i, d ->
                     val on = i == picked; val z = here.getOrNull(i)?.zone; val shape = RoundedCornerShape(20.dp)
                     Column(
-                        Modifier.weight(1f).clip(shape).background(if (on) skin.on else if (skin.design == Design.TASBIH) Color(0xE607291F) else Color(0xD9141A26)).border(1.dp, if (on) Color.Transparent else skin.rim, shape)
+                        Modifier.weight(1f).clip(shape).background(if (on) skin.on else skin.sheet.copy(alpha = 0.92f)).border(1.dp, if (on) Color.Transparent else skin.rim, shape)
                             .clickable(role = Role.Tab) { onPick(i) }.semantics { selected = on }.padding(horizontal = 11.dp, vertical = 10.dp),
                     ) {
                         Text(d.format(shortDay), style = type.titleSmall, color = if (on) skin.onInk else skin.ink, maxLines = 1)

@@ -84,31 +84,27 @@ fun AlarmScreen(kind: String, settings: Settings, at: LocalDateTime? = null, onS
     LaunchedEffect(at) { while (at == null) { delay(1000); now = LocalDateTime.now(settings.zone) } }
     val minute = now.hour * 60 + now.minute; val mark = markOf(kind); val moving = at == null
     val words = remember(kind, minute) { AlarmWords.of(kind, now, settings) }
-    val skin = LocalSkin.current; val type = MaterialTheme.typography; val sky = skin.sky
-    val open = remember { Animatable(if (moving) 0.55f else 1f) }
-    LaunchedEffect(Unit) { open.animateTo(1f, tween(1900, easing = FastOutSlowInEasing)) }
+    val skin = LocalSkin.current; val type = MaterialTheme.typography
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF050B08))) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(skin.base)) {
         val flat = maxWidth > maxHeight
-        if (skin.design == Design.ZAMEEN) EarthAt(mark, now.toLocalDate(), settings, you = maxHeight * 0.52f, across = 860.dp, moving = moving, fade = maxHeight * 0.92f, east = 3.0, side = false)
-        else if (skin.design == Design.TASBIH) { Backdrop(0); if (!flat) OneStone(mark, maxWidth * 0.62f, Modifier.align(Alignment.Center).offset(y = 34.dp).size(maxWidth, maxWidth), moving, 2.2f) }
-        else if (sky) when (mark) {
-            Mark.MAGHRIB, Mark.IFTAR -> Picture(R.drawable.aasman_alarm, Modifier.fillMaxSize(), ContentScale.Crop, Alignment.Center)
-            Mark.SEHRI, Mark.FAJR, Mark.ISHA -> Picture(R.drawable.aasman_dusk, Modifier.fillMaxSize(), ContentScale.Crop, Alignment.Center)
-            else -> SkyBehind(mark)
-        } else {
-            Backdrop(0)
-            if (!flat) Bloom(mark.flower, Modifier.align(Alignment.Center).offset(y = 6.dp).size(maxWidth * 0.98f).scale(open.value), moving)
+        when (skin.design) {
+            Design.ZAMEEN -> EarthAt(mark, now.toLocalDate(), settings, you = maxHeight * 0.52f, across = 860.dp, moving = moving, fade = maxHeight * 0.92f, east = 3.0, side = false)
+            Design.TASBIH -> { Backdrop(); if (!flat) OneStone(mark, maxWidth * 0.62f, Modifier.align(Alignment.Center).offset(y = 34.dp).size(maxWidth, maxWidth), moving, 2.2f) }
+            Design.ZEENA -> if (flat) Backdrop() else OneStep(Modifier.fillMaxSize(), mark, moving, ringing = true)
+            Design.SAAYA -> { Backdrop(); if (!flat) SmallDial(minute, Moments.of(now.toLocalDate(), settings), mark, Modifier.align(Alignment.Center).offset(y = 26.dp).size(minOf(maxWidth * 0.94f, maxHeight * 0.42f)), moving) }
+            Design.SAAHUL -> { Backdrop(); if (!flat) OneWeight(mark, minOf(maxWidth * 0.42f, maxHeight * 0.20f), Modifier.align(Alignment.TopCenter).offset(y = maxHeight * 0.30f).size(maxWidth, maxHeight * 0.38f), moving, ringing = true, rail = true) }
         }
         // Keeps the words readable over a noon sky as well as a night one.
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to skin.base.copy(alpha = if (skin.design == Design.TASBIH) 0.97f else 0.40f), (if (skin.design == Design.TASBIH) 0.27f else 0.10f) to skin.base.copy(alpha = if (skin.design == Design.TASBIH) 0.90f else 0.32f), (if (skin.design == Design.TASBIH) 0.37f else 0.42f) to Color.Transparent, 0.62f to Color.Transparent, 0.86f to skin.base.copy(alpha = 0.85f), 1f to skin.base.copy(alpha = 0.95f))))
+        val cloth = skin.design == Design.TASBIH
+        if (cloth || skin.design == Design.ZAMEEN) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to skin.base.copy(alpha = if (cloth) 0.97f else 0.40f), (if (cloth) 0.27f else 0.10f) to skin.base.copy(alpha = if (cloth) 0.90f else 0.32f), (if (cloth) 0.37f else 0.42f) to skin.base.copy(alpha = 0f), 0.62f to skin.base.copy(alpha = 0f), 0.86f to skin.base.copy(alpha = 0.85f), 1f to skin.base.copy(alpha = 0.95f))))
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).heightIn(min = maxHeight - 72.dp).padding(horizontal = 20.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("${HijriCalendar.label(HijriCalendar.dayAt(now, settings), settings)}, ${settings.placeName.substringBefore(',')}", Modifier.padding(top = 10.dp), style = type.titleMedium.lifted(), color = skin.ink, textAlign = TextAlign.Center)
-                Text(words?.title.orEmpty(), Modifier.padding(top = 4.dp), style = type.displayMedium.lifted(), color = if (sky) skin.ink else Color(0xFFFFC2B4), textAlign = TextAlign.Center)
+                Text(words?.title.orEmpty(), Modifier.padding(top = 4.dp), style = type.displayMedium.lifted(), color = skin.ink, textAlign = TextAlign.Center)
                 Figures(PrayerComputer.fmt(minute, settings.use24Hour).substringBefore(' '), figures(if (flat) 64f else 104f))
             }
             Column(Modifier.widthIn(max = 480.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -130,14 +126,14 @@ private fun SlideToStop(mark: Mark, moving: Boolean, onStop: () -> Unit) {
     val skin = LocalSkin.current; val scope = rememberCoroutineScope(); val x = remember { Animatable(0f) }
     val beat by if (moving) rememberInfiniteTransition(label = "ring").animateFloat(0f, 1f, infiniteRepeatable(tween(1000), RepeatMode.Reverse), label = "beat") else remember { mutableStateOf(0f) }
     BoxWithConstraints(
-        Modifier.fillMaxWidth().height(84.dp).background(if (skin.design == Design.TASBIH) Color(0xE60B3A2D) else if (skin.sky) Color(0xE6262A33) else Color(0xE60F322F), CircleShape).border(1.5.dp, skin.rim, CircleShape)
+        Modifier.fillMaxWidth().height(84.dp).background(skin.field.copy(alpha = 0.94f), CircleShape).border(1.5.dp, skin.rim, CircleShape)
             .clearAndSetSemantics { contentDescription = "Stop"; role = Role.Button; onClick("Stop") { onStop(); true } },
     ) {
         val far = constraints.maxWidth - with(androidx.compose.ui.platform.LocalDensity.current) { 84.dp.toPx() }
         Text("Slide to stop", Modifier.align(Alignment.Center).padding(start = 48.dp), style = MaterialTheme.typography.titleLarge, color = skin.ink.copy(alpha = (1f - x.value / far * 1.6f).coerceIn(0f, 1f)))
         Box(
             Modifier.offset { IntOffset((x.value + if (x.value == 0f) beat * 9.dp.toPx() else 0f).roundToInt(), 0) }.padding(7.dp).size(70.dp)
-                .then(if (skin.design == Design.TASBIH) Modifier else Modifier.background(if (skin.sky) Color(0xFFFFC45C) else Color(0xFFFF6A4A), CircleShape))
+                .then(if (skin.design == Design.TASBIH || skin.design == Design.ZEENA) Modifier else Modifier.background(skin.key, CircleShape))
                 .pointerInput(far) {
                     detectHorizontalDragGestures(
                         onDragEnd = { scope.launch { if (x.value > far * 0.72f) { x.animateTo(far, tween(120)); onStop() } else x.animateTo(0f, tween(260)) } },
@@ -146,9 +142,10 @@ private fun SlideToStop(mark: Mark, moving: Boolean, onStop: () -> Unit) {
                 },
             contentAlignment = Alignment.Center,
         ) {
-            // The stone itself is what is slid along.
+            // The stone or the ball itself is what is slid along.
             if (skin.design == Design.TASBIH) Picture(stones[mark.ordinal], Modifier.wrapContentSize(unbounded = true).size(100.dp).graphicsLayer { rotationZ = 90f }, ContentScale.Fit, Alignment.Center)
-            else Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(34.dp), tint = Color(0xFF2A1000))
+            else if (skin.design == Design.ZEENA) Picture(if (skin.dark) R.drawable.zeena_ball else R.drawable.zeena_ball_light, Modifier.size(66.dp), ContentScale.Fit, Alignment.Center)
+            else Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(34.dp), tint = skin.onKey)
         }
     }
 }

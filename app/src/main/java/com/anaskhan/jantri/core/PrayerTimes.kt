@@ -90,17 +90,16 @@ data class Settings(
 
 /** The ways the whole app can look. */
 enum class Design(val label: String, val title: String, val about: String) {
-    AASMAN("Aasman", "Aasman, the sky", "The whole day as one sky, with the sun moving down past each time."),
     ZAMEEN("Zameen", "Zameen, the Earth", "The Earth from space, with each prayer sweeping over it towards you."),
     TASBIH("Tasbih", "Tasbih, the beads", "A stone for each time. Its bead comes down the string when the time comes."),
-    BAGH("Bagh", "Bagh, the garden", "A flower for each prayer. It opens when its time comes."),
+    ZEENA("Zeena", "Zeena, the stairs", "Each time is a step. The ball rolls along the one you are on and drops when the next begins."),
+    SAAYA("Saaya", "Saaya, the shadow", "A pin on a stone dial. Its shadow goes round once a day and points to the time now."),
+    SAAHUL("Saahul", "Saahul, the weights", "A clay weight on a string for each time. It comes down as its time gets closer and stands on the shelf when the time is here."),
     ;
 
     companion object {
-        /** The ones on offer. The first two designs are no longer among them. */
-        val offered = listOf(ZAMEEN, TASBIH)
-        /** What a phone gets for the design it had: whoever had chosen the garden gets the beads, everyone else the Earth. */
-        fun kept(name: String?): Design = offered.firstOrNull { it.name == name } ?: if (name == BAGH.name) TASBIH else ZAMEEN
+        /** What a phone gets for the design it had. Of the two that are gone, the garden gives way to the beads and the sky to the Earth. */
+        fun kept(name: String?): Design = entries.firstOrNull { it.name == name } ?: if (name == "BAGH") TASBIH else ZAMEEN
     }
 }
 

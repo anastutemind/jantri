@@ -125,7 +125,7 @@ internal fun BeadsToday(v: TodayView) {
     val target = lay(day, next)
 
     BoxWithConstraints(Modifier.bleed().fillMaxWidth()) {
-        val u = (maxWidth.value / 412f).coerceIn(0.84f, 1.25f); val side = maxWidth * 0.31f; val top = v.top + 57.dp * u.coerceAtMost(1f)
+        val u = (maxWidth.value / 412f).coerceIn(0.84f, 1.25f); val top = v.top + 74.dp * u.coerceAtMost(1f)
         val room = (page.height - page.bar - top).value - 34f
         // Stones, rows and gaps shrink together on a short phone and spread on a tall one.
         val k = (room / STRING).coerceIn(0.74f * (0.4f + 0.6f * scale), 1.18f * u); val z = minOf(u, k * 1.04f)
@@ -145,9 +145,9 @@ internal fun BeadsToday(v: TodayView) {
         val parts = v.left.split(":").map { it.toIntOrNull() ?: 0 }; val togo = parts[0] * 60 + parts[1] + if (parts[2] > 0) 1 else 0; val seeds = ((togo + 9) / 10).coerceIn(0, 5)
 
         Box(Modifier.fillMaxWidth().height(tall).clipToBounds().background(skin.base)) {
-            Picture(R.drawable.tasbih_cloth, Modifier.matchParentSize())
+            Picture(if (skin.dark) R.drawable.tasbih_cloth else R.drawable.tasbih_cloth_light, Modifier.matchParentSize())
             Canvas(Modifier.matchParentSize()) {
-                val dp = density; val wide = u * dp
+                val dp = density; val wide = u * dp; val dusk = if (skin.dark) 0.92f else 0.55f
                 fun x(py: Float) = curve(py / dp / k.coerceAtLeast(0.01f)) * wide
                 fun turn(py: Float) = Math.toDegrees(-atan(((x(py + 4 * dp) - x(py - 4 * dp)) / (8 * dp)).toDouble())).toFloat()
                 fun put(im: ImageBitmap?, py: Float, side: Float, high: Float = side, drop: Float = 0f, alpha: Float = 1f) {
@@ -155,7 +155,7 @@ internal fun BeadsToday(v: TodayView) {
                     rotate(turn(py), c) { drawImage(im, dstOffset = IntOffset((c.x - side / 2).roundToInt(), (c.y + drop - high / 2).roundToInt()), dstSize = IntSize(side.roundToInt(), high.roundToInt()), alpha = alpha, filterQuality = FilterQuality.Medium) }
                 }
                 /** A shadow keeps its direction whichever way the string turns. */
-                fun shade(im: ImageBitmap?, py: Float, side: Float, high: Float = side, drop: Float = 0f) { im ?: return; drawImage(im, dstOffset = IntOffset((x(py) - side / 2).roundToInt(), (py + drop - high / 2).roundToInt()), dstSize = IntSize(side.roundToInt(), high.roundToInt()), alpha = 0.92f, filterQuality = FilterQuality.Medium) }
+                fun shade(im: ImageBitmap?, py: Float, side: Float, high: Float = side, drop: Float = 0f) { im ?: return; drawImage(im, dstOffset = IntOffset((x(py) - side / 2).roundToInt(), (py + drop - high / 2).roundToInt()), dstSize = IntSize(side.roundToInt(), high.roundToInt()), alpha = dusk, filterQuality = FilterQuality.Medium) }
                 val unit = 100 * z * dp
                 class Thing(val kind: Int, val at: Float, val r: Float, val i: Int = 0)
                 val things = mutableListOf<Thing>()
@@ -179,7 +179,7 @@ internal fun BeadsToday(v: TodayView) {
                 while (c < end) {
                     // Edge to edge, to the pixel: a shadow laid twice would show as a line.
                     val a0 = c.roundToInt(); val a1 = (c + twist).roundToInt(); val side = 0.983f * unit
-                    sprites.shades[3]?.let { drawImage(it, dstOffset = IntOffset((x(c + twist / 2) - side / 2).roundToInt(), a0), dstSize = IntSize(side.roundToInt(), a1 - a0), alpha = 0.92f, filterQuality = FilterQuality.Low) }; c += twist
+                    sprites.shades[3]?.let { drawImage(it, dstOffset = IntOffset((x(c + twist / 2) - side / 2).roundToInt(), a0), dstSize = IntSize(side.roundToInt(), a1 - a0), alpha = dusk, filterQuality = FilterQuality.Low) }; c += twist
                 }
                 shade(sprites.shades[4], end, 3.2f * unit, drop = 0.8f * unit)
                 things.forEach { t -> when (t.kind) { 0 -> shade(sprites.shades[0], t.at, t.r * 9.565f); 1 -> shade(sprites.shades[1], t.at, 1.4f * unit); else -> shade(sprites.shades[2], t.at, 1.8f * unit) } }
@@ -190,19 +190,16 @@ internal fun BeadsToday(v: TodayView) {
                 drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.55f to skin.base.copy(alpha = 0.92f), 1f to skin.base, startY = size.height - page.bar.toPx() - 44.dp.toPx(), endY = size.height))
             }
             val pad = (134 * u).dp;  val fit = scale.coerceAtMost(1.22f) / scale
-            Row(Modifier.fillMaxWidth().padding(top = (v.top - 1.dp).coerceAtLeast(0.dp), start = pad, end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                CompositionLocalProvider(LocalContentColor provides skin.soft) { Box(Modifier.widthIn(max = side)) { PlaceLine(s, v.onChange, plain = true) } }
-                DayText(v, type.bodyMedium, Modifier.weight(1f).padding(start = 10.dp))
-            }
+            DayLine(v, Modifier.padding(top = v.top, start = pad, end = 16.dp))
             spots.forEach { q ->
                 val r = (SMALL + (LARGE - SMALL) * q.large) * z
                 // Passing under the place and the date, a line fades out.
-                val seen = ((y(q.at) - v.top - 26.dp) / 18.dp).coerceIn(0f, 1f); if (seen == 0f || y(q.at) > tall) return@forEach
+                val seen = ((y(q.at) - v.top - 42.dp) / 18.dp).coerceIn(0f, 1f); if (seen == 0f || y(q.at) > tall) return@forEach
                 BeadRow(q.b, q.large, v, y(q.at), pad, z * fit, 40.dp * z, Modifier.alpha(seen))
                 q.b.m.makruh?.let { m ->
                     val live = q.b.date == today && m.holds(minute); val at = y(q.at) + (r + 10.5f * z).dp; val tall2 = 22.dp * z
                     Row(Modifier.fillMaxWidth().alpha(seen).offset(y = at - tall2 / 2).height(tall2).padding(start = pad, end = 20.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-                        val st = type.bodyMedium.copy(fontSize = (14 * z * fit).sp, lineHeight = (18 * z * fit).sp, fontWeight = FontWeight.Bold); val red = if (live) Color(0xFFFFA489) else Color(0xFFE6B791)
+                        val st = type.bodyMedium.copy(fontSize = (14 * z * fit).sp, lineHeight = (18 * z * fit).sp, fontWeight = FontWeight.Bold); val red = if (live) skin.redSheet else skin.red
                         Text(if (live) "Makruh now" else "Makruh", style = st, color = red, maxLines = 1, softWrap = false)
                         Spacer(Modifier.weight(1f).padding(horizontal = 8.dp).height(2.dp).drawBehind { drawLine(red.copy(alpha = 0.45f), Offset(0f, size.height / 2), Offset(size.width, size.height / 2), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))) })
                         Text(Moments.span(m, s), style = st, color = red, maxLines = 1, softWrap = false)

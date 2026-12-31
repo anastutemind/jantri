@@ -196,7 +196,7 @@ internal fun LiveSky(
             // The sky goes on up behind the switches and the status bar.
             Box(Modifier.fillMaxWidth().drawBehind {
                 drawRect(if (fromSpace) scene.top else lightAt(ready?.sunAt(shown)?.altitude ?: -18.0, if (scene.dark) lights else paleLights).top)
-            }.padding(start = 20.dp, end = 8.dp, top = top)) { bar() }
+            }.padding(start = 16.dp, end = 16.dp, top = top)) { bar() }
             Box(Modifier.fillMaxWidth().height(SCENE).clipToBounds()) {
                 val gestures = Modifier.matchParentSize().semantics { contentDescription = spoken }.pointerInput(ready, fromSpace) {
                     if (ready == null) return@pointerInput

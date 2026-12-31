@@ -3,6 +3,7 @@ package com.anaskhan.jantri.ui
 import android.content.Context
 import android.media.MediaPlayer
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,7 +63,7 @@ internal fun isDark() = LocalScene.current.dark
 private fun ink(rule: TajweedRule, dark: Boolean): Color = when (rule) {
     TajweedRule.GHUNNAH -> if (dark) Color(0xFFFF9B6A) else Color(0xFFC2410C)
     TajweedRule.IKHFA -> if (dark) Color(0xFF6FD08C) else Color(0xFF15803D)
-    TajweedRule.IDGHAM -> if (dark) Color(0xFFC9A0FF) else Color(0xFF7E22CE)
+    TajweedRule.IDGHAM -> if (dark) Color(0xFFE8C86E) else Color(0xFF855600)
     TajweedRule.IQLAB -> if (dark) Color(0xFF5CCFE0) else Color(0xFF0E7490)
     TajweedRule.QALQALAH -> if (dark) Color(0xFF7DB2FF) else Color(0xFF1D4ED8)
     TajweedRule.MADD -> if (dark) Color(0xFFFF8FA8) else Color(0xFFBE123C)
@@ -70,7 +71,7 @@ private fun ink(rule: TajweedRule, dark: Boolean): Color = when (rule) {
 
 /** Vowelled Arabic in Indo-Pak lettering, with the reading rules in colour. */
 @Composable
-internal fun ArabicText(text: String, modifier: Modifier = Modifier) {
+internal fun ArabicText(text: String, modifier: Modifier = Modifier, centre: Boolean = false) {
     val dark = isDark()
     val spans = remember(text) { Tajweed.spans(text) }
     var laid by remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -87,9 +88,9 @@ internal fun ArabicText(text: String, modifier: Modifier = Modifier) {
             }
             drawContext.canvas.restore()
         },
-        color = MaterialTheme.colorScheme.onSurface, onTextLayout = { laid = it },
+        color = androidx.compose.material3.LocalContentColor.current, onTextLayout = { laid = it },
         style = TextStyle(
-            fontFamily = IndoPak, fontSize = 30.sp, lineHeight = 60.sp, textAlign = TextAlign.Start, textDirection = TextDirection.Rtl,
+            fontFamily = IndoPak, fontSize = if (centre) 31.sp else 30.sp, lineHeight = 60.sp, textAlign = if (centre) TextAlign.Center else TextAlign.Start, textDirection = TextDirection.Rtl,
             // Letters may stand between pixels, so none is nudged off its neighbour.
             textMotion = TextMotion.Animated,
         ),
@@ -184,5 +185,23 @@ internal fun SourceLine(source: String, grade: Grade) {
         )
         Spacer(Modifier.width(8.dp))
         Text(source, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** A dua by itself on the page, large and in the middle, the way a card in a frame would hold it. */
+@Composable
+internal fun OpenDua(d: Dua, speaker: Speaker) {
+    val skin = LocalSkin.current; val type = MaterialTheme.typography; val mid = androidx.compose.ui.text.style.TextAlign.Center; val on = speaker.speaking == d.id
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(d.title, style = type.headlineSmall.lifted(), color = skin.ink, textAlign = mid)
+        Text(d.whenToSay, Modifier.padding(top = 2.dp), style = type.bodyMedium.lifted(), color = skin.soft, textAlign = mid)
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides skin.ink) { ArabicText(d.arabic, Modifier.padding(top = 14.dp), centre = true) }
+        if (d.recitation != null) Box(
+            Modifier.padding(top = 8.dp, bottom = 12.dp).size(60.dp).clip(androidx.compose.foundation.shape.CircleShape).background(skin.key).clickable(role = androidx.compose.ui.semantics.Role.Button) { speaker.toggle(d) }, contentAlignment = Alignment.Center,
+        ) { Icon(if (on) Icons.Filled.Stop else Icons.Filled.PlayArrow, if (on) "Stop" else "Hear ${d.title}", Modifier.size(32.dp), tint = skin.onKey) } else Spacer(Modifier.height(14.dp))
+        Text(d.transliteration, style = type.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium).lifted(), color = skin.accent, textAlign = mid)
+        Text(d.translation, Modifier.padding(top = 8.dp), style = type.bodyLarge.lifted(), color = skin.ink, textAlign = mid)
+        Text("${d.source}, ${d.grade.label}", Modifier.padding(top = 10.dp), style = type.labelLarge.lifted(), color = skin.soft, textAlign = mid)
+        d.note?.let { Text(it, Modifier.padding(top = 6.dp), style = type.bodyMedium.lifted(), color = skin.soft, textAlign = mid) }
     }
 }

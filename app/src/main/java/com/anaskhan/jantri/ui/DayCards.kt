@@ -165,7 +165,7 @@ internal fun AvoidCard(s: Settings, t: DayTimes, minute: Int) {
                 }
             }
         }
-        TextButton(onClick = { open = !open }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text(if (open) "Hide details" else "Details and sources") }
+        Link(if (open) "Hide details" else "Details and sources") { open = !open }
         AnimatedVisibility(open) {
             Column {
                 SourceLine("Sahih Muslim 831", Grade.SAHIH)
@@ -250,7 +250,7 @@ internal fun LightCard(s: Settings, t: DayTimes, minute: Int) {
                 onDragEnd = { moving = false }, onDragCancel = { moving = false },
             ) { change, dx -> change.consume(); picked = ((picked ?: live.toFloat()) + dx / wide * 1440f).coerceIn(0f, 1439f) }
         }
-        Box(Modifier.fillMaxWidth().padding(top = 4.dp).aspectRatio(SkyRender.SHAPE).clip(RoundedCornerShape(12.dp)).background(Color(0xFF0B1326)).then(drag)) {
+        Box(Modifier.fillMaxWidth().padding(top = 4.dp).aspectRatio(SkyRender.SHAPE).clip(RoundedCornerShape(12.dp)).background(scheme.surfaceVariant).then(drag)) {
             photo?.let { Image(it, "The view outside at ${fmt(shown)}", Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.Medium) }
             Box(Modifier.fillMaxWidth().height(96.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.46f), Color.Transparent))))
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -263,11 +263,11 @@ internal fun LightCard(s: Settings, t: DayTimes, minute: Int) {
         }
         LightStrip(sky, shown, gold, Modifier.padding(top = 12.dp).then(drag).pointerInput(Unit) { detectTapGestures { p -> look((p.x / size.width * 1440).toInt().coerceIn(0, 1439)) } })
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { if (playing != null) stop() else play() }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text(if (playing != null) "Pause" else "Play the day") }
+            Link(if (playing != null) "Pause" else "Play the day") { if (playing != null) stop() else play() }
             Spacer(Modifier.weight(1f))
-            if (picked != null) TextButton(onClick = { look(null) }) { Text("Back to now") }
+            if (picked != null) Link("Back to now") { look(null) }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Lights("Dawn", dawn.map { (m, g) -> Triple(if (g === daylight) "Sunrise" else g.name, g.colour, m) }, ::fmt, ::look, Modifier.weight(1f))
             Lights("Dusk", dusk.map { (m, g) -> Triple(if (g === civil) "Sunset" else if (g === nautical) "Civil ends" else if (g === astro) "Nautical ends" else "Full night", g.colour, m) }, ::fmt, ::look, Modifier.weight(1f))
         }

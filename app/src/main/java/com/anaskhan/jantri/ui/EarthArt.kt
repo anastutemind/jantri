@@ -104,11 +104,11 @@ internal class EarthArt private constructor(private val w: Int, private val h: I
 
     private fun byte(v: Double) = (v.coerceIn(0.0, 1.0) * 255 + 0.5).toInt()
 
-    /** The Earth under this sun. */
-    suspend fun lit(sun: Overhead, glows: List<Glow>, bands: List<Band>, open: Double, step: Int = 1): Bitmap {
+    /** The Earth under this sun. [pale] is the light theme's: its night side is a blue dusk, its lines are ink and the space around it is left open. */
+    suspend fun lit(sun: Overhead, glows: List<Glow>, bands: List<Band>, open: Double, step: Int = 1, pale: Boolean = false): Bitmap {
         val ow = w / step; val oh = h / step; val out = IntArray(ow * oh)
         val s = EarthEye.ball(sun.lat, sun.lng); val c = eye.cam; val f = eye.out; val r = eye.right; val u = eye.up; val far = EarthEye.FAR
-        val tone = tones(open); val on = glows.filter { it.power > 0 }; val east = doubleArrayOf(-s[1], s[0]); val el = sqrt(s[0] * s[0] + s[1] * s[1])
+        val tone = if (pale) PALE else tones(open); val on = glows.filter { it.power > 0 }; val east = doubleArrayOf(-s[1], s[0]); val el = sqrt(s[0] * s[0] + s[1] * s[1])
         rows(oh) { oy ->
             val y = oy * step + step / 2
             for (ox in 0 until ow) {
@@ -121,7 +121,8 @@ internal class EarthArt private constructor(private val w: Int, private val h: I
                 if (q < 0) {
                     // Past the edge: only the air, bright where the sun reaches it.
                     val near = sqrt(max(far * far - b * b, 0.0)); val up = near - 1
-                    if (up > 0.5) { out[oy * ow + ox] = BLACK; continue }
+                    if (up > 0.5) { out[oy * ow + ox] = if (pale) 0 else BLACK; continue }
+                    if (pale) { out[oy * ow + ox] = (byte(exp(-up / 0.010) * 0.55 + exp(-up / 0.045) * 0.40) shl 24) or 0xFFFFFF; continue }
                     val side = ((c[0] - b * rx) * s[0] + (c[1] - b * ry) * s[1] + (c[2] - b * rz) * s[2]) / near
                     val lit = 1 / (1 + exp(-(side + 0.06) * 16)); val thin = exp(-up / 0.012)
                     val a = exp(-up / 0.0085) * 0.95 + exp(-up / 0.03) * 0.20 + exp(-up / 0.11) * 0.035; val warm = exp(-((side + 0.02) / 0.13).pow(2))
@@ -144,6 +145,17 @@ internal class EarthArt private constructor(private val w: Int, private val h: I
                         val hx = s[0] - rx; val hy = s[1] - ry; val hz = s[2] - rz; val nh = (px * hx + py * hy + pz * hz) / sqrt(hx * hx + hy * hy + hz * hz)
                         if (nh > 0.95) { val sp = (nh.pow(90) * 0.16 + nh.pow(700) * 0.35) * wa * (1 - ck) / (1 + exp(-(nds - 0.02) * 60)); cr += sp * tr * 1.3; cg += sp * tg * 1.1; cb += sp * tb * 0.9 }
                     }
+                    if (pale) {
+                        // The whole ball in clear daylight, its hills lit from one side, and over the part where the sun has set one clean blue shade.
+                        val hill = ((m shr 16 and 255) / 255.0 - 0.502) * -0.7 - ((m shr 8 and 255) / 255.0 - 0.502) * 0.7
+                        val day = edge(nds, -0.075, 0.045); val sun0 = (1.06 - hill * 4.6).coerceIn(0.35, 1.9) * (1 - cs * 0.55) * (0.90 + 0.22 * max(nds, 0.0))
+                        val ur = day + (1 - day) * 0.30; val ug = day + (1 - day) * 0.42; val ub = day + (1 - day) * 0.72; val lift = 0.012
+                        cr = ROOT[e shr 20 and 1023] * 1.62 * sun0 + lift; cg = ROOT[e shr 10 and 1023] * 1.66 * sun0 + lift * 1.6; cb = ROOT[e and 1023] * 1.80 * sun0 + lift * 2.6
+                        val cloud = min(1.0, ck * 1.02)
+                        cr = (cr * (1 - cloud) + cloud * 1.10) * ur; cg = (cg * (1 - cloud) + cloud * 1.12) * ug; cb = (cb * (1 - cloud) + cloud * 1.16) * ub
+                        val air = 0.015 + 0.62 * RIM[((1 - mu).coerceIn(0.0, 1.0) * 1023).toInt()]
+                        cr = cr * (1 - air) + air * 0.62 * (0.7 + 0.3 * day); cg = cg * (1 - air) + air * 0.80 * (0.78 + 0.22 * day); cb = cb * (1 - air) + air * 1.05 * (0.9 + 0.1 * day)
+                    } else {
                     val cd = CLOUD[k]; val clear = 1 - ck * 0.92
                     cr = cr * clear + ck * cd * tr * 1.02; cg = cg * clear + ck * cd * tg; cb = cb * clear + ck * cd * (tb * 0.9 + 0.1 * tg)
                     val nn = NIGHT[k]
@@ -154,6 +166,7 @@ internal class EarthArt private constructor(private val w: Int, private val h: I
                     }
                     val air = (0.045 + 0.95 * RIM[((1 - mu).coerceIn(0.0, 1.0) * 1023).toInt()]) * AIR[k]; val wm = WARM[k]; val dim = 1 - air * 0.45
                     cr = cr * dim + air * (0.10 + 0.75 * wm) * 0.95; cg = cg * dim + air * (0.27 + 0.12 * wm) * 0.95; cb = cb * dim + air * (0.66 - 0.25 * wm) * 0.95
+                    }
                     // The lines of prayer: heights of the sun, on its evening side or its morning side.
                     val alt = HEIGHT[k] + (HEIGHT[min(k + 1, LAST)] - HEIGHT[k]) * ((nds + 1) * HALF - k); val side = (px * east[0] + py * east[1]) / el
                     var lat = 99.0
@@ -166,8 +179,11 @@ internal class EarthArt private constructor(private val w: Int, private val h: I
                         }
                         val a = abs(off); if (a > 34) continue
                         if (lat == 99.0) lat = Math.toDegrees(asin(pz.coerceIn(-1.0, 1.0)))
-                        val v = SHINE[(a * 120).toInt()] * on[j].power * edge(mu, 0.02, 0.34) * fade(lat); val tint = tint(l.kind)
-                        cr += v * tint[0]; cg += v * tint[1]; cb += v * tint[2]
+                        val v = SHINE[(a * 120).toInt()] * on[j].power * edge(mu, 0.02, 0.34) * fade(lat); if (pale) {
+                            // A clean stroke of ink between two pale edges, so it reads on sand, forest and sea alike.
+                            val near = (0.45 + 0.55 * on[j].power) * edge(mu, 0.02, 0.34) * fade(lat); val q = a / 0.55; val halo = min(0.72, exp(-(q / 1.05).pow(2)) * 1.1 * near); val a1 = min(1.0, exp(-(q / 0.46).pow(4)) * 1.7 * near); val ink = inks(l.kind)
+                            cr = (cr * (1 - halo) + halo * 1.0) * (1 - a1) + a1 * ink[0]; cg = (cg * (1 - halo) + halo * 1.0) * (1 - a1) + a1 * ink[1]; cb = (cb * (1 - halo) + halo * 0.98) * (1 - a1) + a1 * ink[2]
+                        } else { val tint = tint(l.kind); cr += v * tint[0]; cg += v * tint[1]; cb += v * tint[2] }
                     }
                     for (j in bands.indices) {
                         val d = bands[j]
@@ -177,7 +193,9 @@ internal class EarthArt private constructor(private val w: Int, private val h: I
                         val inside = min(place - d.from, d.to - place) / 0.2; if (inside <= 0) continue
                         if (lat == 99.0) lat = Math.toDegrees(asin(pz.coerceIn(-1.0, 1.0)))
                         val stripe = 1 / (1 + exp(-9 * sin((lat + Math.toDegrees(atan2(py, px))) * Math.PI / 0.62)))
-                        val a = 0.85 * min(1.0, inside) * (0.10 + 0.34 * stripe) * edge(mu, 0.10, 0.48) * fade(lat); val keep = 1 - min(1.0, a * 2.7)
+                        val a = 0.85 * min(1.0, inside) * (0.10 + 0.34 * stripe) * edge(mu, 0.10, 0.48) * fade(lat)
+                        if (pale) { val veil = 0.34 * min(1.0, inside) * edge(mu, 0.10, 0.48) * fade(lat); cr = cr * (1 - veil) + veil * 1.0; cg = cg * (1 - veil) + veil * 0.86; cb = cb * (1 - veil) + veil * 0.78; val a1 = min(1.0, 0.85 * min(1.0, inside) * stripe * 1.25 * edge(mu, 0.10, 0.48) * fade(lat)); cr = cr * (1 - a1) + a1 * 0.50; cg = cg * (1 - a1) + a1 * 0.055; cb = cb * (1 - a1) + a1 * 0.015; continue }
+                        val keep = 1 - min(1.0, a * 2.7)
                         cr = cr * keep + a * 0.66; cg = cg * keep + a * 0.105; cb = cb * keep + a * 0.03
                     }
                 }
@@ -262,12 +280,18 @@ internal class EarthArt private constructor(private val w: Int, private val h: I
             SunLine.Kind.ASR to doubleArrayOf(1.55, 0.95, 0.30), SunLine.Kind.SUNSET to doubleArrayOf(1.9, 0.62, 0.22), SunLine.Kind.ISHA to doubleArrayOf(0.35, 1.05, 1.15),
         )
         private fun tint(k: SunLine.Kind) = TINTS.getValue(k)
+        private val INKS = mapOf(
+            SunLine.Kind.FAJR to doubleArrayOf(0.04, 0.10, 0.52), SunLine.Kind.SUNRISE to doubleArrayOf(0.62, 0.13, 0.05), SunLine.Kind.NOON to doubleArrayOf(0.45, 0.21, 0.01),
+            SunLine.Kind.ASR to doubleArrayOf(0.48, 0.17, 0.01), SunLine.Kind.SUNSET to doubleArrayOf(0.66, 0.085, 0.01), SunLine.Kind.ISHA to doubleArrayOf(0.005, 0.17, 0.25),
+        )
+        private fun inks(k: SunLine.Kind) = INKS.getValue(k)
+        private val PALE = DoubleArray(4096) { val x = (it / 4095.0).pow(2) * 8; (1 - exp(-x * 1.75)).pow(1 / 2.2) * 255 * 1.03 + 0.5 }
 
         /** How many pictures have been drawn, for the tests. */
         @Volatile internal var drawn = 0
 
         /** The last grounds laid, kept so that coming back to a page costs nothing. */
-        private val kept = object : LinkedHashMap<String, EarthArt>(4, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, EarthArt>) = size > 2 }
+        private val kept = object : LinkedHashMap<String, EarthArt>(4, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, EarthArt>) = size > 3 }
         private val laying = Mutex()
         suspend fun of(res: Resources, w: Int, h: Int, eye: EarthEye): EarthArt {
             val key = "$w $h ${eye.lat} ${eye.lng} ${eye.cy} ${eye.r}"
