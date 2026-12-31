@@ -70,6 +70,26 @@ private val GardenLight = lightColorScheme(
     outline = Color(0xFFB8AB9A), outlineVariant = Color(0xFFE6D9CA), error = Color(0xFFB3352B),
 )
 
+private val EarthDark = SkyDark.copy(
+    primary = Color(0xFFFFB45E), onPrimary = Color(0xFF1A0E04), primaryContainer = Color(0xFF1B2437), onPrimaryContainer = Color(0xFFEAF0FC),
+    secondaryContainer = Color(0xFF1C2639), onSecondaryContainer = Color(0xFFEAF0FC), background = Color(0xFF02050D), surface = Color(0xFF0B1120),
+    surfaceVariant = Color(0xFF1A2336), onSurfaceVariant = Color(0xFFC9D2E3), surfaceContainer = Color(0xFF0E1526), surfaceContainerHigh = Color(0xFF121A2C),
+    surfaceContainerHighest = Color(0xFF1A2336), surfaceContainerLow = Color(0xFF0C1322), outline = Color(0xFF61708D), outlineVariant = Color(0xFF27324A),
+)
+private val BeadsLight = GardenLight.copy(
+    primary = Color(0xFF8A3A17), onPrimary = Color.White, primaryContainer = Color(0xFFDDEBE2), onPrimaryContainer = Color(0xFF0B3A2D),
+    secondary = Color(0xFF0F5A47), secondaryContainer = Color(0xFFDDEBE2), onSecondaryContainer = Color(0xFF0B3A2D),
+    surface = Color(0xFFFBF5E9), background = Color(0xFFFBF5E9), surfaceVariant = Color(0xFFEDE5D3), surfaceContainer = Color(0xFFFBF5E9), surfaceContainerHigh = Color(0xFFFBF5E9),
+    surfaceContainerHighest = Color(0xFFEDE5D3), surfaceContainerLow = Color(0xFFFBF5E9), outline = Color(0xFFA9A08C), outlineVariant = Color(0xFFDDD4C0),
+)
+private val BeadsDark = GardenDark.copy(
+    primary = Color(0xFFFFB07A), onPrimary = Color(0xFF2A1206), primaryContainer = Color(0xFF12463A), onPrimaryContainer = Color(0xFFF6EEDC),
+    secondary = Color(0xFFE9C27A), secondaryContainer = Color(0xFF14493C), onSecondaryContainer = Color(0xFFF6EEDC), background = Color(0xFF03170F), onBackground = Color(0xFFF6EEDC),
+    surface = Color(0xFF07291F), onSurface = Color(0xFFF6EEDC), surfaceVariant = Color(0xFF123F33), onSurfaceVariant = Color(0xFFCFE0D3),
+    surfaceContainer = Color(0xFF093026), surfaceContainerHigh = Color(0xFF0C382C), surfaceContainerHighest = Color(0xFF123F33), surfaceContainerLow = Color(0xFF082C22),
+    outline = Color(0xFF6D9384), outlineVariant = Color(0xFF1F5244),
+)
+
 /** Colours for the pictures of the sky, which follow the theme like everything else. */
 class Scene(
     val dark: Boolean, val top: Color, val mid: Color, val low: Color, val card: Color, val chip: Color, val chipOn: Color,
@@ -104,20 +124,37 @@ class Skin(
     val glass: Color, val rim: Color, val on: Color, val onInk: Color, val bell: Color, val bellInk: Color,
     val makruhFrom: Color, val makruhTo: Color,
     val light: FontWeight, val heavy: FontWeight,
-)
+    /** The dark that a page runs out into at its foot. */
+    val base: Color,
+) {
+    /** Whether the pages this design has not drawn for itself yet use the sky's pictures. */
+    val sky: Boolean get() = design != Design.BAGH
+    /** The tabs stand straight on the picture, with no glass or bed under them. */
+    val bare: Boolean get() = design == Design.ZAMEEN || design == Design.TASBIH
+}
 
 private val SkySkin = Skin(
     Design.AASMAN, Color.White, Color(0xD9FFFFFF), Color(0xFFFFD98C), Color(0xFFFFD98C),
     Color(0x8C0A0E22), Color(0x24FFFFFF), Color.White, Color(0xFF0B1440), Color.White, Color(0xFF0B1440),
-    Color(0xFF942612), Color(0xFF7A1C0E), FontWeight.Light, FontWeight.Bold,
+    Color(0xFF942612), Color(0xFF7A1C0E), FontWeight.Light, FontWeight.Bold, Color(0xFF04081C),
 )
 private val GardenSkin = Skin(
     Design.BAGH, Color(0xFFF6F1E4), Color(0xFFDCE6DC), Color(0xFFFFB3A6), Color(0xFFFFD45A),
     Color(0xA612221A), Color(0x26FFFFFF), Color(0xFFFFB6CF), Color(0xFF2A0E18), Color(0xFFFFD45A), Color(0xFF2A1E00),
-    Color(0xFFA5471A), Color(0xFF823410), FontWeight.Normal, FontWeight.SemiBold,
+    Color(0xFFA5471A), Color(0xFF823410), FontWeight.Normal, FontWeight.SemiBold, Color(0xFF050B08),
+)
+private val EarthSkin = Skin(
+    Design.ZAMEEN, Color.White, Color(0xFFC9D2E3), Color(0xFFFFB45E), Color(0xFFFFD98C),
+    Color(0xCC090E1A), Color(0x21FFFFFF), Color(0xFFFFB45E), Color(0xFF1A0E04), Color.White, Color(0xFF0A0D16),
+    Color(0xFFA5301A), Color(0xFF842211), FontWeight.Light, FontWeight.Bold, Color(0xFF02050D),
+)
+private val BeadsSkin = Skin(
+    Design.TASBIH, Color(0xFFF6EEDC), Color(0xFFCFE0D3), Color(0xFFFFB07A), Color(0xFFE9C27A),
+    Color(0xB3062A20), Color(0x24F6EEDC), Color(0xFFFFB07A), Color(0xFF2A1206), Color(0xFFF6EEDC), Color(0xFF06281F),
+    Color(0xFF9A4A26), Color(0xFF7E3718), FontWeight.Light, FontWeight.Bold, Color(0xFF03170F),
 )
 
-val LocalSkin = staticCompositionLocalOf { SkySkin }
+val LocalSkin = staticCompositionLocalOf { EarthSkin }
 
 private val Hanken = FontFamily(
     Font(R.font.hanken_light, FontWeight.Light), Font(R.font.hanken_regular, FontWeight.Normal), Font(R.font.hanken_medium, FontWeight.Medium), Font(R.font.hanken_medium, FontWeight.SemiBold), Font(R.font.hanken_bold, FontWeight.Bold),
@@ -136,16 +173,29 @@ private fun letters(family: FontFamily, body: FontWeight, strong: FontWeight): T
         labelLarge = type(14.5, 19, strong), labelMedium = type(13.0, 17, FontWeight.Medium), labelSmall = type(12.0, 16, FontWeight.Medium),
     )
 }
+private val Space = FontFamily(
+    Font(R.font.space_light, FontWeight.Light), Font(R.font.space_medium, FontWeight.Normal), Font(R.font.space_medium, FontWeight.Medium), Font(R.font.space_bold, FontWeight.SemiBold), Font(R.font.space_bold, FontWeight.Bold),
+)
+/** Only the figures of the counter on the string of beads. */
+internal val Fraunces = FontFamily(Font(R.font.fraunces_figures, FontWeight.SemiBold))
+private val EarthType = letters(Space, FontWeight.Normal, FontWeight.Bold)
 private val SkyType = letters(Hanken, FontWeight.Normal, FontWeight.Bold)
 private val GardenType = letters(Laila, FontWeight.Medium, FontWeight.SemiBold)
 
 @Composable
-fun JantriTheme(dark: Boolean = isSystemInDarkTheme(), design: Design = Design.AASMAN, content: @Composable () -> Unit) {
-    val sky = design == Design.AASMAN
+fun JantriTheme(dark: Boolean = isSystemInDarkTheme(), design: Design = Design.ZAMEEN, content: @Composable () -> Unit) {
+    val sky = design == Design.AASMAN || design == Design.ZAMEEN
     CompositionLocalProvider(
         LocalScene provides if (sky) { if (dark) SkyDarkScene else SkyLightScene } else if (dark) GardenDarkScene else GardenLightScene,
-        LocalSkin provides if (sky) SkySkin else GardenSkin,
+        LocalSkin provides when (design) { Design.AASMAN -> SkySkin; Design.BAGH -> GardenSkin; Design.ZAMEEN -> EarthSkin; Design.TASBIH -> BeadsSkin },
     ) {
-        MaterialTheme(colorScheme = if (sky) { if (dark) SkyDark else SkyLight } else if (dark) GardenDark else GardenLight, typography = if (sky) SkyType else GardenType, content = content)
+        val colours = when (design) {
+            Design.AASMAN -> if (dark) SkyDark else SkyLight
+            Design.BAGH -> if (dark) GardenDark else GardenLight
+            Design.ZAMEEN -> if (dark) EarthDark else SkyLight
+            Design.TASBIH -> if (dark) BeadsDark else BeadsLight
+        }
+        val type = when (design) { Design.BAGH -> GardenType; Design.ZAMEEN -> EarthType; else -> SkyType }
+        MaterialTheme(colorScheme = colours, typography = type, content = content)
     }
 }

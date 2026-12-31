@@ -67,7 +67,7 @@ class HijriCalendarTest {
     @Test
     fun choicesSurviveBeingSaved() {
         val store = Store(RuntimeEnvironment.getApplication())
-        val x = s.copy(monthRule = MonthRule.OPTICAL, monthShifts = mapOf("1448-10" to -1), notifyOutsideRamadan = true, design = com.anaskhan.jantri.core.Design.BAGH)
+        val x = s.copy(monthRule = MonthRule.OPTICAL, monthShifts = mapOf("1448-10" to -1), notifyOutsideRamadan = true, design = com.anaskhan.jantri.core.Design.TASBIH)
         store.save(x)
         assertEquals(x, store.load())
     }
@@ -77,8 +77,14 @@ class HijriCalendarTest {
     fun settingsFromTheVersionBeforeTheDesignsAreKept() {
         val old = """{"placeName":"Panjim, Goa","lat":15.4989,"lng":73.8278,"elevationMetres":0,"zoneId":"Asia/Kolkata","methodId":"karachi","customFajrAngle":null,"customIshaAngle":null,"asr":"HANAFI","highLatitudeRule":"${s.highLatitudeRule.name}","adjFajr":3,"adjSunrise":0,"adjDhuhr":0,"adjAsr":0,"adjMaghrib":0,"adjIsha":-4,"sehriSafetyMin":5,"iftarSafetyMin":2,"ramadanStartOverride":null,"monthRule":"OPTICAL","monthShifts":{"1448-9":1},"notifySehriLeadMinutes":20,"notifySehriLeadEnabled":true,"notifySehriEndEnabled":true,"notifyIftarLeadMinutes":10,"notifyIftarLeadEnabled":true,"notifyIftarEnabled":true,"notifyAdhanEnabled":false,"notifyOutsideRamadan":true,"prayerAlerts":["FAJR","ASR"],"ringAsAlarm":true,"alarmSound":"","alarmSoundName":"","use24Hour":true,"fadePast":true,"sunMarginMin":20,"look":"LIGHT","skyFromGround":true,"placeAsked":true,"placeIsGuess":false}"""
         val store = Store(RuntimeEnvironment.getApplication()); val read = store.decode(org.json.JSONObject(old))
-        assertEquals(com.anaskhan.jantri.core.Design.AASMAN, read.design)
+        assertEquals(com.anaskhan.jantri.core.Design.ZAMEEN, read.design)
         val again = store.encode(read); val was = org.json.JSONObject(old)
         was.keys().forEach { assertEquals(it, was.get(it).toString(), again.get(it).toString()) }
+
+        // Version 3.0.0 wrote the same with a design of its own: that one is swapped, and nothing else.
+        for ((had, gets) in mapOf("AASMAN" to com.anaskhan.jantri.core.Design.ZAMEEN, "BAGH" to com.anaskhan.jantri.core.Design.TASBIH, "TASBIH" to com.anaskhan.jantri.core.Design.TASBIH)) {
+            val now = store.decode(org.json.JSONObject(old).put("design", had))
+            assertEquals(gets, now.design); assertEquals(read, now.copy(design = read.design))
+        }
     }
 }

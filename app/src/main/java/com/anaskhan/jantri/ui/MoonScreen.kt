@@ -1,5 +1,7 @@
 package com.anaskhan.jantri.ui
 
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.ui.graphics.graphicsLayer
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -220,14 +222,15 @@ private fun MoonHero(
     s: Settings, m: IslamicMonth, e: Crescent.Evening?, evenings: List<LocalDate>, here: List<Crescent.Evening>, picked: Int, disc: Bitmap?, top: androidx.compose.ui.unit.Dp,
     onPick: (Int) -> Unit, onBefore: (() -> Unit)?, onAfter: (() -> Unit)?,
 ) {
-    val skin = LocalSkin.current; val type = MaterialTheme.typography; val sky = skin.design == Design.AASMAN; val image = remember(disc) { disc?.asImageBitmap() }
+    val skin = LocalSkin.current; val type = MaterialTheme.typography; val sky = skin.sky; val image = remember(disc) { disc?.asImageBitmap() }
     val clear = e != null && e.sunset != null && !e.moonSetsFirst && !e.conjunctionAfterSunset && e.moonAltitude > 0
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.bleed().fillMaxWidth()) {
         val u = (maxWidth / 412f).coerceAtMost(1.35.dp); val foot = u * 512 + top * 0.6f
         Box(Modifier.fillMaxWidth().height(foot)) {
             // The picture ends in the dark of the ground, which the page takes over.
-            Picture(if (sky) R.drawable.aasman_dusk else R.drawable.bagh_dusk, Modifier.fillMaxSize(), ContentScale.Crop, lift(if (sky) 0.26f else 0.18f))
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.18f), 0.4f to Color.Transparent, 0.9f to Color.Transparent, 1f to Color(if (sky) 0xFF04081C else 0xFF050B08))))
+            if (skin.design == Design.TASBIH) { Picture(R.drawable.tasbih_cloth, Modifier.fillMaxSize()); Amulet(if (clear) image else null, 0.632f, Modifier.fillMaxSize()) }
+            else Picture(if (skin.design == Design.ZAMEEN) R.drawable.zameen_dusk else if (sky) R.drawable.aasman_dusk else R.drawable.bagh_dusk, Modifier.fillMaxSize(), ContentScale.Crop, lift(if (sky) 0.26f else 0.18f))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = if (skin.design == Design.TASBIH) 0f else 0.18f), 0.4f to Color.Transparent, 0.9f to Color.Transparent, 1f to if (skin.design == Design.TASBIH) Color.Transparent else skin.base)))
             // The branch on the left hangs lower, clear of the words.
             if (!sky) listOf(true, false).forEach { left ->
                 Picture(
@@ -240,10 +243,10 @@ private fun MoonHero(
             if (clear && image != null) {
                 // Five to fifteen degrees is where a new crescent stands; the picture keeps to that part of the sky.
                 val up = ((e!!.moonAltitude - 3) / 14).coerceIn(0.0, 1.0).toFloat(); val y = foot * (0.735f - 0.17f * up)
-                val x = if (sky) u * 238 else u * 190; val size = 58.dp
-                Image(image, "The moon as it will look", Modifier.offset(x = x - size / 2, y = y - size / 2).size(size))
+                val beads = skin.design == Design.TASBIH; val x = if (beads) u * 250 else if (sky) u * 238 else u * 190; val size = 58.dp
+                if (!beads) Image(image, "The moon as it will look", Modifier.offset(x = x - size / 2, y = y - size / 2).size(size))
                 Text(
-                    fists(e.moonAltitude), Modifier.offset(x = x + 40.dp, y = y - 26.dp).width(118.dp),
+                    fists(e.moonAltitude), Modifier.offset(x = x + 40.dp, y = if (beads) foot * 0.632f - 18.dp else y - 26.dp).width(118.dp),
                     style = type.labelMedium.lifted(), color = skin.ink,
                 )
             }
@@ -272,7 +275,7 @@ private fun MoonHero(
                 evenings.forEachIndexed { i, d ->
                     val on = i == picked; val z = here.getOrNull(i)?.zone; val shape = RoundedCornerShape(20.dp)
                     Column(
-                        Modifier.weight(1f).clip(shape).background(if (on) skin.on else Color(0xD9141A26)).border(1.dp, if (on) Color.Transparent else skin.rim, shape)
+                        Modifier.weight(1f).clip(shape).background(if (on) skin.on else if (skin.design == Design.TASBIH) Color(0xE607291F) else Color(0xD9141A26)).border(1.dp, if (on) Color.Transparent else skin.rim, shape)
                             .clickable(role = Role.Tab) { onPick(i) }.semantics { selected = on }.padding(horizontal = 11.dp, vertical = 10.dp),
                     ) {
                         Text(d.format(shortDay), style = type.titleSmall, color = if (on) skin.onInk else skin.ink, maxLines = 1)

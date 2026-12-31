@@ -71,7 +71,7 @@ data class Settings(
     /** How long after sunrise and before sunset prayer is held back. Sheets print 10 to 20. */
     val sunMarginMin: Int = 15,
     val look: Look = Look.SYSTEM,
-    val design: Design = Design.AASMAN,
+    val design: Design = Design.ZAMEEN,
     /** Today's panel shows the sky from the ground instead of the Earth from space. */
     val skyFromGround: Boolean = false,
     /** Whether the question about the place has been answered, or put aside. */
@@ -88,10 +88,20 @@ data class Settings(
     val zone: ZoneId get() = runCatching { ZoneId.of(zoneId) }.getOrDefault(ZoneId.of("Asia/Kolkata"))
 }
 
-/** The two ways the whole app can look: the day as one sky, or a garden with a flower for each prayer. */
+/** The ways the whole app can look. */
 enum class Design(val label: String, val title: String, val about: String) {
     AASMAN("Aasman", "Aasman, the sky", "The whole day as one sky, with the sun moving down past each time."),
+    ZAMEEN("Zameen", "Zameen, the Earth", "The Earth from space, with each prayer sweeping over it towards you."),
+    TASBIH("Tasbih", "Tasbih, the beads", "A stone for each time. Its bead comes down the string when the time comes."),
     BAGH("Bagh", "Bagh, the garden", "A flower for each prayer. It opens when its time comes."),
+    ;
+
+    companion object {
+        /** The ones on offer. The first two designs are no longer among them. */
+        val offered = listOf(ZAMEEN, TASBIH)
+        /** What a phone gets for the design it had: whoever had chosen the garden gets the beads, everyone else the Earth. */
+        fun kept(name: String?): Design = offered.firstOrNull { it.name == name } ?: if (name == BAGH.name) TASBIH else ZAMEEN
+    }
 }
 
 enum class Look(val label: String) { SYSTEM("Phone's setting"), LIGHT("Light"), DARK("Dark") }

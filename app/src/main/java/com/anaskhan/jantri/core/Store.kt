@@ -186,7 +186,7 @@ class Store(context: Context) {
             fadePast = flag("fadePast", d.fadePast),
             sunMarginMin = num("sunMarginMin", d.sunMarginMin),
             look = Look.entries.firstOrNull { it.name == str("look") } ?: d.look,
-            design = Design.entries.firstOrNull { it.name == str("design") } ?: d.design,
+            design = Design.kept(str("design")),
             skyFromGround = flag("skyFromGround", d.skyFromGround),
             // Anyone who had already moved away from the starting place chose theirs.
             placeAsked = flag("placeAsked", o.has("lat") && o.getDouble("lat") != d.lat),

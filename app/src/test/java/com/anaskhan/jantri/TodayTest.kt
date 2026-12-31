@@ -41,11 +41,13 @@ class TodayTest {
     private val s = Settings(placeName = "Panjim, Goa", lat = 15.4989, lng = 73.8278, skyFromGround = true, placeAsked = true, ramadanStartOverride = "2026-02-19")
     private lateinit var view: View
 
-    private fun show(dark: Boolean, design: Design = Design.AASMAN, content: @Composable () -> Unit) = rule.setContent {
+    private fun show(dark: Boolean, design: Design = Design.ZAMEEN, content: @Composable () -> Unit) = rule.setContent {
         view = LocalView.current
         Stage(dark, design) { content() }
     }
 
+    @Test fun `the Earth counts down to the closest time all day`() = countsDown(Design.ZAMEEN)
+    @Test fun `the beads count down to the closest time all day`() = countsDown(Design.TASBIH)
     @Test fun `the sky counts down to the closest time all day`() = countsDown(Design.AASMAN)
     @Test fun `the garden counts down to the closest time all day`() = countsDown(Design.BAGH)
 
@@ -55,8 +57,16 @@ class TodayTest {
         fun check(now: LocalDateTime, label: String, minute: Int, date: LocalDate = now.toLocalDate()) {
             at.value = now; rule.waitForIdle()
             val left = Duration.between(now, date.atStartOfDay().plusMinutes(minute.toLong())).seconds
-            rule.onNodeWithText(label).assertIsDisplayed()
-            rule.onNodeWithText("%d:%02d:%02d".format(left / 3600, left % 3600 / 60, left % 60)).assertIsDisplayed()
+            val words = when (design) {
+                // The Earth says which line is on its way, the beads which stone comes down.
+                Design.ZAMEEN -> when (label) { "Tahajjud in" -> "Tahajjud begins in"; "Sehri ends in" -> label; "Ramadan day 14. Iftar in" -> "Iftar in"; else -> label.removeSuffix(" in") + " reaches you in" }
+                Design.TASBIH -> "until this bead comes down"
+                else -> label
+            }
+            rule.onNodeWithText(words).assertIsDisplayed()
+            val long = "%d:%02d:%02d".format(left / 3600, left % 3600 / 60, left % 60)
+            val plain = "%d:%02d".format(left / 60, left % 60)
+            rule.onNodeWithText(if (design in Design.offered && left < 3600) plain else long).assertIsDisplayed()
         }
         val day = LocalDate.of(2026, 12, 30); val t = PrayerComputer.compute(day, s)
         check(day.atTime(0, 30), "Tahajjud in", PrayerComputer.tahajjud(day, s))
@@ -93,10 +103,32 @@ class TodayTest {
         }
     }
 
+    @Test fun makruhStandsOutOnTheEarth() = makruhIsRead(Design.ZAMEEN)
+    @Test fun makruhStandsOutOnTheBeads() = makruhIsRead(Design.TASBIH)
+
+    /** The Earth names the next makruh time, the beads all three, in letters that can be read on what is behind them. */
+    private fun makruhIsRead(design: Design) {
+        show(dark = true, design = design) { HomeScreen(s, {}, clock = { LocalDateTime.of(2026, 12, 30, 9, 8) }, ticking = false) }
+        val picture = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        repeat(20) { rule.waitForIdle(); view.draw(Canvas(picture)); Thread.sleep(50) }
+        val all = AvoidTimes.of(PrayerComputer.compute(LocalDate.of(2026, 12, 30), s), s)
+        val words = if (design == Design.TASBIH) all.map { Moments.span(it, s) } else all.first { it.to > 9 * 60 + 8 }.let { listOf("Makruh", "to " + PrayerComputer.fmt(it.to, false).substringBefore(' ')) }
+        for (w in words) {
+            val box = rule.onNodeWithText(w, useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val behind = picture.getPixel((box.left - 3).toInt(), box.center.y.toInt()) or (0xFF shl 24); var best = 0.0
+            for (x in box.left.toInt() until box.right.toInt()) for (y in box.top.toInt() until box.bottom.toInt()) best = maxOf(best, ColorUtils.calculateContrast(picture.getPixel(x, y) or (0xFF shl 24), behind))
+            println("makruh $design '$w' %.1f on %06X".format(best, behind and 0xFFFFFF))
+            assertTrue("$design: '$w' is hard to read, $best", best >= 4.5)
+        }
+    }
+
     /** A bell on Today is the same alert as the one in Settings. */
-    @Test fun aBellTurnsItsAlertOn() {
+    @Test fun aBellTurnsItsAlertOn() = aBell(Design.ZAMEEN)
+    @Test fun aBellBesideABeadTurnsItsAlertOn() = aBell(Design.TASBIH)
+
+    private fun aBell(design: Design) {
         val now = mutableStateOf(s.copy(prayerAlerts = emptySet()))
-        show(dark = true) { HomeScreen(now.value, {}, onChange = { now.value = it }, clock = { LocalDateTime.of(2026, 12, 30, 9, 8) }, ticking = false) }
+        show(dark = true, design = design) { HomeScreen(now.value, {}, onChange = { now.value = it }, clock = { LocalDateTime.of(2026, 12, 30, 9, 8) }, ticking = false) }
         rule.onNodeWithContentDescription("Alert for Asr, off").performClick(); rule.waitForIdle()
         assertTrue(now.value.prayerAlerts == setOf(PrayerAlert.ASR))
         rule.onNodeWithContentDescription("Alert for Asr, on").assertIsDisplayed()

@@ -1,6 +1,6 @@
 """Walks through the trial app on a virtual phone with real taps and swipes, and keeps pictures and films of it.
 
-    walk.py APK FOLDER aasman|bagh       one design, every page, dark and light
+    walk.py APK FOLDER zameen|tasbih     one design, every page, dark and light
     walk.py APK FOLDER update OLD_APK    puts the app over an older one and looks for lost settings
 
 It stops with an error if the app closes itself, if a page can be dragged sideways, or if a swipe leaves a page part way.
@@ -276,9 +276,17 @@ def update(old):
     for want in ("Panjim", "Alert for Asr, on", "Alert for Isha, on", "Alert for Dhuhr, off", "Alert for Sehri ends, on"):
         if not any(n.startswith(want) for n in seen):
             wrong.append(f"after the update '{want}' is not on Today: {seen[:30]}")
+    # The app writes its settings out when one changes; the switch for light and dark stands on Duas.
+    find_bar()
+    tab(3)
     press("Switch to dark theme")
     after = saved()
-    lost = {k: (v, after.get(k)) for k, v in before.items() if k != "look" and after.get(k) != v}
+    lost = {k: (v, after.get(k)) for k, v in before.items() if k not in ("look", "design") and after.get(k) != v}
+    offered = ("ZAMEEN", "TASBIH")
+    want = before.get("design") if before.get("design") in offered else "TASBIH" if before.get("design") == "BAGH" else "ZAMEEN"
+    print("design:", before.get("design"), "became", after.get("design"), flush=True)
+    if after.get("design") != want:
+        wrong.append(f"the design became {after.get('design')}, not {want}")
     print("settings kept:", len(before) - len(lost), "of", len(before), "; new:", sorted(set(after) - set(before)), flush=True)
     if lost:
         wrong.append(f"lost in the update: {lost}")
@@ -310,7 +318,7 @@ def tour():
     # Filming makes this phone slower still, and a tap can get lost.
     for _ in range(4):
         seen = [n for n, _ in words()]
-        if "Dhuhr" in seen:
+        if any(n.startswith("Dhuhr") for n in seen):
             break
         if "Back" in seen:
             press("Back")
@@ -322,10 +330,18 @@ def tour():
 
 
 def light(design):
-    tab(0, 3)
+    tab(3, 3)
     top()
     press("Switch to light theme")
     pages(design, "light")
+
+
+BAR = 0.94
+
+
+def find_bar():
+    global BAR
+    BAR = next(((b[1] + b[3]) / 2 / H for n, b in words() if n == "Settings"), 0.94)
 
 
 if PART == "update":
@@ -339,42 +355,41 @@ print(shell("wm density"))
 shot("0-first-open")
 shell("input keyevent 4")
 time.sleep(2)
-found = {n: b for n, b in words()}
-BAR = next(((b[1] + b[3]) / 2 / H for n, b in found.items() if n == "Settings"), 0.94)
+find_bar()
 
-if PART == "aasman":
-    pages("aasman", "dark")
-    duas("aasman")
-    film("film-aasman", tour)
+if PART == "zameen":
+    pages("zameen", "dark")
+    duas("zameen")
+    film("film-zameen", tour)
     tab(0)
     top()
     press("Asr")
-    shot("aasman-asr")
+    shot("zameen-asr")
     press("Back")
-    light("aasman")
+    light("zameen")
 
     # Past midnight, a small screen with large letters, and a phone on its side.
     shell("date 123100302026.00")
     launch()
-    shot("aasman-past-midnight")
+    shot("zameen-past-midnight")
     shell("date 123016522026.00")
     shell("wm size 720x1280; wm density 320; settings put system font_scale 1.3")
     W, H = 720, 1280
     launch()
-    shot("small-aasman")
+    shot("small-zameen")
     edges("small screen, large letters")
     shell("wm size reset; wm density reset; settings put system font_scale 1.0")
     W, H = map(int, re.findall(r"(\d+)x(\d+)", shell("wm size"))[-1])
     shell("settings put system accelerometer_rotation 0; settings put system user_rotation 1")
     time.sleep(4)
-    shot("side-aasman")
+    shot("side-zameen")
     alive("on its side")
 else:
     def switch():
         settings_page("Design")
         time.sleep(1)
         choose(True)
-        shot("switch-design-bagh")
+        shot("switch-design-tasbih")
         tab(0, 4)
         tab(1, 3)
         tab(2, 3)
@@ -382,26 +397,26 @@ else:
     film("film-switch", switch)
     alive("the switch")
     settings_page("Design")
-    if not any(n == "Bagh, the garden" and b[1] > H * 0.55 for n, b in words()):
+    if not any(n == "Tasbih, the beads" and b[1] > H * 0.55 for n, b in words()):
         wrong.append("the switch did not change the design")
     press("Back")
-    pages("bagh", "dark")
-    duas("bagh")
-    film("film-bagh", tour)
+    pages("tasbih", "dark")
+    duas("tasbih")
+    film("film-tasbih", tour)
     shell("date 123017432026.40")
     launch()
     film("film-maghrib", lambda: time.sleep(40))
-    shot("bagh-after-maghrib")
+    shot("tasbih-after-maghrib")
     shell("date 123016522026.00")
     settings_page("Print a jantri")
     time.sleep(4)
-    shot("bagh-print")
+    shot("tasbih-print")
     swipe(0.75, 0.35, 0.2, 0.35, 300, 4)
     if not any("1449" in n for n, _ in words()):
         wrong.append(f"a swipe did not turn the printed page: {[n for n, _ in words()][:12]}")
-    shot("bagh-print-next")
+    shot("tasbih-print-next")
     shell("input keyevent 4")
     time.sleep(1)
-    light("bagh")
+    light("tasbih")
 
 done()

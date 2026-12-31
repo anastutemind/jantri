@@ -44,9 +44,10 @@ fun DuasScreen(first: Int = 0) {
     Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth()) {
             if (skin.design == Design.BAGH) Bloom(Flower.LOTUS, Modifier.align(Alignment.TopEnd).offset(x = 44.dp, y = (-26).dp).size(214.dp))
+            if (skin.design == Design.TASBIH) Strand(listOf(Mark.FAJR, Mark.SEHRI), Modifier.align(Alignment.TopEnd).offset(x = (-44).dp, y = (-24).dp).size(width = 80.dp, height = 128.dp), tasselled = false)
             Column {
                 PageTitle("Duas")
-                Note("Only from the Quran and hadith graded sahih, each with its source.", Modifier.padding(start = 6.dp, end = if (skin.design == Design.BAGH) 150.dp else 6.dp))
+                Note("Only from the Quran and hadith graded sahih, each with its source.", Modifier.padding(start = 6.dp, end = if (skin.design == Design.BAGH) 150.dp else if (skin.design == Design.TASBIH) 118.dp else 6.dp))
                 FlowRow(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     GROUPS.forEachIndexed { i, g -> GlassChip(g.first, i == part) { part = i; speaker.stop() } }
                 }

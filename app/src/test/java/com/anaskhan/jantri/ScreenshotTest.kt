@@ -51,7 +51,7 @@ class ScreenshotTest {
     private val outDir = File(System.getenv("JANTRI_SHOTS") ?: "build/screenshots")
     private val settings = Settings(ramadanStartOverride = "2026-02-19")
 
-    private fun shoot(name: String, dark: Boolean = false, design: Design = Design.AASMAN, tab: Int = 0, content: @Composable () -> Unit) {
+    private fun shoot(name: String, dark: Boolean = false, design: Design = Design.ZAMEEN, tab: Int = 0, content: @Composable () -> Unit) {
         // A blank screen, so nothing of the app's own can end up in the picture.
         val app = ApplicationProvider.getApplicationContext<Application>()
         shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(app, ComponentActivity::class.java))
@@ -246,9 +246,9 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w411dp-h900dp-xhdpi") fun partMenuDark() = part("setdark", true) { SettingsScreen(settings, {}, {}) }
     @Test @Config(qualifiers = "w411dp-h1500dp-xhdpi") fun partSettings() { for (p in com.anaskhan.jantri.ui.SettingsPage.entries) part("set-${p.name}", p.ordinal % 2 == 1) { SettingsScreen(settings, {}, {}, p) } }
 
-    // Bagh again on the pages where it is drawn in its own way. The whole app, bar and all, is walked through on a virtual phone.
-    @Test fun gardenAlarm() = shoot("43-alarm-garden", dark = true, design = Design.BAGH) { com.anaskhan.jantri.ui.AlarmScreen("iftar", settings.copy(design = Design.BAGH), LocalDateTime.of(2026, 3, 4, 18, 26), {}, {}) }
-    @Test @Config(qualifiers = "w411dp-h2700dp-xhdpi") fun gardenWhole() = shoot("70-garden-home", dark = true, design = Design.BAGH) { HomeScreen(settings.copy(design = Design.BAGH), {}, clock = { LocalDateTime.of(2026, 12, 25, 16, 52) }, ticking = false) }
-    @Test @Config(qualifiers = "w411dp-h2700dp-xhdpi") fun gardenWholeLight() = shoot("71-garden-home-light", design = Design.BAGH) { HomeScreen(settings.copy(design = Design.BAGH), {}, clock = { LocalDateTime.of(2026, 12, 25, 16, 52) }, ticking = false) }
-    @Test @Config(qualifiers = "w411dp-h4200dp-xhdpi") fun gardenRamadan() = shoot("72-garden-ramadan", design = Design.BAGH, tab = 1) { TableScreen(settings.copy(design = Design.BAGH), {}, LocalDate.of(2026, 3, 13)) }
+    // Tasbih again on the pages where it is drawn in its own way. The whole app, bar and all, is walked through on a virtual phone.
+    @Test fun beadsAlarm() = shoot("43-alarm-beads", dark = true, design = Design.TASBIH) { com.anaskhan.jantri.ui.AlarmScreen("iftar", settings.copy(design = Design.TASBIH), LocalDateTime.of(2026, 3, 4, 18, 26), {}, {}) }
+    @Test @Config(qualifiers = "w411dp-h2700dp-xhdpi") fun beadsWhole() = shoot("70-beads-home", dark = true, design = Design.TASBIH) { HomeScreen(settings.copy(design = Design.TASBIH), {}, clock = { LocalDateTime.of(2026, 12, 25, 16, 52) }, ticking = false) }
+    @Test @Config(qualifiers = "w411dp-h2700dp-xhdpi") fun beadsWholeLight() = shoot("71-beads-home-light", design = Design.TASBIH) { HomeScreen(settings.copy(design = Design.TASBIH), {}, clock = { LocalDateTime.of(2026, 12, 25, 16, 52) }, ticking = false) }
+    @Test @Config(qualifiers = "w411dp-h4200dp-xhdpi") fun beadsRamadan() = shoot("72-beads-ramadan", design = Design.TASBIH, tab = 1) { TableScreen(settings.copy(design = Design.TASBIH), {}, LocalDate.of(2026, 3, 13)) }
 }

@@ -1,5 +1,6 @@
 package com.anaskhan.jantri.ui
 
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -87,7 +88,7 @@ internal fun RamadanHero(
     year: Int, start: LocalDate, today: LocalDate, day: Int?, settings: Settings, days: List<Triple<Int, LocalDate, DayTimes>>,
     picked: Int, onPick: (Int) -> Unit, onStart: () -> Unit, onShare: () -> Unit, onAdjust: () -> Unit, top: Dp = 0.dp,
 ) {
-    val skin = LocalSkin.current; val type = MaterialTheme.typography; val sky = skin.design == Design.AASMAN
+    val skin = LocalSkin.current; val type = MaterialTheme.typography; val sky = skin.sky
     val wait = ChronoUnit.DAYS.between(today, start)
     Column(Modifier.padding(top = top + 6.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -105,7 +106,7 @@ internal fun RamadanHero(
                 else { Note("First fast ${start.format(midDay)},"); Note("when the moon is seen") }
             }
         }
-        if (sky) Moons(day, picked, onPick) else Tree(day, picked, onPick)
+        if (skin.design == Design.TASBIH) Beads(day, picked, onPick) else if (sky) Moons(day, picked, onPick) else Tree(day, picked, onPick)
         val (n, date, t) = days[(picked - 1).coerceIn(0, days.lastIndex)]
         DayCard(n, date, t, settings, onAdjust)
     }
@@ -140,6 +141,50 @@ private fun Moons(day: Int?, picked: Int, onPick: (Int) -> Unit) {
                         Text("$d", style = type.labelMedium.copy(fontWeight = if (on || d == day) FontWeight.Bold else FontWeight.Medium), color = skin.ink, maxLines = 1)
                         // The odd nights of the last ten.
                         Box(Modifier.padding(top = 1.dp).size(5.dp).background(if (d > 20 && d % 2 == 1) tens[2] else Color.Transparent, androidx.compose.foundation.shape.CircleShape))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Thirty fasts on three strings, a stone for each ten days. Once the month has begun, a fast still to come is plain wood. */
+@Composable
+private fun Beads(day: Int?, picked: Int, onPick: (Int) -> Unit) {
+    val res = LocalContext.current.resources; val type = MaterialTheme.typography; val skin = LocalSkin.current
+    val stone = remember { listOf(Mark.SEHRI, Mark.ASR, Mark.MAGHRIB).map { decode(res, stones[it.ordinal]) } }; val wood = remember { decode(res, R.drawable.bead_seed) }
+    val shade = remember { decode(res, R.drawable.shade_stone) }; val cord = remember { decode(res, R.drawable.bead_cord) }
+    val come = remember { Animatable(0f) }; LaunchedEffect(Unit) { come.animateTo(1f, tween(1300, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+    Column(Modifier.padding(top = 4.dp)) {
+        Ashras.all.forEachIndexed { k, a ->
+            Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 8.dp)) {
+                Text(if (a.number == 3) "Freedom from the Fire" else a.name.substringBefore(" from"), Modifier.weight(1f), style = type.titleSmall, color = tens[k])
+                Text("${a.days.first} to ${a.days.last}", style = type.bodyMedium, color = tens[k])
+            }
+            Box(Modifier.bleed().fillMaxWidth()) {
+                Canvas(Modifier.matchParentSize()) {
+                    val pad = 16.dp.toPx(); val step = (size.width - 2 * pad) / 10; val r = step * 0.385f; val y = 25.dp.toPx(); val unit = r / 0.30f
+                    // The string is drawn in from the right, one after the other.
+                    val late = (1 - ((come.value * 1.5f - k * 0.25f).coerceIn(0f, 1f))) * size.width * 0.8f
+                    fun x(i: Int) = pad + step * (i + 0.5f) + late
+                    for (i in 0 until 10) shade?.let { shadow(it, Offset(x(i), y), r * 9.565f, 0.8f) }
+                    val twist = 0.1848f * unit; var c = -twist; cord?.let { while (c < size.width + twist) { put(it, Offset(c, y), 0.1215f * unit, twist + 1.5f, turn = 90f); c += twist } }
+                    for (i in 0 until 10) {
+                        val d = a.days.first + i; val p = Offset(x(i), y)
+                        if (day != null && d > day) wood?.let { put(it, p, r * 2.55f) } else stone[k]?.let { put(it, p, r * 3.043f, turn = 90f) }
+                        if (d == picked) drawCircle(skin.ink, r + 4.5.dp.toPx(), p, style = androidx.compose.ui.graphics.drawscope.Stroke(2.2.dp.toPx()))
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    a.days.forEach { d ->
+                        val on = d == picked
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) { onPick(d) }.semantics { selected = on; contentDescription = "Day $d" }.padding(top = 45.dp, bottom = 3.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text("$d", style = type.labelMedium.copy(fontWeight = if (on || d == day) FontWeight.Bold else FontWeight.Medium), color = if (d == day) tens[k] else skin.ink, maxLines = 1)
+                            Box(Modifier.padding(top = 1.dp).size(5.dp).background(if (d > 20 && d % 2 == 1) tens[2] else Color.Transparent, androidx.compose.foundation.shape.CircleShape))
+                        }
                     }
                 }
             }
@@ -184,7 +229,7 @@ private fun Tree(day: Int?, picked: Int, onPick: (Int) -> Unit) {
 /** The fast that is picked, whole: when it starts and ends, how long it is, and the five prayers. */
 @Composable
 private fun DayCard(n: Int, date: LocalDate, t: DayTimes, s: Settings, onAdjust: () -> Unit) {
-    val type = MaterialTheme.typography; val scheme = MaterialTheme.colorScheme; val sky = LocalSkin.current.design == Design.AASMAN
+    val type = MaterialTheme.typography; val scheme = MaterialTheme.colorScheme; val sky = LocalSkin.current.sky
     val a = PrayerComputer.sehriEnd(t, s); val b = PrayerComputer.iftar(t, s); val length = "${(b - a) / 60} h ${(b - a) % 60} min"
     Panel {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -208,9 +253,14 @@ private fun DayCard(n: Int, date: LocalDate, t: DayTimes, s: Settings, onAdjust:
 /** The painted day laid on its side, from dawn to dusk. */
 @Composable
 internal fun DayStrip(text: String, modifier: Modifier = Modifier) {
-    val res = LocalContext.current.resources; val strip = remember { decode(res, R.drawable.aasman_day) }
+    val res = LocalContext.current.resources; val strip = if (LocalSkin.current.bare) null else remember { decode(res, R.drawable.aasman_day) }
     Box(modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(22.dp)), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.matchParentSize()) {
+        val skin = LocalSkin.current
+        if (skin.bare) Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
+            if (skin.design == Design.TASBIH) listOf(Color(0xFF24344A), Color(0xFFB9796B), Color(0xFF5E9C99), Color(0xFF5E9C99), Color(0xFFB98D48), Color(0xFFA84A26), Color(0xFF1E2C46))
+            else listOf(Color(0xFF122350), Color(0xFFD98A4A), Color(0xFF3E8FD0), Color(0xFF3E8FD0), Color(0xFFE0A24C), Color(0xFFC4512A), Color(0xFF10204A)),
+        )))
+        else Canvas(Modifier.matchParentSize()) {
             val p = strip ?: return@Canvas; val px = p.width / 412f; val a = 312 * px; val b = 740 * px
             val k = size.width / (b - a)
             drawContext.canvas.save()

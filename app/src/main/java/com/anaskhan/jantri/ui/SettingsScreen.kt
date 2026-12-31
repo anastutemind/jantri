@@ -108,6 +108,7 @@ fun SettingsScreen(
     Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth()) {
             if (page == null && LocalSkin.current.design == com.anaskhan.jantri.core.Design.BAGH) Box(Modifier.matchParentSize().wrapContentSize(Alignment.TopEnd, unbounded = true)) { Bloom(Flower.SUNFLOWER, Modifier.offset(x = (-34).dp, y = (-58).dp).size(150.dp)) }
+            if (page == null && LocalSkin.current.design == com.anaskhan.jantri.core.Design.TASBIH) Box(Modifier.matchParentSize().wrapContentSize(Alignment.TopEnd, unbounded = true)) { Strand(listOf(Mark.MAGHRIB), Modifier.offset(x = (-44).dp, y = (-24).dp).size(width = 80.dp, height = 84.dp), tasselled = false) }
             PageTitle(page?.title ?: "Settings", if (page != null) ({ onPage(null) }) else null)
         }
         Spacer(Modifier.height(8.dp))
@@ -272,7 +273,7 @@ fun SettingsScreen(
         }
         SectionCard(title = "Sources") {
             Text(
-                "City coordinates: GeoNames (CC BY 4.0). Earth and Moon photographs: NASA Earth Observatory Blue Marble and NASA's Scientific Visualization Studio (LRO). Moon positions: Astronomy Engine (MIT). Arabic lettering: based on DigitalKhatt IndoPak, © Amine Anane and Tarteel Inc. (SIL Open Font License 1.1). Azaan: recited by Aaqib Azeez, Wikimedia Commons (CC0). Lettering: Hanken Grotesk and Laila (SIL Open Font License 1.1). The skies and flowers of Aasman and Bagh were drawn for this app; the light on the flowers uses HDRI maps from pmndrs assets (CC0). NASA does not endorse this app.",
+                "City coordinates: GeoNames (CC BY 4.0). Earth and Moon photographs: NASA Earth Observatory Blue Marble and city lights, and NASA's Scientific Visualization Studio (LRO). Moon positions: Astronomy Engine (MIT). Arabic lettering: based on DigitalKhatt IndoPak, © Amine Anane and Tarteel Inc. (SIL Open Font License 1.1). Azaan: recited by Aaqib Azeez, Wikimedia Commons (CC0). Lettering: Hanken Grotesk, Space Grotesk and Fraunces (SIL Open Font License 1.1). The beads and cloth of Tasbih and the clouds of Zameen were made for this app. NASA does not endorse this app.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

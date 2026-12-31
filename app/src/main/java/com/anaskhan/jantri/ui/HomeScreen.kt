@@ -93,6 +93,7 @@ fun HomeScreen(
                 FilledTonalButton(onClick = onOpenSettings, modifier = Modifier.weight(1f)) { Text("Adjust times", maxLines = 1) }
                 FilledTonalButton(onClick = LocalPrint.current, modifier = Modifier.weight(1f)) { Text("Print jantri", maxLines = 1) }
             }
+            if (LocalSkin.current.bare) FilledTonalButton(onClick = onOpenSky, modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) { Text("The sun and moon now", maxLines = 1) }
         }
         Choice(listOf("Makruh times", "Day and night"), part, Modifier.fillMaxWidth().padding(vertical = 6.dp)) { part = it }
         if (part == 0) AvoidCard(settings, times, now.hour * 60 + now.minute) else LightCard(settings, times, now.hour * 60 + now.minute)

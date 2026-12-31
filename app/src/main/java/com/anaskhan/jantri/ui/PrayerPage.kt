@@ -1,5 +1,6 @@
 package com.anaskhan.jantri.ui
 
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -80,11 +81,11 @@ internal fun Bloom(flower: Flower, modifier: Modifier, moving: Boolean = true) {
 /** One time on its own: its alert, the minutes that make it agree with the mosque, and the makruh stretch beside it. */
 @Composable
 internal fun PrayerPage(mark: Mark, date: LocalDate, s: Settings, now: LocalDateTime, onMark: (Mark) -> Unit, onBack: () -> Unit, onChange: (Settings) -> Unit, onAlerts: () -> Unit, top: Dp = 0.dp, moving: Boolean = true) {
-    val skin = LocalSkin.current; val type = MaterialTheme.typography; val sky = skin.design == Design.AASMAN
+    val skin = LocalSkin.current; val type = MaterialTheme.typography; val sky = skin.sky && skin.design != Design.TASBIH; val beads = skin.design == Design.TASBIH
     val all = remember(date, s) { Moments.of(date, s) }
     val here = all.first { it.mark == mark }
     Box(Modifier.fillMaxSize()) {
-        if (sky) SkyBehind(mark) else Backdrop(0)
+        if (skin.design == Design.ZAMEEN) EarthAt(mark, date, s, moving = moving) else if (sky) SkyBehind(mark) else Backdrop(0)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = top + 4.dp, bottom = page().bar + 12.dp).padding(horizontal = 16.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 GlassButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onClick = onBack)
@@ -95,7 +96,9 @@ internal fun PrayerPage(mark: Mark, date: LocalDate, s: Settings, now: LocalDate
                 }
             }
             Box(Modifier.fillMaxWidth().height(if (sky) 292.dp else 282.dp)) {
-                if (sky) Orb(mark, Modifier.matchParentSize(), moving)
+                if (skin.design == Design.ZAMEEN) Unit
+                else if (beads) OneStone(mark, 138.dp, Modifier.align(Alignment.TopEnd).offset(x = (-3).dp, y = (-6).dp).size(width = 186.dp, height = 246.dp), moving, tail = false)
+                else if (sky) Orb(mark, Modifier.matchParentSize(), moving)
                 else Bloom(mark.flower, Modifier.align(Alignment.TopEnd).offset(x = 30.dp, y = (-22).dp).size(248.dp), moving)
                 Column(Modifier.padding(start = 6.dp, top = 14.dp)) {
                     Text(mark.label, Modifier.semantics { heading() }, style = type.headlineLarge.lifted(), color = skin.ink)
@@ -184,7 +187,8 @@ private fun Match(mark: Mark, minute: Int, s: Settings, onChange: (Settings) -> 
         held, { held = it }, Modifier.fillMaxWidth().semantics { contentDescription = "Minutes for ${mark.label}" }, onValueChangeFinished = { if (to != now) set(to) },
         valueRange = reach.first.toFloat()..reach.last.toFloat(), steps = reach.last - reach.first - 1,
         thumb = {
-            if (garden) Picture(mark.flower.picture(), Modifier.size(46.dp), androidx.compose.ui.layout.ContentScale.Fit, Alignment.Center)
+            if (skin.design == Design.TASBIH) Picture(stones[mark.ordinal], Modifier.size(46.dp).graphicsLayer { rotationZ = 90f }, androidx.compose.ui.layout.ContentScale.Fit, Alignment.Center)
+            else if (garden) Picture(mark.flower.picture(), Modifier.size(46.dp), androidx.compose.ui.layout.ContentScale.Fit, Alignment.Center)
             else Box(Modifier.size(28.dp).background(scheme.primary, CircleShape).border(3.dp, scheme.surface, CircleShape))
         },
         track = {
