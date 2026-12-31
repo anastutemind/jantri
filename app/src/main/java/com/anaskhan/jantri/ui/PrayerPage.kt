@@ -95,8 +95,8 @@ internal fun PrayerPage(mark: Mark, date: LocalDate, s: Settings, now: LocalDate
                 Column(Modifier.padding(start = 6.dp, top = if (skin.design == Design.SAAHUL) 88.dp else 66.dp)) {
                     Text(mark.label, Modifier.semantics { heading() }, style = type.headlineLarge.lifted(), color = skin.ink)
                     val time = PrayerComputer.fmt(here.minute, s.use24Hour); val tail = time.substringAfter(' ', "")
-                    Figures(time.substringBefore(' '), figures(if (earth) 88f else 74f), Modifier.offset(x = (-3).dp))
-                    Note(Moments.rule(mark, s).let { r -> if (tail.isEmpty()) r else "$tail, ${if (r.startsWith("Fajr")) r else r.replaceFirstChar(Char::lowercase)}" }, if (earth) Modifier else Modifier.padding(end = if (skin.design == Design.SAAYA) 184.dp + free * 0.50f else 168.dp), strong = true)
+                    Figures(time.substringBefore(' '), figures(if (earth) 88f else if (skin.design == Design.SAAYA && time.substringBefore(' ').length > 4) 56f else 74f), Modifier.offset(x = (-3).dp))
+                    Note(Moments.rule(mark, s).let { r -> if (tail.isEmpty()) r else "$tail, ${if (r.startsWith("Fajr")) r else r.replaceFirstChar(Char::lowercase)}" }, if (earth) Modifier else Modifier.padding(end = if (skin.design == Design.SAAYA) 184.dp + free * 0.50f else if (skin.design == Design.TASBIH) 194.dp else 168.dp), strong = true)
                 }
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp)) { Along(here, all, date, s, now) }
             }
