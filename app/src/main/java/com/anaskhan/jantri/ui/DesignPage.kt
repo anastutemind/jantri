@@ -91,15 +91,16 @@ internal fun DesignPage(s: Settings, onChange: (Settings) -> Unit) {
                     }
                 }
             }
+            // The odd one out shares its row with a few words on the design in use.
+            if (pair.size == 1) Column(Modifier.weight(1f).align(Alignment.CenterVertically).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(now.title, style = type.titleLarge.lifted(), color = skin.ink)
+                Text(now.about, style = type.bodyMedium.lifted(), color = skin.ink)
+                Text(now.play, style = type.bodyMedium.lifted(), color = skin.soft)
+            }
         }
-    }
-    Panel(Modifier.padding(top = 14.dp)) {
-        Text(now.title, style = type.titleMedium)
-        Text(now.about, style = type.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Panel {
         Text("Movement", style = type.titleMedium)
-        Text(now.play, Modifier.even(), style = type.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("If your phone is set to remove animations, everything stays still.", Modifier.even(), style = type.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         ToggleRow("Light vibration", "A small tap when something moves under your finger", s.touchTaps) { onChange(s.copy(touchTaps = it)) }
     }
