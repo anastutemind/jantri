@@ -69,6 +69,10 @@ A phone that had one of the first two designs, Aasman or Bagh, gets Zameen or Ta
 
 Makruh times are marked with a colour, a pattern and the word, so they never depend on colour alone. The Earth is NASA's Blue Marble and city lights, lit by the app itself under clouds made for it. The beads, stairs, dial, weights and cloth are pictures made for this app. The typefaces, Hanken Grotesk, Space Grotesk, Fraunces, Outfit and Jost, are under the Open Font License.
 
+## Printing
+
+Settings > Print a jantri makes a CMYK PDF of Ramadan, one month or a whole year, on A4 or 12 × 18 inch paper, in five styles: Tasbih (a bead for each day), Zeena (a step for each day), Zameen (the Earth at the sheet's first iftar), Khajoor (a date palm's leaf over a calendar of weeks) and Naam (the month's own name). Every time and date comes from the same calculation as the app's pages. The beads, stairs, leaf and names are pictures made for this app.
+
 ## The sun and moon now
 
 "The sun and moon now", further down on Today, opens the sky over your place: the sun and moon at their calculated positions, the moon's real phase, and light that follows the sun's height. The gold line fills from the end of sehri to iftar. Drag it sideways to see any other hour of the day.
