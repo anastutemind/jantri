@@ -333,19 +333,23 @@ def alarms():
             time.sleep(3)
             shell(f"am broadcast -n {receiver} --es kind test > /dev/null")
             for _ in range(12):
-                seen = [n for n, _ in words()]
-                if "Slide to stop" in seen:
+                seen = dict(words())
+                if "Stop" in seen and "Snooze 5 minutes" in seen:
                     break
                 time.sleep(2)
             else:
-                wrong.append(f"{name}: the alarm did not open over the locked phone: {seen[:8]}; {shell('dumpsys activity activities | grep -m1 topResumedActivity', check=False).strip()[:140]}")
+                wrong.append(f"{name}: the alarm did not open over the locked phone: {list(seen)[:8]}; {shell('dumpsys activity activities | grep -m1 topResumedActivity', check=False).strip()[:140]}")
             shot(f"alarm-{name}")
             edges(f"{name} alarm")
             alive(f"{name}, its alarm")
-            shell(f"am broadcast -n {receiver} -a com.anaskhan.jantri.STOP --es kind test > /dev/null")
-            time.sleep(3)
-            if "Slide to stop" in [n for n, _ in words()]:
-                wrong.append(f"{name}: the alarm did not stop")
+            if "Stop" in seen:
+                left, top, right, low = seen["Stop"]
+                shell(f"input swipe {left + 90} {(top + low) // 2} {right - 20} {(top + low) // 2} 700")
+                time.sleep(3)
+            if "Snooze 5 minutes" in [n for n, _ in words()]:
+                wrong.append(f"{name}: sliding did not stop the alarm")
+                shell(f"am broadcast -n {receiver} -a com.anaskhan.jantri.STOP --es kind test > /dev/null")
+                time.sleep(3)
             shell("input keyevent 224; wm dismiss-keyguard")
             time.sleep(2)
 
