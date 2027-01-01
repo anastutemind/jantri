@@ -53,16 +53,21 @@ The defaults are not guesses. They are the margins a real sheet uses: with 18°/
 
 Ramadan day 1 defaults to the date the new crescent should first be visible to the eye from your own place. The printed Saudi Umm al-Qura calendar is there as a choice, but it can run a day ahead of India: for 1447 it says 18 February 2026, one day before India actually began. Any month can be moved by up to two days either way, so the day number, the date column and the alerts all follow what your masjid announced rather than what a printed sheet had to assume.
 
-## Two designs
+## Five designs, light and dark
 
-Settings > Design changes how the whole app looks. The times, alerts and pages are the same in both.
+Settings > Design changes how the whole app looks. The times, alerts and pages are the same in all. The switch at the top right of every page turns the whole app light or dark: pages, pop-ups, the alarm, the widgets and the opening screen.
 
 - **Zameen** shows the Earth from space. Each prayer is a line across it, drawn where that time is at this minute, and it crosses your place at the minute the app gives. `SunLineTest` holds the lines to the timetable.
 - **Tasbih** shows a string of beads, a stone for each time. The next bead comes down when its time comes.
+- **Zeena** shows stairs, a step for each time. The ball rolls along the step you are on and drops when the next begins.
+- **Saaya** shows a stone dial. The pin's shadow goes round once a day and points to the time now.
+- **Saahul** shows clay weights on strings. Each comes down as its time gets closer and stands on the shelf when it is here.
+
+Every picture can be moved with a finger and comes back to now by itself. It never changes a time or an alert. The small sounds are public domain recordings (`assets/CREDITS-sounds.txt`), each with a switch of its own in Settings > Design. They follow the silent switch and never play over the azaan, an alarm or music.
 
 A phone that had one of the first two designs, Aasman or Bagh, gets Zameen or Tasbih in its place and keeps everything else.
 
-Makruh times are marked with a colour, a pattern and the word, so they never depend on colour alone. The Earth is NASA's Blue Marble and city lights, lit by the app itself under clouds made for it. The beads and the cloth are pictures made for this app. The typefaces, Hanken Grotesk, Space Grotesk and Fraunces, are under the Open Font License.
+Makruh times are marked with a colour, a pattern and the word, so they never depend on colour alone. The Earth is NASA's Blue Marble and city lights, lit by the app itself under clouds made for it. The beads, stairs, dial, weights and cloth are pictures made for this app. The typefaces, Hanken Grotesk, Space Grotesk, Fraunces, Outfit and Jost, are under the Open Font License.
 
 ## The sun and moon now
 

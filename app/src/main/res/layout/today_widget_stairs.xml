@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/widget_art"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="yes"
+        android:scaleType="fitXY" />
+
+    <!-- Counts down by itself, beside the words it belongs to, so the widget never has to be redrawn for it. -->
+    <Chronometer
+        android:id="@+id/widget_count"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_marginBottom="76.4dp"
+        android:fontFamily="@font/outfit_medium"
+        android:textColor="#FFEBC873"
+        android:includeFontPadding="false"
+        android:textSize="14dp"
+        android:visibility="gone" />
+</FrameLayout>

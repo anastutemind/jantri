@@ -8,17 +8,14 @@ import com.anaskhan.jantri.core.PrayerComputer
 import com.anaskhan.jantri.core.Settings
 import java.time.LocalDate
 
-/** Everything Today names, in the order it comes. [flower] is the bloom that opens then in the garden. */
-enum class Mark(val label: String, val prayer: PrayerAlert?, internal val flower: Flower) {
-    TAHAJJUD("Tahajjud", PrayerAlert.TAHAJJUD, Flower.JASMINE), SEHRI("Sehri ends", null, Flower.JASMINE), FAJR("Fajr", PrayerAlert.FAJR, Flower.LOTUS),
-    SUNRISE("Sunrise", null, Flower.LOTUS), DHUHR("Dhuhr", PrayerAlert.DHUHR, Flower.SUNFLOWER), ASR("Asr", PrayerAlert.ASR, Flower.HIBISCUS),
-    MAGHRIB("Maghrib", PrayerAlert.MAGHRIB, Flower.ROSE), IFTAR("Iftar", null, Flower.ROSE), ISHA("Isha", PrayerAlert.ISHA, Flower.JASMINE),
+/** Everything Today names, in the order it comes. */
+enum class Mark(val label: String, val prayer: PrayerAlert?) {
+    TAHAJJUD("Tahajjud", PrayerAlert.TAHAJJUD), SEHRI("Sehri ends", null), FAJR("Fajr", PrayerAlert.FAJR), SUNRISE("Sunrise", null), DHUHR("Dhuhr", PrayerAlert.DHUHR),
+    ASR("Asr", PrayerAlert.ASR), MAGHRIB("Maghrib", PrayerAlert.MAGHRIB), IFTAR("Iftar", null), ISHA("Isha", PrayerAlert.ISHA),
     ;
 
     val meal get() = this == SEHRI || this == IFTAR
 }
-
-internal enum class Flower { JASMINE, LOTUS, SUNFLOWER, HIBISCUS, ROSE }
 
 /** One time on one day, in minutes of that day, with the makruh stretch it begins or ends. */
 class Moment(val mark: Mark, val minute: Int, val makruh: AvoidTime? = null)

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ground_zameen">#02050D</color>
+    <color name="ground_tasbih">#03170F</color>
+    <color name="ground_zeena">#1C2A33</color>
+    <color name="ground_saaya">#1B1D1F</color>
+    <color name="ground_saahul">#3A211B</color>
+</resources>

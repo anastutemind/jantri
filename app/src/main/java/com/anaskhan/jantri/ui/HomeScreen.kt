@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -93,7 +95,7 @@ fun HomeScreen(
                 FilledTonalButton(onClick = onOpenSettings, modifier = Modifier.weight(1f)) { Text("Adjust times", maxLines = 1) }
                 FilledTonalButton(onClick = LocalPrint.current, modifier = Modifier.weight(1f)) { Text("Print jantri", maxLines = 1) }
             }
-            if (LocalSkin.current.bare) FilledTonalButton(onClick = onOpenSky, modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) { Text("The sun and moon now", maxLines = 1) }
+            FilledTonalButton(onClick = onOpenSky, modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) { Text("The sun and moon now", maxLines = 1) }
         }
         Choice(listOf("Makruh times", "Day and night"), part, Modifier.fillMaxWidth().padding(vertical = 6.dp)) { part = it }
         if (part == 0) AvoidCard(settings, times, now.hour * 60 + now.minute) else LightCard(settings, times, now.hour * 60 + now.minute)
@@ -151,32 +153,29 @@ private fun Double.short(): String = if (this % 1.0 == 0.0) toInt().toString() e
 val LocalFlip = androidx.compose.runtime.staticCompositionLocalOf { {} }
 
 @Composable
-fun ThemeButton(modifier: Modifier = Modifier, tint: androidx.compose.ui.graphics.Color = LocalSkin.current.ink) {
-    val dark = isDark()
-    // On a flower the button needs the glass under it to be seen.
-    if (LocalSkin.current.design == Design.BAGH && tint == LocalSkin.current.ink) GlassButton(if (dark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode, if (dark) "Switch to light theme" else "Switch to dark theme", modifier, LocalFlip.current)
-    else IconButton(onClick = LocalFlip.current, modifier = modifier) {
-        Icon(if (dark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode, if (dark) "Switch to light theme" else "Switch to dark theme", tint = tint)
+fun ThemeButton(modifier: Modifier = Modifier) {
+    val dark = LocalSkin.current.dark
+    val flip = LocalFlip.current; val play = LocalPlay.current
+    IconButton(onClick = { play.hit(Sfx.TOUCH, 0.8f); flip() }, modifier = modifier.size(48.dp)) {
+        Icon(if (dark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode, if (dark) "Switch to light theme" else "Switch to dark theme", Modifier.size(24.dp), tint = LocalSkin.current.ink)
     }
 }
 
-/** A page's name, with the light and dark switch beside it. */
+/** A page's name, with the light and dark switch at the end of its line. */
 @Composable
-fun PageTitle(title: String, onBack: (() -> Unit)? = null) = Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-    if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = LocalSkin.current.ink) }
+fun PageTitle(title: String, onBack: (() -> Unit)? = null) = TopLine {
+    if (onBack != null) IconButton(onClick = onBack, Modifier.offset(x = (-8).dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = LocalSkin.current.ink) }
     Text(title, style = MaterialTheme.typography.headlineLarge.lifted(), color = LocalSkin.current.ink, modifier = Modifier.weight(1f).padding(start = if (onBack == null) 6.dp else 0.dp))
-    ThemeButton()
 }
 
 /** Earth or sky, and light or dark, one tap each. */
 @Composable
 private fun ViewBar(s: Settings, onChange: (Settings) -> Unit, onClose: () -> Unit) {
     val ink = LocalScene.current.ink
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = ink) }
+    TopLine {
+        IconButton(onClick = onClose, Modifier.offset(x = (-8).dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = ink) }
         Choice(listOf("Earth", "Sky"), if (s.skyFromGround) 1 else 0, Modifier.width(176.dp)) { onChange(s.copy(skyFromGround = it == 1)) }
         Spacer(Modifier.weight(1f))
-        ThemeButton(tint = ink)
     }
 }
 

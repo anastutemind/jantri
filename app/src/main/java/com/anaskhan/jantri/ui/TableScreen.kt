@@ -79,7 +79,7 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
     var open by rememberSaveable(month.year) { mutableIntStateOf(nowIn?.number ?: 1) }
 
     var part by rememberSaveable { mutableIntStateOf(first) }
-    // The fast shown under the moons or the tree.
+    // The fast shown under the month.
     var picked by rememberSaveable(month.year) { mutableIntStateOf(todayDay ?: 1) }
     // The day whose five prayers are showing; 0 is none.
     var shown by rememberSaveable(month.year) { mutableIntStateOf(0) }
@@ -122,7 +122,7 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
             item(key = "ashra${ashra.number}") {
                 Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
                     Text(ashra.name, style = MaterialTheme.typography.titleLarge.lifted(), color = LocalSkin.current.ink, modifier = Modifier.weight(1f).padding(start = 6.dp))
-                    Note("Days ${ashra.days.first} to ${ashra.days.last}")
+                    Note("Days ${ashra.days.first} to ${ashra.days.last}", Modifier.padding(end = 6.dp, bottom = 2.dp))
                 }
                 Row(
                     Modifier
@@ -145,7 +145,7 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
                     Modifier
                         .fillMaxWidth()
                         .clip(foot)
-                        .background(MaterialTheme.colorScheme.surface.copy(alpha = if (LocalScene.current.dark) 0.90f else 1f))
+                        .background(MaterialTheme.colorScheme.surface)
                         .alpha(if (over) 0.42f else 1f)
                         .drawBehind { if (!isToday) drawLine(hair, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
                         .background(if (isToday) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
@@ -154,7 +154,7 @@ fun TableScreen(settings: Settings, onOpenSettings: () -> Unit, todayOverride: L
                 ) {
                 // The number, the date and both times stand on one line; the weekday hangs under the date.
                 val middle = with(LocalDensity.current) { 6.sp.roundToPx() }
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp)) {
                     Box(Modifier.weight(0.5f).alignByBaseline()) {
                         Text(
                             dayNo.toString(),
@@ -218,7 +218,7 @@ private fun roomy() = LocalConfiguration.current.screenWidthDp / LocalDensity.cu
 
 /** The five prayers of a day: side by side, or one under another where the letters are too large for that. */
 @Composable
-private fun FivePrayers(t: DayTimes, settings: Settings, onAdjust: () -> Unit) = Column(Modifier.padding(horizontal = 12.dp)) {
+private fun FivePrayers(t: DayTimes, settings: Settings, onAdjust: () -> Unit) = Column(Modifier.padding(horizontal = 14.dp)) {
     val five = listOf("Fajr" to t.fajr, "Dhuhr" to t.dhuhr, "Asr" to t.asr, "Maghrib" to t.maghrib, "Isha" to t.isha)
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant; val ink = MaterialTheme.colorScheme.onSurface
     if (roomy()) {
@@ -238,7 +238,7 @@ private fun FivePrayers(t: DayTimes, settings: Settings, onAdjust: () -> Unit) =
             }
         }
     }
-    TextButton(onClick = onAdjust, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text("Adjust times") }
+    Link("Adjust times", Modifier.padding(bottom = 14.dp), onClick = onAdjust)
 }
 
 /** One day's fast between the longest reach either side: the same gold line as on Today. The differences between days are stretched, or a minute a day would not show. */

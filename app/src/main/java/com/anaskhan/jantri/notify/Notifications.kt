@@ -112,7 +112,7 @@ object Notifications {
             context, SNOOZE_BASE + words.id * 2 + code, Intent(context, AlarmReceiver::class.java).setAction(action).putExtra(Scheduler.EXTRA_KIND, kind), flags,
         )
         val n = NotificationCompat.Builder(context, if (ring) alarmChannel(context, kind, s) else words.channel)
-            .setSmallIcon(R.drawable.ic_stat_jantri)
+            .setSmallIcon(R.drawable.ic_stat_jantri).setColor(WidgetArt(context, s).accent)
             .setContentTitle(words.title)
             .setContentText(words.body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(words.body))

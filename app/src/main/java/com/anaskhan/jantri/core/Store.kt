@@ -125,6 +125,8 @@ class Store(context: Context) {
         put("notifyAdhanEnabled", s.notifyAdhanEnabled)
         put("notifyOutsideRamadan", s.notifyOutsideRamadan)
         put("prayerAlerts", JSONArray(s.prayerAlerts.map { it.name }))
+        put("quiet", JSONArray(s.quiet.toList()))
+        put("touchTaps", s.touchTaps)
         put("ringAsAlarm", s.ringAsAlarm)
         put("alarmSound", s.alarmSound)
         put("alarmSoundName", s.alarmSoundName)
@@ -179,6 +181,8 @@ class Store(context: Context) {
             prayerAlerts = o.optJSONArray("prayerAlerts")?.let { a ->
                 (0 until a.length()).mapNotNull { i -> PrayerAlert.entries.firstOrNull { it.name == a.optString(i) } }.toSet()
             } ?: emptySet(),
+            quiet = o.optJSONArray("quiet")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } ?: emptySet(),
+            touchTaps = flag("touchTaps", d.touchTaps),
             ringAsAlarm = flag("ringAsAlarm", d.ringAsAlarm),
             alarmSound = o.optString("alarmSound", d.alarmSound),
             alarmSoundName = o.optString("alarmSoundName", d.alarmSoundName),

@@ -4,6 +4,7 @@ import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -34,12 +35,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -107,18 +111,15 @@ fun SettingsScreen(
 
     Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth()) {
-            if (page == null && LocalSkin.current.design == com.anaskhan.jantri.core.Design.BAGH) Box(Modifier.matchParentSize().wrapContentSize(Alignment.TopEnd, unbounded = true)) { Bloom(Flower.SUNFLOWER, Modifier.offset(x = (-34).dp, y = (-58).dp).size(150.dp)) }
-            if (page == null && LocalSkin.current.design == com.anaskhan.jantri.core.Design.TASBIH) Box(Modifier.matchParentSize().wrapContentSize(Alignment.TopEnd, unbounded = true)) { Strand(listOf(Mark.MAGHRIB), Modifier.offset(x = (-44).dp, y = (-24).dp).size(width = 80.dp, height = 84.dp), tasselled = false) }
             PageTitle(page?.title ?: "Settings", if (page != null) ({ onPage(null) }) else null)
         }
         Spacer(Modifier.height(8.dp))
         when (page) {
             null -> {
                 MosqueCard(settings, onChange)
-                Panel(inside = 0.dp) { SettingsPage.entries.forEach { p ->
-                    if (p == SettingsPage.ABOUT) PageRow(Icons.Outlined.Print, "Print a jantri", "Ramadan, any month or a whole year", onClick = LocalPrint.current)
-                    PageRow(p.icon, p.title, summary(p, settings), last = p == SettingsPage.ABOUT) { onPage(p) }
-                } }
+                (SettingsPage.entries.map { p -> Tile(p.title, p.icon, summary(p, settings)) { onPage(p) } }.toMutableList().apply { add(6, Tile("Print a jantri", Icons.Outlined.Print, "Any month, or a year", LocalPrint.current)) }).chunked(2).forEachIndexed { k, pair ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.5.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) { pair.forEachIndexed { i, q -> SettingsTile(q, k * 2 + i, Modifier.weight(1f)) } }
+                }
             }
             SettingsPage.PLACE -> {
         SectionCard(title = "Location") {
@@ -135,7 +136,7 @@ fun SettingsScreen(
                 onClick = { editLatLng = true },
             )
             val finder = rememberFinder { onChange(settings.at(context, it)) }
-            TextButton(contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp), enabled = !finder.looking, onClick = finder.start) { Text(if (finder.looking) "Finding you" else "Use my current location") }
+            Link(if (finder.looking) "Finding you" else "Use my current location", enabled = !finder.looking, onClick = finder.start)
             finder.note?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
             }
@@ -153,10 +154,7 @@ fun SettingsScreen(
             Stepper("Asr", settings.adjAsr, { onChange(settings.copy(adjAsr = it)) }, detail = at(now.asr))
             Stepper("Maghrib", settings.adjMaghrib, { onChange(settings.copy(adjMaghrib = it)) }, detail = at(now.maghrib))
             Stepper("Isha", settings.adjIsha, { onChange(settings.copy(adjIsha = it)) }, detail = at(now.isha))
-            if (settings.adjusted) TextButton(
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                onClick = { onChange(settings.copy(adjFajr = 0, adjSunrise = 0, adjDhuhr = 0, adjAsr = 0, adjMaghrib = 0, adjIsha = 0)) },
-            ) { Text("Set all back to 0") }
+            if (settings.adjusted) Link("Set all back to 0") { onChange(settings.copy(adjFajr = 0, adjSunrise = 0, adjDhuhr = 0, adjAsr = 0, adjMaghrib = 0, adjIsha = 0)) }
         }
 
         SectionCard(title = "Calculation method") {
@@ -177,7 +175,7 @@ fun SettingsScreen(
                 value = settings.highLatitudeRule.label.substringBefore(" ("),
                 onClick = { showHighLat = true },
             )
-            TextButton(contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp), onClick = { showMethods = true }) { Text("Why the angles differ") }
+            Link("Why the angles differ") { showMethods = true }
         }
 
         SectionCard(
@@ -250,7 +248,7 @@ fun SettingsScreen(
         }
 
             }
-            SettingsPage.DESIGN -> DesignPage(settings.design)
+            SettingsPage.DESIGN -> DesignPage(settings, onChange)
             SettingsPage.LOOK -> {
         SectionCard(title = "Theme") {
             Choice(listOf("Phone's setting", "Light", "Dark"), settings.look.ordinal, Modifier.fillMaxWidth()) {
@@ -349,27 +347,7 @@ private fun ChoiceDialog(
     onDismiss: () -> Unit,
     onPick: (String) -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(Modifier.heightIn(max = 420.dp)) {
-                LazyColumn {
-                    items(items) { (id, label) ->
-                        Text(
-                            label,
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onPick(id) }
-                                .padding(vertical = 12.dp),
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
-    )
+    Popup(title, onDismiss, "Close") { LazyColumn(Modifier.heightIn(max = 400.dp)) { items(items) { (id, label) -> Pick(label) { onPick(id) } } } }
 }
 
 @Composable
@@ -377,41 +355,15 @@ internal fun CityPickerDialog(onDismiss: () -> Unit, onPick: (City) -> Unit, fin
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     val results = remember(query) { Cities.search(context, query, 60) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("City") },
-        text = {
-            Column(Modifier.heightIn(max = 460.dp)) {
-                finder?.let { f ->
-                    androidx.compose.material3.Button(onClick = f.start, enabled = !f.looking, modifier = Modifier.fillMaxWidth()) { Text(if (f.looking) "Finding you" else "Use my location") }
-                    f.note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
-                }
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    singleLine = true,
-                    label = { Text("Search a town or city") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(8.dp))
-                if (results.isEmpty()) Text("No place by that name. Try the nearest large town.", style = MaterialTheme.typography.bodyMedium)
-                LazyColumn {
-                    items(results) { city ->
-                        Column(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable { onPick(city) }
-                                .padding(vertical = 10.dp),
-                        ) {
-                            Text(city.name, style = MaterialTheme.typography.bodyLarge)
-                            Text(city.state, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+    Popup("City", onDismiss, "Cancel", i = 1) {
+        finder?.let { f ->
+            androidx.compose.material3.Button(onClick = f.start, enabled = !f.looking, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(if (f.looking) "Finding you" else "Use my location", style = MaterialTheme.typography.titleMedium) }
+            f.note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
+        }
+        OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true, label = { Text("Search a town or city") }, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
+        if (results.isEmpty()) Text("No place by that name. Try the nearest large town.", Modifier.even(), style = MaterialTheme.typography.bodyMedium)
+        LazyColumn(Modifier.heightIn(max = 330.dp)) { items(results) { city -> Pick(city.name, city.state) { onPick(city) } } }
+    }
 }
 
 @Composable
@@ -423,39 +375,15 @@ private fun CoordinatesDialog(
 ) {
     var latText by remember { mutableStateOf(lat.toString()) }
     var lngText by remember { mutableStateOf(lng.toString()) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Coordinates") },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = latText,
-                    onValueChange = { latText = it },
-                    label = { Text("Latitude") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = lngText,
-                    onValueChange = { lngText = it },
-                    label = { Text("Longitude") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val la = latText.toDoubleOrNull()
-                val lo = lngText.toDoubleOrNull()
-                if (la != null && lo != null && la in -90.0..90.0 && lo in -180.0..180.0) onSave(la, lo)
-            }) { Text("Save") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+    val la = latText.toDoubleOrNull(); val lo = lngText.toDoubleOrNull(); val good = la != null && lo != null && la in -90.0..90.0 && lo in -180.0..180.0
+    Popup("Coordinates", onDismiss, "Save", { if (good) onSave(la!!, lo!!) }, "Cancel", i = 2) {
+        @Composable fun one(name: String, value: String, last: Boolean, on: (String) -> Unit) = OutlinedTextField(
+            value = value, onValueChange = on, label = { Text(name) }, singleLine = true, shape = RoundedCornerShape(16.dp),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = if (last) ImeAction.Done else ImeAction.Next), modifier = Modifier.fillMaxWidth(),
+        )
+        one("Latitude", latText, false) { latText = it }; one("Longitude", lngText, true) { lngText = it }
+        if (!good) Text("Latitude goes from -90 to 90 and longitude from -180 to 180.", Modifier.even(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+    }
 }
 
 /** The two margins people set to agree with the sheet on the mosque's wall, before anything else. */
@@ -464,36 +392,31 @@ private fun MosqueCard(s: Settings, onChange: (Settings) -> Unit) {
     val today = LocalDate.now(s.zone); val t = remember(s, today) { PrayerComputer.compute(today, s) }; val type = MaterialTheme.typography; val soft = MaterialTheme.colorScheme.onSurfaceVariant
     Panel {
         Text("Match your mosque's sheet", style = type.titleMedium)
-        Text("Sehri and iftar follow these two everywhere", style = type.bodyMedium, color = soft)
-        @Composable fun one(name: String, note: String, time: Int, less: () -> Unit, more: () -> Unit, low: Boolean, high: Boolean) = Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { Text(name, style = type.titleSmall); Text(note, style = type.bodySmall, color = soft) }
-            StepButton(up = false, enabled = low, says = "$name earlier", onClick = less)
-            Text(PrayerComputer.fmt(time, s.use24Hour), Modifier.width(92.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = type.titleMedium, maxLines = 1)
-            StepButton(up = true, enabled = high, says = "$name later", onClick = more)
+        @Composable fun one(name: String, note: String, time: Int, less: () -> Unit, more: () -> Unit, low: Boolean, high: Boolean, modifier: Modifier) = Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(name, style = type.bodyMedium, color = soft); Text(PrayerComputer.fmt(time, s.use24Hour).substringBefore(' '), style = type.displaySmall.copy(fontFeatureSettings = "tnum"), maxLines = 1, softWrap = false); Text(note, style = type.bodySmall, color = soft, maxLines = 1)
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) { StepButton(up = false, enabled = low, says = "$name earlier", onClick = less); StepButton(up = true, enabled = high, says = "$name later", onClick = more) }
         }
-        one("Sehri ends", Moments.rule(Mark.SEHRI, s), PrayerComputer.sehriEnd(t, s), { onChange(s.copy(sehriSafetyMin = s.sehriSafetyMin + 1)) }, { onChange(s.copy(sehriSafetyMin = s.sehriSafetyMin - 1)) }, s.sehriSafetyMin < 30, s.sehriSafetyMin > -15)
-        one("Iftar", Moments.rule(Mark.IFTAR, s), PrayerComputer.iftar(t, s), { onChange(s.copy(iftarSafetyMin = s.iftarSafetyMin - 1)) }, { onChange(s.copy(iftarSafetyMin = s.iftarSafetyMin + 1)) }, s.iftarSafetyMin > -15, s.iftarSafetyMin < 30)
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            one("Sehri ends", Moments.rule(Mark.SEHRI, s), PrayerComputer.sehriEnd(t, s), { onChange(s.copy(sehriSafetyMin = s.sehriSafetyMin + 1)) }, { onChange(s.copy(sehriSafetyMin = s.sehriSafetyMin - 1)) }, s.sehriSafetyMin < 30, s.sehriSafetyMin > -15, Modifier.weight(1f))
+            one("Iftar", Moments.rule(Mark.IFTAR, s), PrayerComputer.iftar(t, s), { onChange(s.copy(iftarSafetyMin = s.iftarSafetyMin - 1)) }, { onChange(s.copy(iftarSafetyMin = s.iftarSafetyMin + 1)) }, s.iftarSafetyMin > -15, s.iftarSafetyMin < 30, Modifier.weight(1f))
+        }
     }
 }
 
-/** One line of the list: a sign for what it holds, its name, and how it is set now. */
+private class Tile(val title: String, val icon: ImageVector, val now: String, val open: () -> Unit)
+
+/** One of the pages behind Settings: one of the design's own objects, its name, and what it is set to. */
 @Composable
-private fun PageRow(icon: ImageVector, title: String, now: String, last: Boolean = false, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme; val hair = scheme.outlineVariant; val garden = LocalSkin.current.design == com.anaskhan.jantri.core.Design.BAGH
-    // In the garden each line has a colour of its own; in the sky the sign stands alone.
-    val petal = listOf(0xFF5FBF8A, 0xFFFFD45A, 0xFFF6F1E4, 0xFFFF6FB0, 0xFFFFB6CF, 0xFFFF9C8A, 0xFFC98A5A, 0xFF8FD0E0)[Math.floorMod(SettingsPage.entries.firstOrNull { it.title == title }?.let { if (it == SettingsPage.ABOUT) 7 else it.ordinal } ?: 6, 8)]
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).drawBehind { if (!last) drawLine(hair, Offset(64.dp.toPx(), size.height), Offset(size.width, size.height), 1.dp.toPx()) }.padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(38.dp).then(if (garden) Modifier.background(androidx.compose.ui.graphics.Color(petal), androidx.compose.foundation.shape.CircleShape) else Modifier), contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(23.dp), tint = if (garden) androidx.compose.ui.graphics.Color(0xFF0A2422) else scheme.primary)
+private fun SettingsTile(q: Tile, i: Int, modifier: Modifier) {
+    val skin = LocalSkin.current; val type = MaterialTheme.typography
+    Panel(modifier.fillMaxHeight().padding(vertical = 0.dp), inside = 0.dp, gap = 0.dp) {
+        Box(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = q.open)) {
+            Ornament(i, Modifier.align(Alignment.TopEnd).padding(end = 14.dp).size(width = 44.dp, height = 62.dp))
+            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 12.dp)) {
+                Icon(q.icon, null, Modifier.size(24.dp), tint = skin.key)
+                Text(q.title, Modifier.padding(top = 21.dp), style = type.titleMedium, color = skin.ink, maxLines = 1)
+                Text(q.now, style = type.bodySmall, color = skin.soft, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
         }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(now, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant)
     }
 }

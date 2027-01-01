@@ -61,12 +61,13 @@ class WidgetTest {
         val app = ApplicationProvider.getApplicationContext<Application>()
         for ((n, m) in listOf("dawn" to 400, "noon" to 760, "dusk" to 1052, "night" to 1300)) save("today-$n", WidgetArt(app, s).today(340, 170, at(m), WidgetWords.of(s, at(m))))
         save("today-small", WidgetArt(app, s).today(300, 90, at(760), WidgetWords.of(s, at(760))))
-        for (look in listOf(Look.LIGHT, Look.DARK)) { val v = s.copy(look = look); save("prayers-tall-$look", WidgetArt(app, v).prayers(340, 220, WidgetWords.of(v, at(900)))); save("prayers-$look", WidgetArt(app, v).prayers(340, 120, WidgetWords.of(v, at(900)))) }
+        for (look in listOf(Look.LIGHT, Look.DARK)) { val v = s.copy(look = look); save("prayers-tall-$look", WidgetArt(app, v).prayers(340, 220, at(900), WidgetWords.of(v, at(900)))); save("prayers-$look", WidgetArt(app, v).prayers(340, 120, at(900), WidgetWords.of(v, at(900)))) }
         for (look in listOf(Look.LIGHT, Look.DARK)) { val v = s.copy(look = look); val days = WidgetWords.week(v, at(900)); save("week-$look", WidgetArt(app, v).week(340, 200, days)); save("week-low-$look", WidgetArt(app, v).week(300, 110, days)) }
-        val g = s.copy(design = com.anaskhan.jantri.core.Design.BAGH)
-        for (look in listOf(Look.LIGHT, Look.DARK)) { val v = g.copy(look = look); save("garden-prayers-$look", WidgetArt(app, v).prayers(340, 220, WidgetWords.of(v, at(900)))) }
-        save("garden-next", WidgetArt(app, g).next(165, 170, WidgetWords.of(g, at(900)))); save("garden-ramadan", WidgetArt(app, g).ramadan(165, 170, WidgetWords.countdown(g, at(900))))
-        save("next", WidgetArt(app, s).next(165, 170, WidgetWords.of(s, at(900)))); save("ramadan", WidgetArt(app, s).ramadan(165, 170, WidgetWords.countdown(s, at(900))))
+        for (d in com.anaskhan.jantri.core.Design.entries.drop(1)) for (look in listOf(Look.LIGHT, Look.DARK)) {
+            val v = s.copy(design = d, look = look); val art = WidgetArt(app, v); val w = WidgetWords.of(v, at(900)); val n = "${d.name.lowercase()}-$look"
+            save("$n-today", art.today(340, 170, at(900), w)); save("$n-prayers", art.prayers(340, 220, at(900), w)); save("$n-next", art.next(165, 170, at(900), w)); save("$n-ramadan", art.ramadan(165, 170, WidgetWords.countdown(v, at(900))))
+        }
+        save("next", WidgetArt(app, s).next(165, 170, at(900), WidgetWords.of(s, at(900)))); save("ramadan", WidgetArt(app, s).ramadan(165, 170, WidgetWords.countdown(s, at(900))))
         save("moon", WidgetArt(app, s).moon(165, 170, at(1300), WidgetWords.of(s, at(1300))))
     }
 

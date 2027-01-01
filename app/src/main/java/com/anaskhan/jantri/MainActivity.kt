@@ -1,5 +1,6 @@
 package com.anaskhan.jantri
 
+import androidx.compose.ui.graphics.toArgb
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
@@ -82,16 +83,34 @@ private val tabs = listOf(
 class MainActivity : ComponentActivity() {
 
     /** Lets one of this app's widgets be chosen, and asks the home screen to take it. */
-    private fun offerWidget() {
-        val widgets = getSystemService(android.appwidget.AppWidgetManager::class.java)
-        val all = widgets.getInstalledProvidersForPackage(packageName, null)
-        fun byHand() = android.widget.Toast.makeText(this, "Hold an empty part of the home screen, then choose Widgets", android.widget.Toast.LENGTH_LONG).show()
-        if (!widgets.isRequestPinAppWidgetSupported || all.isEmpty()) return byHand()
-        val look = if (!com.anaskhan.jantri.notify.WidgetArt(this, Store(this).load()).dark) android.R.style.Theme_DeviceDefault_Light_Dialog_Alert else android.R.style.Theme_DeviceDefault_Dialog_Alert
-        android.app.AlertDialog.Builder(this, look).setTitle("Add a widget").setItems(all.map { it.loadLabel(packageManager) }.toTypedArray()) { _, i ->
-            if (!runCatching { widgets.requestPinAppWidget(all[i].provider, null, null) }.getOrDefault(false)) byHand()
-        }.setNegativeButton("Cancel", null).show()
+    /** The widgets to choose from, or nothing where the phone cannot place one for the person. */
+    private fun widgetsOffered(): List<android.appwidget.AppWidgetProviderInfo> {
+        val widgets = getSystemService(android.appwidget.AppWidgetManager::class.java); val all = widgets.getInstalledProvidersForPackage(packageName, null)
+        if (!widgets.isRequestPinAppWidgetSupported || all.isEmpty()) byHand()
+        return if (widgets.isRequestPinAppWidgetSupported) all else emptyList()
     }
+
+    private fun byHand() = android.widget.Toast.makeText(this, "Hold an empty part of the home screen, then choose Widgets", android.widget.Toast.LENGTH_LONG).show()
+
+    private fun place(widget: android.appwidget.AppWidgetProviderInfo) {
+        if (!runCatching { getSystemService(android.appwidget.AppWidgetManager::class.java).requestPinAppWidget(widget.provider, null, null) }.getOrDefault(false)) byHand()
+    }
+
+    /** Tells the phone which colours the app is in, for what it paints itself: the first moment of opening the app, and what lies behind the page. */
+    private fun dress(look: Look, design: com.anaskhan.jantri.core.Design, dark: Boolean) {
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(com.anaskhan.jantri.ui.skinOf(design, dark).base.toArgb()))
+        if (android.os.Build.VERSION.SDK_INT < 31) return
+        getSystemService(android.app.UiModeManager::class.java).setApplicationNightMode(when (look) { Look.LIGHT -> android.app.UiModeManager.MODE_NIGHT_NO; Look.DARK -> android.app.UiModeManager.MODE_NIGHT_YES; Look.SYSTEM -> android.app.UiModeManager.MODE_NIGHT_AUTO })
+        splashScreen.setSplashScreenTheme(when (design) {
+            com.anaskhan.jantri.core.Design.ZAMEEN -> R.style.Theme_Jantri_Zameen; com.anaskhan.jantri.core.Design.TASBIH -> R.style.Theme_Jantri_Tasbih; com.anaskhan.jantri.core.Design.ZEENA -> R.style.Theme_Jantri_Zeena
+            com.anaskhan.jantri.core.Design.SAAYA -> R.style.Theme_Jantri_Saaya; com.anaskhan.jantri.core.Design.SAAHUL -> R.style.Theme_Jantri_Saahul
+        })
+    }
+
+    private var sounds: com.anaskhan.jantri.notify.Sounds? = null
+
+    /** Nothing goes on sounding once the app is left. */
+    override fun onStop() { sounds?.turn(-1f); super.onStop() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -99,25 +118,29 @@ class MainActivity : ComponentActivity() {
         val store = Store(this)
         // What was chosen by a long press on the app's icon.
         val go = if (savedInstanceState == null) intent.getStringExtra("go") else null
-        if (go == "widget") offerWidget()
         setContent {
             var settings by remember { mutableStateOf(store.load()) }
+            var widgets by remember { mutableStateOf(if (go == "widget") widgetsOffered() else emptyList()) }
             val dark = when (settings.look) {
                 Look.SYSTEM -> isSystemInDarkTheme()
                 Look.LIGHT -> false
                 Look.DARK -> true
             }
-            // The clock and battery lie over a picture, which is dark at the top except where the live sky is shown in the light theme.
+            // The clock, the battery and the phone's own buttons are dark on a light page and light on a dark one.
             var showSky by rememberSaveable { mutableStateOf(false) }
-            val pale = showSky && !dark
-            DisposableEffect(pale) {
-                val clear = android.graphics.Color.TRANSPARENT
-                enableEdgeToEdge(if (pale) SystemBarStyle.light(clear, clear) else SystemBarStyle.dark(clear), SystemBarStyle.dark(clear))
+            DisposableEffect(dark) {
+                val clear = android.graphics.Color.TRANSPARENT; val bars = if (dark) SystemBarStyle.dark(clear) else SystemBarStyle.light(clear, clear)
+                enableEdgeToEdge(bars, bars)
                 onDispose { }
             }
+            LaunchedEffect(settings.look, settings.design, dark) { dress(settings.look, settings.design, dark) }
+            val view = androidx.compose.ui.platform.LocalView.current; val live by rememberUpdatedState(settings)
+            val sounds = remember { com.anaskhan.jantri.notify.Sounds(applicationContext, view) { live } }
+            DisposableEffect(Unit) { this@MainActivity.sounds = sounds; onDispose { this@MainActivity.sounds = null; sounds.close() } }
             JantriTheme(dark, settings.design) { com.anaskhan.jantri.ui.Restyling({ settings = settings.copy(design = it); store.save(settings); Scheduler.refresh(this@MainActivity, settings) }) { androidx.compose.runtime.CompositionLocalProvider(com.anaskhan.jantri.ui.LocalFlip provides {
-                settings = settings.copy(look = if (dark) Look.LIGHT else Look.DARK); store.save(settings)
-            }) {
+                settings = settings.copy(look = if (dark) Look.LIGHT else Look.DARK); store.save(settings); Scheduler.refresh(this@MainActivity, settings)
+            }, com.anaskhan.jantri.ui.LocalPlaceNow provides (settings.lat to settings.lng), com.anaskhan.jantri.ui.LocalPlay provides sounds) {
+                if (widgets.isNotEmpty()) com.anaskhan.jantri.ui.WidgetChooser(widgets.map { it.loadLabel(packageManager) }, { widgets = emptyList() }) { i -> place(widgets[i]); widgets = emptyList() }
                 var tab by rememberSaveable { mutableIntStateOf(when (go) { "ramadan" -> 1; "duas" -> 3; else -> 0 }) }
                 var printing by rememberSaveable { mutableStateOf(go == "print") }
                 androidx.compose.runtime.CompositionLocalProvider(com.anaskhan.jantri.ui.LocalPrint provides { printing = true }) {
@@ -172,7 +195,7 @@ class MainActivity : ComponentActivity() {
                 BoxWithConstraints(Modifier.fillMaxSize()) { androidx.compose.runtime.CompositionLocalProvider(
                     LocalPage provides Page(maxHeight, bars), LocalContentColor provides LocalSkin.current.ink,
                 ) {
-                    Backdrop(tab)
+                    Backdrop()
                     val at = time
                     val over = if (printing) "print" else if (showSky) "sky" else if (at != null) "time" else ""
                     AnimatedContent(
@@ -241,7 +264,7 @@ class MainActivity : ComponentActivity() {
                             } }
                         }
                     }
-                    com.anaskhan.jantri.ui.BottomBar(tabs, tab, Modifier.align(Alignment.BottomCenter)) { if (it == tab) page = null; tab = it; leave() }
+                    com.anaskhan.jantri.ui.BottomBar(tabs, tab, Modifier.align(Alignment.BottomCenter), edge = tab != 0 || over != "") { if (it == tab) page = null; tab = it; leave() }
                 } }
                 }
             } } }

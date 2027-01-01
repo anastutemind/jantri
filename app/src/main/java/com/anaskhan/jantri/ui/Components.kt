@@ -83,7 +83,7 @@ fun ToggleRow(title: String, description: String?, checked: Boolean, onChange: (
         Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(end = 14.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             if (description != null) {
                 Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -177,3 +177,9 @@ fun Choice(options: List<String>, selected: Int, modifier: Modifier = Modifier, 
         }
     }
 }
+
+/** A word to press on a sheet. Its ground is 48 high, but the sheet's margin runs to the word itself. */
+@Composable
+internal fun Link(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, ink: Color = MaterialTheme.colorScheme.primary, onClick: () -> Unit) = Box(
+    modifier.padding(top = 12.dp).tuck(top = 14.dp, bottom = 14.dp, side = 10.dp).clip(RoundedCornerShape(14.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 10.dp, vertical = 14.dp),
+) { Text(text, style = MaterialTheme.typography.labelLarge, color = ink.copy(alpha = if (enabled) 1f else 0.5f)) }

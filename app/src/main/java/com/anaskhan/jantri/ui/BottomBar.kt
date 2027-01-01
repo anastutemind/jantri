@@ -1,5 +1,6 @@
 package com.anaskhan.jantri.ui
 
+import androidx.compose.foundation.layout.height
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -19,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,31 +46,40 @@ val Mihrab = androidx.compose.foundation.shape.GenericShape { size, _ ->
 /** How much of the page the bar covers, above the phone's own buttons. */
 val BAR = 84.dp
 
-/** The five pages: a glass pill over the sky, or a dark bed at the garden's foot. */
+/** Whether Today is longer than the screen, as with large letters on a small phone. The tabs then need their own ground, since the page passes under them. */
+internal class Room { var long by androidx.compose.runtime.mutableStateOf(false) }
+internal val LocalRoom = androidx.compose.runtime.staticCompositionLocalOf { Room() }
+
 @Composable
-fun BottomBar(tabs: List<Pair<String, ImageVector>>, selected: Int, modifier: Modifier = Modifier, onPick: (Int) -> Unit) {
-    val skin = LocalSkin.current; val sky = skin.sky; val pill = RoundedCornerShape(34.dp)
-    val small = MaterialTheme.typography.labelMedium.let { it.copy(fontSize = (if (sky) 11.5.sp else 12.5.sp) / LocalDensity.current.fontScale.coerceAtLeast(1f)) }
-    Row(
-        modifier.fillMaxWidth()
-            .then(if (sky && !skin.bare) Modifier else Modifier.background(Brush.verticalGradient(listOf(Color.Transparent, skin.base.copy(alpha = if (skin.bare) 0.92f else 0.98f), skin.base, skin.base))))
-            .navigationBarsPadding()
-            .then(if (sky && !skin.bare) Modifier.padding(horizontal = 14.dp, vertical = 8.dp).clip(pill).background(Color(0xEB0A0E22)).border(1.dp, skin.rim, pill).padding(6.dp) else Modifier.padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 6.dp)),
-        horizontalArrangement = Arrangement.SpaceAround,
-    ) {
-        tabs.forEachIndexed { i, (label, icon) ->
-            val on = i == selected; val rise by animateFloatAsState(if (on) 1f else 0f, tween(260), label = "tab")
-            val ink = if (skin.bare) lerp(skin.soft.copy(alpha = 0.82f), skin.accent, rise) else if (sky) lerp(Color.White.copy(alpha = 0.76f), skin.onInk, rise) else lerp(Color(0xFFCFE0D6), Color.White, rise)
-            Column(
-                Modifier.weight(1f).then(if (sky && !skin.bare) Modifier.clip(RoundedCornerShape(28.dp)).background(Color.White.copy(alpha = rise)) else Modifier.clip(RoundedCornerShape(18.dp)))
-                    .selectable(on, role = Role.Tab) { onPick(i) }.padding(vertical = if (sky) 8.dp else 3.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Box(Modifier.size(width = 56.dp, height = if (sky) 24.dp else 34.dp), contentAlignment = Alignment.Center) {
-                    if (!sky && rise > 0f) Box(Modifier.matchParentSize().padding(horizontal = (10 * (1 - rise)).dp).background(Color(0xFFD63A6E).copy(alpha = rise), RoundedCornerShape(17.dp)))
-                    Icon(icon, null, Modifier.size(22.dp), tint = ink)
+internal fun LongPage(long: Boolean) { val room = LocalRoom.current; androidx.compose.runtime.SideEffect { room.long = long } }
+
+/** The five pages. The tabs stand on the page's own ground; under the stairs they are the lowest step, with its lit edge on every page but Today, where the stairs run into it. */
+@Composable
+fun BottomBar(tabs: List<Pair<String, ImageVector>>, selected: Int, modifier: Modifier = Modifier, edge: Boolean = selected != 0, onPick: (Int) -> Unit) {
+    val edge = edge || LocalRoom.current.long
+    val skin = LocalSkin.current; val step = skin.design == Design.ZEENA || skin.design == Design.SAAHUL
+    val small = MaterialTheme.typography.labelMedium.let { it.copy(fontSize = 11.5.sp / LocalDensity.current.fontScale.coerceAtLeast(1f)) }
+    Column(modifier.fillMaxWidth()) {
+        if (step && edge) Box(Modifier.fillMaxWidth().height(12.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = if (skin.dark) 0.30f else 0.14f)))))
+        Row(
+            Modifier.fillMaxWidth()
+                .then(
+                    if (step) Modifier.background(if (edge) Brush.verticalGradient(0f to lerp(skin.foot, Color.White, if (skin.dark) 0.10f else 0.40f), 0.05f to skin.foot, 1f to skin.foot) else Brush.verticalGradient(listOf(Color.Transparent, skin.foot.copy(alpha = 0f))))
+                    else Modifier.background(Brush.verticalGradient(0f to skin.foot.copy(alpha = 0f), 0.13f to skin.foot.copy(alpha = 0.75f), 0.24f to skin.foot, 1f to skin.foot)),
+                )
+                .navigationBarsPadding().padding(start = 8.dp, end = 8.dp, top = if (step && edge) 8.dp else 12.dp, bottom = 6.dp),
+            horizontalArrangement = Arrangement.SpaceAround,
+        ) {
+            tabs.forEachIndexed { i, (label, icon) ->
+                val on = i == selected; val rise by animateFloatAsState(if (on) 1f else 0f, tween(260), label = "tab")
+                val ink = lerp(skin.soft, skin.key, rise)
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).selectable(on, role = Role.Tab) { onPick(i) }.padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Box(Modifier.size(width = 56.dp, height = 24.dp), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(22.dp), tint = ink) }
+                    Text(label, style = small, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = ink, maxLines = 1, softWrap = false)
                 }
-                Text(label, style = small, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = ink, maxLines = 1, softWrap = false)
             }
         }
     }

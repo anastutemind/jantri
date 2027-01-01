@@ -17,6 +17,6 @@ import com.anaskhan.jantri.ui.LocalSkin
 @Composable
 internal fun Stage(dark: Boolean, design: Design = Design.ZAMEEN, tab: Int = 0, content: @Composable () -> Unit) = JantriTheme(dark = dark, design = design) {
     CompositionLocalProvider(LocalContentColor provides LocalSkin.current.ink) {
-        Box(Modifier.fillMaxSize()) { Backdrop(tab); Box(Modifier.padding(horizontal = 16.dp)) { content() } }
+        Box(Modifier.fillMaxSize()) { Backdrop(); Box(Modifier.padding(horizontal = 16.dp)) { content() } }
     }
 }

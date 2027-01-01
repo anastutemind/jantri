@@ -15,13 +15,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -81,23 +79,16 @@ fun PlaceQuestion(s: Settings, onChange: (Settings) -> Unit) {
     var cities by rememberSaveable { mutableStateOf(false) }
     val finder = rememberFinder { onChange(s.at(context, it)) }
     if (cities) return CityPickerDialog(onDismiss = { cities = false }, onPick = { onChange(s.at(it)) })
-    AlertDialog(
-        onDismissRequest = { onChange(s.copy(placeAsked = true, placeIsGuess = true)) },
-        icon = { Icon(Icons.Outlined.Place, null, tint = MaterialTheme.colorScheme.primary) },
-        title = { Text("Where are you?") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Sehri, iftar, prayer times and the new moon are worked out for your place.")
-                Button(onClick = finder.start, enabled = !finder.looking, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text(if (finder.looking) "Finding you" else "Use my location") }
-                OutlinedButton(onClick = { cities = true }, modifier = Modifier.fillMaxWidth()) { Text("Choose a city") }
-                Text(
-                    finder.note ?: "Your location is read once and stays on this phone.", style = MaterialTheme.typography.bodyMedium,
-                    color = if (finder.note == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
-                )
-            }
-        },
-        confirmButton = { TextButton(onClick = { onChange(s.copy(placeAsked = true, placeIsGuess = true)) }) { Text("Not now, use ${s.placeName.substringBefore(",")}") } },
-    )
+    val later = { onChange(s.copy(placeAsked = true, placeIsGuess = true)) }
+    Popup("Where are you?", later, "Not now, use ${s.placeName.substringBefore(",")}") {
+        Text("Sehri, iftar, prayer times and the new moon are worked out for your place.", Modifier.even())
+        Button(onClick = finder.start, enabled = !finder.looking, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 52.dp)) { Text(if (finder.looking) "Finding you" else "Use my location", style = MaterialTheme.typography.titleMedium) }
+        OutlinedButton(onClick = { cities = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Choose a city", style = MaterialTheme.typography.titleMedium) }
+        Text(
+            finder.note ?: "Your location is read once and stays on this phone.", Modifier.even(), style = MaterialTheme.typography.bodyMedium,
+            color = if (finder.note == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+        )
+    }
 }
 
 /** The place every time on the page belongs to, one tap from being changed. */

@@ -1,6 +1,6 @@
 """Walks through the trial app on a virtual phone with real taps and swipes, and keeps pictures and films of it.
 
-    walk.py APK FOLDER zameen|tasbih     one design, every page, dark and light
+    walk.py APK FOLDER DESIGN            zameen, tasbih, zeena, saaya or saahul: every page, dark and light
     walk.py APK FOLDER update OLD_APK    puts the app over an older one and looks for lost settings
 
 It stops with an error if the app closes itself, if a page can be dragged sideways, or if a swipe leaves a page part way.
@@ -162,34 +162,34 @@ def pages(design, look):
         top()
 
 
+DUAS = ("Good in both worlds", "When worry or debt", "Light on the tongue")
+
+
 def dua():
-    found = [n for n, _ in words() if re.fullmatch(r"\d+ of \d+", n)]
-    return int(found[0].split()[0]) if found else 0
+    """Which dua of the three is open, and where the middle of its title stands. Its small name further down does not count."""
+    for name, (x0, y0, x1, y1) in words():
+        for n, title in enumerate(DUAS, 1):
+            if name.startswith(title) and y0 < 0.6 * H:
+                return n, (x0 + x1) / 2
+    return 0, None
 
 
 def duas(design):
     """Swipes that are quick, slow, short, slanted and cut off."""
     tab(3)
-    press("Every day", 1)
-    where = [b for n, b in words() if n.startswith("Any time")]
-    home = where[0][0] if where else None
+    press("Every day", 1.5)
+    if dua()[0] != 1:
+        wrong.append(f"{design} duas: the group opens on {dua()[0]}, not its first")
 
     def check(name, want):
         # The page is given time to come to rest, as slowly as this phone draws.
-        for _ in range(5):
-            at = dua()
-            if at == want:
-                break
+        for _ in range(6):
+            at, middle = dua()
+            if at == want and abs(middle - W / 2) <= 3:
+                return
             time.sleep(1.5)
-        rest = [b[0] for n, b in words() if re.fullmatch(r"\d+ of \d+", n)]
-        if at != want:
-            wrong.append(f"{design} duas, {name}: on {at}, not {want}")
-        if home is not None and rest and centre is not None and abs(rest[0] - centre) > 2:
-            wrong.append(f"{design} duas, {name}: the page rests {rest[0] - centre} away from its place")
+        wrong.append(f"{design} duas, {name}: on {at} with its middle at {middle}, not {want} at {W / 2}")
 
-    while dua() > 1:
-        press("Dua before", 1.5)
-    centre = next((b[0] for n, b in words() if re.fullmatch(r"\d+ of \d+", n)), None)
     y = 0.45
     swipe(0.85, y, 0.2, y, 180); check("quick swipe", 2)
     swipe(0.6, y, 0.52, y, 400); check("short swipe", 2)
@@ -217,8 +217,18 @@ def settings_page(name):
     press(name)
 
 
-def choose(right):
-    tap(0.74 if right else 0.27, 0.36, 3)
+TITLES = {"zameen": "Zameen, the Earth", "tasbih": "Tasbih, the beads", "zeena": "Zeena, the stairs", "saaya": "Saaya, the shadow", "saahul": "Saahul, the weights"}
+
+
+def choose(design):
+    """Taps the picture of a design; the later ones stand further down."""
+    for _ in range(5):
+        spot = next((b for n, b in words() if n.startswith(TITLES[design])), None)
+        # A row that lies under the bar would hand the tap to the bar.
+        if spot and (spot[1] + spot[3]) / 2 < 0.8 * H:
+            break
+        swipe(0.5, 0.7, 0.5, 0.45, 500)
+    press(TITLES[design], 3)
 
 
 adb("root")
@@ -258,7 +268,9 @@ def update(old):
     adb("push", f"{OUT}/kept.xml", "/data/local/tmp/kept.xml")
     shell(f"cat /data/local/tmp/kept.xml > /data/data/{APP}/shared_prefs/jantri.xml")
     launch()
-    # The older app reads this and writes it out again in its own way.
+    # The older app reads this and writes it out again in its own way. Its switch for light and dark stands on Duas, not on Today.
+    find_bar()
+    tab(3)
     press("Switch to light theme")
     shot("update-0-older")
     before = saved()
@@ -276,17 +288,18 @@ def update(old):
     for want in ("Panjim", "Alert for Asr, on", "Alert for Isha, on", "Alert for Dhuhr, off", "Alert for Sehri ends, on"):
         if not any(n.startswith(want) for n in seen):
             wrong.append(f"after the update '{want}' is not on Today: {seen[:30]}")
-    # The app writes its settings out when one changes; the switch for light and dark stands on Duas.
+    # The app writes its settings out when one changes; the switch for light and dark stands on every page.
     find_bar()
     tab(3)
     press("Switch to dark theme")
     after = saved()
     lost = {k: (v, after.get(k)) for k, v in before.items() if k not in ("look", "design") and after.get(k) != v}
-    offered = ("ZAMEEN", "TASBIH")
-    want = before.get("design") if before.get("design") in offered else "TASBIH" if before.get("design") == "BAGH" else "ZAMEEN"
+    want = before.get("design") if (before.get("design") or "").lower() in TITLES else "TASBIH" if before.get("design") == "BAGH" else "ZAMEEN"
     print("design:", before.get("design"), "became", after.get("design"), flush=True)
     if after.get("design") != want:
         wrong.append(f"the design became {after.get('design')}, not {want}")
+    if "quiet" in after and after["quiet"]:
+        wrong.append(f"sounds were switched off by the update: {after['quiet']}")
     print("settings kept:", len(before) - len(lost), "of", len(before), "; new:", sorted(set(after) - set(before)), flush=True)
     if lost:
         wrong.append(f"lost in the update: {lost}")
@@ -330,13 +343,49 @@ def tour():
 
 
 def light(design):
-    tab(3, 3)
-    top()
+    # One switch in the same spot on every page.
+    spots = {}
+    for n, page in enumerate(("today", "ramadan", "moon", "duas", "settings")):
+        tab(n, 3)
+        top()
+        spots[page] = next((b for w, b in words() if w.startswith("Switch to light theme")), None)
+    print("   the switch stands at", spots, flush=True)
+    middles = [((b[0] + b[2]) // 2, (b[1] + b[3]) // 2) for b in spots.values() if b]
+    if len(middles) < 5 or max(max(m) - min(m) for m in zip(*middles)) > 6:
+        wrong.append(f"{design}: the switch is not in one spot on every page: {spots}")
     press("Switch to light theme")
     pages(design, "light")
 
 
 BAR = 0.94
+
+
+def play(design):
+    """Moves the picture on Today by hand; every time and every alert must be the same after it."""
+    tab(0, 4)
+    top()
+    def fixed():
+        return sorted(n for n, _ in words() if re.fullmatch(r"\d{1,2}:\d\d", n) or n.startswith("Alert for"))
+    # The countdown runs on by itself, so it is left out: only what stays the same untouched is held against what is there after.
+    first = fixed()
+    time.sleep(3)
+    still = [n for n in fixed() if n in first]
+
+    def move():
+        swipe(0.45, 0.6, 0.2, 0.58, 500, 0.6)
+        swipe(0.7, 0.5, 0.4, 0.42, 700, 0.6)
+        swipe(0.16, 0.45, 0.16, 0.36, 500, 3)
+        for thing in ("The ball", "The weight of Isha"):
+            spot = next((b for n, b in words() if n.startswith(thing)), None)
+            if spot:
+                shell(f"input tap {(spot[0] + spot[2]) // 2} {(spot[1] + spot[3]) // 2}")
+        time.sleep(6)
+
+    film(f"film-play-{design}", move)
+    alive(f"{design}, moved by hand")
+    after = fixed()
+    if len(still) < 14 or [n for n in after if n in still] != still or len(after) > len(first):
+        wrong.append(f"{design}: moving the picture changed what is written: {still} became {after}")
 
 
 def find_bar():
@@ -361,6 +410,7 @@ if PART == "zameen":
     pages("zameen", "dark")
     duas("zameen")
     film("film-zameen", tour)
+    play("zameen")
     tab(0)
     top()
     press("Asr")
@@ -384,11 +434,32 @@ if PART == "zameen":
     time.sleep(4)
     shot("side-zameen")
     alive("on its side")
+elif PART in ("zeena", "saaya", "saahul"):
+    settings_page("Design")
+    choose(PART)
+    alive("the switch")
+    if saved().get("design") != PART.upper():
+        wrong.append(f"the switch did not change the design: {saved().get('design')}")
+    # The later designs stand further down, and the way back is at the top of the page.
+    top()
+    press("Back")
+    pages(PART, "dark")
+    play(PART)
+    tab(0)
+    press("Asr")
+    shot(f"{PART}-asr")
+    press("Back")
+    light(PART)
+    shell("wm size 720x1280; wm density 320; settings put system font_scale 1.3")
+    W, H = 720, 1280
+    launch()
+    shot(f"small-{PART}")
+    edges("small screen, large letters")
 else:
     def switch():
         settings_page("Design")
         time.sleep(1)
-        choose(True)
+        choose("tasbih")
         shot("switch-design-tasbih")
         tab(0, 4)
         tab(1, 3)
@@ -397,12 +468,13 @@ else:
     film("film-switch", switch)
     alive("the switch")
     settings_page("Design")
-    if not any(n == "Tasbih, the beads" and b[1] > H * 0.55 for n, b in words()):
+    if saved().get("design") != "TASBIH":
         wrong.append("the switch did not change the design")
     press("Back")
     pages("tasbih", "dark")
     duas("tasbih")
     film("film-tasbih", tour)
+    play("tasbih")
     shell("date 123017432026.40")
     launch()
     film("film-maghrib", lambda: time.sleep(40))

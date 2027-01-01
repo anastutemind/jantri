@@ -1,5 +1,12 @@
 package com.anaskhan.jantri.ui
 
+import kotlin.math.abs
+import kotlinx.coroutines.launch
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -125,7 +132,7 @@ internal fun BeadsToday(v: TodayView) {
     val target = lay(day, next)
 
     BoxWithConstraints(Modifier.bleed().fillMaxWidth()) {
-        val u = (maxWidth.value / 412f).coerceIn(0.84f, 1.25f); val side = maxWidth * 0.31f; val top = v.top + 57.dp * u.coerceAtMost(1f)
+        val u = (maxWidth.value / 412f).coerceIn(0.84f, 1.25f); val top = v.top + 74.dp * u.coerceAtMost(1f)
         val room = (page.height - page.bar - top).value - 34f
         // Stones, rows and gaps shrink together on a short phone and spread on a tall one.
         val k = (room / STRING).coerceIn(0.74f * (0.4f + 0.6f * scale), 1.18f * u); val z = minOf(u, k * 1.04f)
@@ -140,14 +147,26 @@ internal fun BeadsToday(v: TodayView) {
             val was = lay(before, a.coerceAtMost(before.size - 1))
             day.indices.map { i -> Spot(day[i], i, target.y[i] - span * (1 - p), if (i == next) 1f else 0f) } + before.indices.map { i -> Spot(before[i], i, was.y[i] + span * p, if (i == a) 1f else 0f) }
         }
+        // A finger can slide a stone along the cord. It pushes the ones it meets, the names stay where they are, and the string settles when it is let go.
+        val tug = remember { Animatable(0f) }; var held by remember { mutableIntStateOf(-1) }; val scope = rememberCoroutineScope(); val play = LocalPlay.current
+        fun size(q: Spot) = (SMALL + (LARGE - SMALL) * q.large) * z / k * 1.10f
+        fun pushed(by: Float): Pair<List<Float>, Int> {
+            val order = spots.sortedBy { it.at }; val g = order.indexOfFirst { it.b.m.mark.ordinal == held && it.b.date == date }; if (g < 0 || by == 0f) return spots.map { it.at } to 0
+            val at = order.map { it.at }.toFloatArray(); at[g] += 74f * kotlin.math.tanh(by / 90f); var met = 0
+            for (i in g - 1 downTo 0) { val most = at[i + 1] - size(order[i]) - size(order[i + 1]) - if (order[i].b.m.makruh != null) CLAY * 0.7f else 0f; if (at[i] > most) { at[i] = most; met++ } else break }
+            for (i in g + 1 until at.size) { val least = at[i - 1] + size(order[i]) + size(order[i - 1]) + if (order[i - 1].b.m.makruh != null) CLAY * 0.7f else 0f; if (at[i] < least) { at[i] = least; met++ } else break }
+            return spots.map { q -> at[order.indexOf(q)] } to met
+        }
+        val (lies, touching) = pushed(tug.value); val met = remember { intArrayOf(0) }
+        androidx.compose.runtime.SideEffect { if (touching > met[0]) play.hit(Sfx.BEADS, (0.55f + 0.12f * touching).coerceAtMost(1f)); met[0] = touching }
         val counter = target.counter
         // One small bead for every ten minutes still to go, five at most.
         val parts = v.left.split(":").map { it.toIntOrNull() ?: 0 }; val togo = parts[0] * 60 + parts[1] + if (parts[2] > 0) 1 else 0; val seeds = ((togo + 9) / 10).coerceIn(0, 5)
 
         Box(Modifier.fillMaxWidth().height(tall).clipToBounds().background(skin.base)) {
-            Picture(R.drawable.tasbih_cloth, Modifier.matchParentSize())
+            Picture(if (skin.dark) R.drawable.tasbih_cloth else R.drawable.tasbih_cloth_light, Modifier.matchParentSize())
             Canvas(Modifier.matchParentSize()) {
-                val dp = density; val wide = u * dp
+                val dp = density; val wide = u * dp; val dusk = if (skin.dark) 0.92f else 0.55f
                 fun x(py: Float) = curve(py / dp / k.coerceAtLeast(0.01f)) * wide
                 fun turn(py: Float) = Math.toDegrees(-atan(((x(py + 4 * dp) - x(py - 4 * dp)) / (8 * dp)).toDouble())).toFloat()
                 fun put(im: ImageBitmap?, py: Float, side: Float, high: Float = side, drop: Float = 0f, alpha: Float = 1f) {
@@ -155,31 +174,32 @@ internal fun BeadsToday(v: TodayView) {
                     rotate(turn(py), c) { drawImage(im, dstOffset = IntOffset((c.x - side / 2).roundToInt(), (c.y + drop - high / 2).roundToInt()), dstSize = IntSize(side.roundToInt(), high.roundToInt()), alpha = alpha, filterQuality = FilterQuality.Medium) }
                 }
                 /** A shadow keeps its direction whichever way the string turns. */
-                fun shade(im: ImageBitmap?, py: Float, side: Float, high: Float = side, drop: Float = 0f) { im ?: return; drawImage(im, dstOffset = IntOffset((x(py) - side / 2).roundToInt(), (py + drop - high / 2).roundToInt()), dstSize = IntSize(side.roundToInt(), high.roundToInt()), alpha = 0.92f, filterQuality = FilterQuality.Medium) }
+                fun shade(im: ImageBitmap?, py: Float, side: Float, high: Float = side, drop: Float = 0f) { im ?: return; drawImage(im, dstOffset = IntOffset((x(py) - side / 2).roundToInt(), (py + drop - high / 2).roundToInt()), dstSize = IntSize(side.roundToInt(), high.roundToInt()), alpha = dusk, filterQuality = FilterQuality.Medium) }
                 val unit = 100 * z * dp
                 class Thing(val kind: Int, val at: Float, val r: Float, val i: Int = 0)
                 val things = mutableListOf<Thing>()
-                spots.forEach { q ->
+                val moved = spots.indices.map { Spot(spots[it].b, spots[it].i, lies[it], spots[it].large) }
+                moved.forEach { q ->
                     val r = (SMALL + (LARGE - SMALL) * q.large) / 100 * unit; val py = y(q.at).toPx()
                     things += Thing(0, py, r, q.b.m.mark.ordinal)
                     if (q.b.m.makruh != null) things += Thing(2, py + r + (10.5f * z) * dp, 0f)
                 }
-                val end = spots.maxBy { it.at }.let { y(it.at + if (it.large > 0.5f) STEP + GAP - 14 else 46f + if (it.b.m.makruh != null) CLAY else 0f).toPx() }
+                val end = moved.maxBy { it.at }.let { y(it.at + if (it.large > 0.5f) STEP + GAP - 14 else 46f + if (it.b.m.makruh != null) CLAY else 0f).toPx() }
                 // The small beads hang between the counter's stone and the one that came down last.
-                val near = spots.filter { it.b.date == date }.maxByOrNull { it.large }
+                val near = moved.filter { it.b.date == date }.maxByOrNull { it.large }
                 if (near != null) for (i in 0 until seeds) {
-                    val low = spots.filter { it.at > near.at && it.b.date == near.b.date }.minByOrNull { it.at }?.let { y(it.at).toPx() - SMALL / 100 * unit * 1.36f } ?: (end - 22 * z * dp)
+                    val low = moved.filter { it.at > near.at && it.b.date == near.b.date }.minByOrNull { it.at }?.let { y(it.at).toPx() - SMALL / 100 * unit * 1.36f } ?: (end - 22 * z * dp)
                     val high = y(near.at).toPx() + LARGE / 100 * unit * 1.30f + if (near.b.m.makruh != null) 17 * z * dp else 0f
                     val step = minOf((low - high) / 5.1f, 16.6f * z * dp); val py = low - step * (i + 0.5f); if (py > high) things += Thing(1, py, 0f)
                 }
-                val first = spots.minBy { it.at }.let { y(it.at).toPx() - (SMALL + (LARGE - SMALL) * it.large) / 100 * unit * 1.4f }
+                val first = moved.minBy { it.at }.let { y(it.at).toPx() - (SMALL + (LARGE - SMALL) * it.large) / 100 * unit * 1.4f }
                 var up = first - 8 * z * dp; while (up > -20 * dp) { things += Thing(1, up, 0f); up -= 16.6f * z * dp }
                 // Shadows first, so that none falls on a stone; then the cord; then the stones.
                 val twist = 0.1848f * unit; var c = -twist
                 while (c < end) {
                     // Edge to edge, to the pixel: a shadow laid twice would show as a line.
                     val a0 = c.roundToInt(); val a1 = (c + twist).roundToInt(); val side = 0.983f * unit
-                    sprites.shades[3]?.let { drawImage(it, dstOffset = IntOffset((x(c + twist / 2) - side / 2).roundToInt(), a0), dstSize = IntSize(side.roundToInt(), a1 - a0), alpha = 0.92f, filterQuality = FilterQuality.Low) }; c += twist
+                    sprites.shades[3]?.let { drawImage(it, dstOffset = IntOffset((x(c + twist / 2) - side / 2).roundToInt(), a0), dstSize = IntSize(side.roundToInt(), a1 - a0), alpha = dusk, filterQuality = FilterQuality.Low) }; c += twist
                 }
                 shade(sprites.shades[4], end, 3.2f * unit, drop = 0.8f * unit)
                 things.forEach { t -> when (t.kind) { 0 -> shade(sprites.shades[0], t.at, t.r * 9.565f); 1 -> shade(sprites.shades[1], t.at, 1.4f * unit); else -> shade(sprites.shades[2], t.at, 1.8f * unit) } }
@@ -190,19 +210,25 @@ internal fun BeadsToday(v: TodayView) {
                 drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.55f to skin.base.copy(alpha = 0.92f), 1f to skin.base, startY = size.height - page.bar.toPx() - 44.dp.toPx(), endY = size.height))
             }
             val pad = (134 * u).dp;  val fit = scale.coerceAtMost(1.22f) / scale
-            Row(Modifier.fillMaxWidth().padding(top = (v.top - 1.dp).coerceAtLeast(0.dp), start = pad, end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                CompositionLocalProvider(LocalContentColor provides skin.soft) { Box(Modifier.widthIn(max = side)) { PlaceLine(s, v.onChange, plain = true) } }
-                DayText(v, type.bodyMedium, Modifier.weight(1f).padding(start = 10.dp))
-            }
+            DayLine(v, Modifier.padding(top = v.top, start = pad, end = 16.dp))
+            Box(
+                Modifier.width(pad - 4.dp).fillMaxHeight().pointerInput(k, top) {
+                    detectVerticalDragGestures(
+                        onDragStart = { o -> val g = spots.filter { it.b.date == date }.minByOrNull { abs(y(it.at).toPx() - o.y) }; held = g?.b?.m?.mark?.ordinal ?: -1; scope.launch { tug.snapTo(0f) } },
+                        onDragEnd = { scope.launch { val from = tug.value; var back = false; tug.animateTo(0f, spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessLow)) { if (!back && value * from <= 0) { back = true; play.hit(Sfx.BEADS, 0.6f) } } } },
+                        onDragCancel = { scope.launch { tug.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessLow)) } },
+                    ) { c, dy -> c.consume(); scope.launch { tug.snapTo(tug.value + dy / density / k) } }
+                },
+            )
             spots.forEach { q ->
                 val r = (SMALL + (LARGE - SMALL) * q.large) * z
                 // Passing under the place and the date, a line fades out.
-                val seen = ((y(q.at) - v.top - 26.dp) / 18.dp).coerceIn(0f, 1f); if (seen == 0f || y(q.at) > tall) return@forEach
+                val seen = ((y(q.at) - v.top - 42.dp) / 18.dp).coerceIn(0f, 1f); if (seen == 0f || y(q.at) > tall) return@forEach
                 BeadRow(q.b, q.large, v, y(q.at), pad, z * fit, 40.dp * z, Modifier.alpha(seen))
                 q.b.m.makruh?.let { m ->
                     val live = q.b.date == today && m.holds(minute); val at = y(q.at) + (r + 10.5f * z).dp; val tall2 = 22.dp * z
                     Row(Modifier.fillMaxWidth().alpha(seen).offset(y = at - tall2 / 2).height(tall2).padding(start = pad, end = 20.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-                        val st = type.bodyMedium.copy(fontSize = (14 * z * fit).sp, lineHeight = (18 * z * fit).sp, fontWeight = FontWeight.Bold); val red = if (live) Color(0xFFFFA489) else Color(0xFFE6B791)
+                        val st = type.bodyMedium.copy(fontSize = (14 * z * fit).sp, lineHeight = (18 * z * fit).sp, fontWeight = FontWeight.Bold); val red = if (live) skin.redSheet else skin.red
                         Text(if (live) "Makruh now" else "Makruh", style = st, color = red, maxLines = 1, softWrap = false)
                         Spacer(Modifier.weight(1f).padding(horizontal = 8.dp).height(2.dp).drawBehind { drawLine(red.copy(alpha = 0.45f), Offset(0f, size.height / 2), Offset(size.width, size.height / 2), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))) })
                         Text(Moments.span(m, s), style = st, color = red, maxLines = 1, softWrap = false)

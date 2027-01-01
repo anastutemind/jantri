@@ -1,3 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- What each design stands on, for the first moment of opening the app. The same colours as the skins in Theme.kt. -->
+    <color name="ground_zameen">#E8EFF8</color>
+    <color name="ground_tasbih">#EADFCB</color>
+    <color name="ground_zeena">#D8B195</color>
+    <color name="ground_saaya">#DFD9CD</color>
+    <color name="ground_saahul">#B9C9CC</color>
 </resources>
