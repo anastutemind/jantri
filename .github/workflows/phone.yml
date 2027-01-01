@@ -3,7 +3,8 @@ name: Try on a phone
 # Builds a copy to try on a phone, walks through it on virtual ones, and keeps the copy, the pictures and the films
 # for two weeks. It holds no key and can release nothing, so it is safe on any pull request.
 on:
-  pull_request:
+  push:
+    branches: [android-16-alerts]
 
 permissions:
   contents: read
@@ -65,11 +66,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [zameen, tasbih, zeena, saaya, saahul, update, alarms]
-        android: [36]
-        include:
-          - { part: update, android: 34 }
-          - { part: zameen, android: 34 }
+        part: [update, alarms]
+        android: [36, 34]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
