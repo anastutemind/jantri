@@ -3,7 +3,7 @@ name: Build and test
 # Tests the app and builds the release bundle. It holds no key, so it is safe on any pull request.
 on:
   push:
-    branches: [print-page-check]
+    branches: [print-page-check-2]
   pull_request:
   workflow_call:
     outputs:
