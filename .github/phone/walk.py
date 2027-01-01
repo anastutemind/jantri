@@ -407,6 +407,11 @@ time.sleep(2)
 find_bar()
 
 if PART == "zameen":
+    # A new phone opens in the beads.
+    settings_page("Design")
+    choose("zameen")
+    top()
+    press("Back")
     pages("zameen", "dark")
     duas("zameen")
     film("film-zameen", tour)
@@ -465,6 +470,10 @@ else:
         tab(1, 3)
         tab(2, 3)
 
+    settings_page("Design")
+    choose("zameen")
+    top()
+    press("Back")
     film("film-switch", switch)
     alive("the switch")
     settings_page("Design")

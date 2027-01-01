@@ -50,11 +50,11 @@ private const val WIDE = 260f
 internal class Around(val top: Float, val foot: Float, val left: Float, val right: Float)
 
 internal fun around(d: Design) = when (d) {
-    Design.ZAMEEN -> Around(33f, 16f, 18f, 18f)
-    Design.TASBIH -> Around(33f, 68f, 54f, 54f)
-    Design.ZEENA -> Around(30f, 12f, 12f, 132f)
+    Design.ZAMEEN -> Around(38f, 21f, 18f, 18f)
+    Design.TASBIH -> Around(38f, 73f, 54f, 54f)
+    Design.ZEENA -> Around(32f, 12f, 12f, 132f)
     Design.SAAYA -> Around(40f, 18f, 24f, 24f)
-    Design.SAAHUL -> Around(36f, 62f, 28f, 62f)
+    Design.SAAHUL -> Around(38f, 66f, 28f, 62f)
 }
 
 /** Where the sheet goes: as large as [room] allows with its [tall] shape and the things around it, in the middle of what is left. */
@@ -149,15 +149,16 @@ private class Wall(private val s: DrawScope, private val props: Props, private v
                 }
                 print(b, if (press.still) 1f else 1f - press.ready)
                 shade()
-                if (d == Design.ZAMEEN) { put(R.drawable.wall_rail_z, -16f, -40f, 306f, 60f); put(R.drawable.wall_foot_z, -16f, -12f, 306f, 36f, r.bottomLeft) }
-                if (d == Design.TASBIH) { put(R.drawable.wall_rail_t, -16f, -40f, 306f, 60f); put(R.drawable.wall_foot_t, -16f, -12f, 306f, 36f, r.bottomLeft) }
+                // The rods hold the paper by its very edge, so that nothing on it is hidden.
+                if (d == Design.ZAMEEN) { put(R.drawable.wall_rail_z, -16f, -44.8f, 306f, 60f); put(R.drawable.wall_foot_z, -16f, -7.5f, 306f, 36f, r.bottomLeft) }
+                if (d == Design.TASBIH) { put(R.drawable.wall_rail_t, -16f, -44.8f, 306f, 60f); put(R.drawable.wall_foot_t, -16f, -7.5f, 306f, 36f, r.bottomLeft) }
             }
             Design.ZEENA -> folds(b)
             Design.SAAHUL -> {
                 val high = (r.height * press.out).coerceAtLeast(10 * u); cast(high)
                 if (b != null) { val top = (b.height * (1 - high / r.height)).roundToInt().coerceIn(0, b.height - 1); s.image(b, IntOffset(0, top), IntSize(b.width, b.height - top), r.left, r.top, r.right, r.top + high, 1f) } else paper(high)
                 shade(high)
-                put(if (dark) R.drawable.wall_batten else R.drawable.wall_batten_light, -14f, -10f, 298f, 70f, Offset(r.left, r.top + high))
+                put(if (dark) R.drawable.wall_batten else R.drawable.wall_batten_light, -14f, -5.9f, 298f, 70f, Offset(r.left, r.top + high))
             }
         }
     }
@@ -190,9 +191,8 @@ private class Wall(private val s: DrawScope, private val props: Props, private v
         fun band(from: Float, to: Float, vararg c: Pair<Float, Color>) = Brush.linearGradient(*c, start = o + n * (from * u), end = o + n * (to * u))
         // Night lies on the sheet, and more thinly on the wall around it.
         fun dark(most: Float) = band(-16f, 22f, 0f to night.copy(alpha = 0f), 0.45f to night.copy(alpha = most * 0.55f * k), 1f to night.copy(alpha = most * k))
-        val from = r.top + 4.6f * u; val to = r.bottom - 4.6f * u // between the two rods
-        s.clipRect(r.left, from, r.right, to, androidx.compose.ui.graphics.ClipOp.Difference) { drawRect(dark(deep * if (dark) 0.6f else 0.3f)) }
-        s.clipRect(r.left, from, r.right, to) { drawRect(dark(deep)) }
+        s.clipRect(r.left, r.top, r.right, r.bottom, androidx.compose.ui.graphics.ClipOp.Difference) { drawRect(dark(deep * if (dark) 0.6f else 0.3f)) }
+        s.clipRect(r.left, r.top, r.right, r.bottom) { drawRect(dark(deep)) }
         // Near the line the air itself is lit: gold on the day's side, red on the night's.
         val red = Color(0xFFE0531A); val gold = Color(0xFFFFB46A); val core = Color(0xFFFFE3BC)
         s.drawRect(band(-64f, 52f, 0f to gold.copy(alpha = 0f), 0.30f to gold.copy(alpha = 0.10f * k), 0.50f to gold.copy(alpha = 0.46f * k), 0.545f to core.copy(alpha = 0.86f * k), 0.575f to gold.copy(alpha = 0.62f * k), 0.66f to red.copy(alpha = 0.34f * k), 0.82f to red.copy(alpha = 0.10f * k), 1f to red.copy(alpha = 0f)))
@@ -205,14 +205,14 @@ private class Wall(private val s: DrawScope, private val props: Props, private v
     // Tasbih: a string of beads rolls down the sheet, and then hangs under it.
 
     /** Where the middle of the string is. Finished, it hangs a little under the sheet's foot. */
-    private fun string() = mix(r.bottom + 22 * u, mix(r.top + 8 * u, r.bottom, press.part), ease(press.ready))
+    private fun string() = mix(r.bottom + 27 * u, mix(r.top + 8 * u, r.bottom, press.part), ease(press.ready))
     private fun beads() {
         val y = string(); val at = Offset(r.left, y)
         // Two short cords carry it while it hangs.
-        val cords = ((y - r.bottom) / (22 * u)).coerceIn(0f, 1f)
+        val cords = ((y - r.bottom) / (27 * u)).coerceIn(0f, 1f)
         if (cords > 0f) for (x in floatArrayOf(-3f, 263f)) { val cx = r.left + x * u
-            s.drawLine(Color.Black.copy(alpha = 0.16f * cords), Offset(cx + 6 * u, r.bottom + 6 * u), Offset(cx + 7 * u, y + 5 * u), 3.2f * u, StrokeCap.Round)
-            s.drawLine(Color(0xFF6E2A1E).copy(alpha = cords), Offset(cx, r.bottom), Offset(cx, y), 2.9f * u, StrokeCap.Round); s.drawLine(Color(0xFF9C4534).copy(alpha = cords), Offset(cx - 0.45f * u, r.bottom), Offset(cx - 0.45f * u, y), 1.3f * u, StrokeCap.Round) }
+            s.drawLine(Color.Black.copy(alpha = 0.16f * cords), Offset(cx + 6 * u, r.bottom + 11 * u), Offset(cx + 7 * u, y + 5 * u), 3.2f * u, StrokeCap.Round)
+            s.drawLine(Color(0xFF6E2A1E).copy(alpha = cords), Offset(cx, r.bottom + 7 * u), Offset(cx, y), 2.9f * u, StrokeCap.Round); s.drawLine(Color(0xFF9C4534).copy(alpha = cords), Offset(cx - 0.45f * u, r.bottom + 7 * u), Offset(cx - 0.45f * u, y), 1.3f * u, StrokeCap.Round) }
         put(R.drawable.wall_string, -52f, -22f, 364f, 72f, at)
         val b = props[R.drawable.wall_beads] ?: return
         // A bead is about 74 parts round, so that is one full turn.
@@ -260,9 +260,14 @@ private class Wall(private val s: DrawScope, private val props: Props, private v
         if (end < s.size.width) s.image(b, IntOffset(b.width - 2, 0), IntSize(1, b.height), end, t, ceil(s.size.width), e, alpha)
     }
     private fun shelf() {
-        val b = props[if (dark) R.drawable.wall_shelf else R.drawable.wall_shelf_light] ?: return; val l = (r.left - 76 * u).roundToInt().toFloat(); val t = r.top - 22 * u
-        s.image(b, IntOffset.Zero, IntSize(b.width, b.height), l, t, r.left + 304 * u, t + 52 * u, 1f)
-        if (l > 0) s.image(b, IntOffset(1, 0), IntSize(1, b.height), 0f, t, l, t + 52 * u, 1f)
+        val b = props[if (dark) R.drawable.wall_shelf else R.drawable.wall_shelf_light] ?: return; val l = (r.left - 76 * u).roundToInt().toFloat(); val t = r.top - 24 * u; val end = r.left + 304 * u; val e = t + 52 * u
+        // The sheet hangs nearer to the light than the wall does, so the shelf's shadow on it is short and stays clear of its title.
+        s.clipRect(r.left, r.top, r.right, e, androidx.compose.ui.graphics.ClipOp.Difference) {
+            image(b, IntOffset.Zero, IntSize(b.width, b.height), l, t, end, e, 1f)
+            if (l > 0) image(b, IntOffset(1, 0), IntSize(1, b.height), 0f, t, l, e, 1f)
+        }
+        val k = b.width / 380f; val row = (24 * b.height / 52f).roundToInt(); val col = (76 * k).roundToInt()
+        s.image(b, IntOffset(col, row), IntSize((WIDE * k).roundToInt().coerceAtMost(b.width - col), (19 * b.height / 52f).roundToInt().coerceAtMost(b.height - row)), r.left, r.top, r.right, r.top + 5.5f * u, 0.9f)
     }
 
     // Saaya: one pin holds the sheet. Its shadow goes round like the hand of a clock, and what it has passed is printed.
@@ -284,11 +289,14 @@ private class Wall(private val s: DrawScope, private val props: Props, private v
     // Saahul: the sheet comes down from a roll, and the red weight on its own cord goes down with it.
 
     private fun weight() {
-        val x = r.right + 34 * u; val y = r.top + 38 * u + (r.height - 60 * u) * press.out; val rod = r.top - 9 * u
+        val x = r.right + 34 * u; val y = r.top + 38 * u + (r.height - 60 * u) * press.out; val rod = r.top - 11 * u
         s.drawLine(Color.Black.copy(alpha = 0.15f), Offset(x + 13 * u, rod + 14 * u), Offset(x + 13 * u, y + 14 * u), 2.4f * u)
         s.drawLine(if (dark) Color(0xFFD9C7AE) else Color(0xFF4A4640), Offset(x, rod), Offset(x, y + 1 * u), 1.5f * u)
         put(if (dark) R.drawable.wall_weight else R.drawable.wall_weight_light, -24f, -1f, 56f, 76f, Offset(x, y))
-        put(if (dark) R.drawable.wall_roll else R.drawable.wall_roll_light, -28f, -29f, 344f, 50f)
+        val b = props[if (dark) R.drawable.wall_roll else R.drawable.wall_roll_light] ?: return; val l = r.left - 28 * u; val t = r.top - 31.1f * u; val e = t + 50 * u
+        s.clipRect(r.left, r.top, r.right, e, androidx.compose.ui.graphics.ClipOp.Difference) { image(b, IntOffset.Zero, IntSize(b.width, b.height), l, t, l + 344 * u, e, 1f) }
+        // On the sheet just under it the roll's shadow is short, and even from side to side.
+        val row = (32 * b.height / 50f).roundToInt(); s.image(b, IntOffset(b.width / 2, row), IntSize(1, b.height - row), r.left, r.top, r.right, r.top + 11 * u, 0.9f)
     }
 
     companion object { const val FOLDS = 8; const val TURNS = 20 }
