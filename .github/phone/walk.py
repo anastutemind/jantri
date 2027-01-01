@@ -92,6 +92,15 @@ def tab(n, wait=2.0):
     tap((n + 0.5) / 5 * 0.93 + 0.035, BAR, wait)
 
 
+def page_of(name):
+    """Opens a time's own page. A tap can get lost while this slow phone is still drawing, so it is given a second one."""
+    for _ in range(2):
+        press(name, 3)
+        if any(n == "Back" for n, _ in words()):
+            return
+    wrong.append(f"{name}'s own page did not open after two taps")
+
+
 def film(name, act):
     shell(f"screenrecord --bit-rate 16000000 --time-limit 170 /sdcard/{name}.mp4 > /dev/null 2>&1 &")
     time.sleep(1.5)
@@ -513,7 +522,7 @@ if PART == "zameen":
     play("zameen")
     tab(0)
     top()
-    press("Asr")
+    page_of("Asr")
     shot("zameen-asr")
     press("Back")
     light("zameen")
@@ -546,7 +555,7 @@ elif PART in ("zeena", "saaya", "saahul"):
     pages(PART, "dark")
     play(PART)
     tab(0)
-    press("Asr")
+    page_of("Asr")
     shot(f"{PART}-asr")
     press("Back")
     light(PART)
