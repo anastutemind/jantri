@@ -112,8 +112,18 @@ def film(name, act):
 
 
 def top():
-    for _ in range(6):
-        swipe(0.5, 0.45, 0.5, 0.88, 450, 0.4)
+    """Drags the page down until nothing on it moves any more. The finger always moves, however slow the phone is over the touch."""
+    x, low, high = W // 2, int(0.45 * H), int(0.88 * H)
+    last = None
+    for _ in range(10):
+        steps = "; ".join(f"input motionevent MOVE {x} {low + (high - low) * i // 4}" for i in range(1, 5))
+        shell(f"input motionevent DOWN {x} {low}; {steps}; input motionevent UP {x} {high}")
+        time.sleep(0.8)
+        # Times run on by themselves, so they are left out.
+        now = [(n, b[1]) for n, b in words() if not re.search(r"\d:\d\d|\bin \d", n)]
+        if now == last:
+            return
+        last = now
     time.sleep(1)
 
 
