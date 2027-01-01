@@ -171,9 +171,9 @@ class SheetArt(private val art: PageArt) {
                 val face = if (d.friday) strong else medium; val on = if (d.friday) ink.jumah else ink.text
                 art.write(c, d.day, x + name, mid - h * 0.21f, date, on, face, left); art.write(c, d.beside, x + name, mid + h * 0.21f, date, on, medium, left)
                 // A name takes the foot of the row, so the times move up a little to make room.
-                val up = if (d.tag != null) h * 0.16f else 0f
+                val up = if (d.tag != null) h * 0.19f else 0f
                 art.write(c, d.sehri, sehri, mid - up, big, ink.sehri, strong, right); art.write(c, d.iftar, end, mid - up, big, ink.iftar, strong, right)
-                if (d.tag != null) tag(c, d, end, mid + h * 0.30f, 17f, ink.special, strong, end - x - name - art.measure(d.beside, date, medium) - 12f)
+                if (d.tag != null) tag(c, d, end, mid + h * 0.245f, 16f, ink.special, strong, end - x - name - art.measure(d.beside, date, medium) - 12f)
             }
         }
     }
