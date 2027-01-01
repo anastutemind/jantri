@@ -313,33 +313,28 @@ def ringing():
 
 
 def finger(left, right, y):
-    """A finger that touches, moves in steps and lifts. Unlike `input swipe`, it always moves, however slow the phone is."""
+    """A finger that touches, moves in steps and lifts. `input swipe` can lift without ever moving when the phone is
+    slow over the touch, which no finger does, so an alarm would seem not to stop."""
     steps = [left + (right - left) * i // 8 for i in range(1, 9)]
     shell("; ".join([f"input motionevent DOWN {left} {y}"] + [f"input motionevent MOVE {x} {y}" for x in steps] + [f"input motionevent UP {right} {y}"]))
 
 
 def slide(name, seen, receiver):
-    """First a swipe too quick for this phone, to see whether it is only the command that fails, then a finger that moves."""
+    """Slides the alarm to a stop, once."""
+    if "Stop" not in seen:
+        return
     left, top, right, low = seen["Stop"]
-    y = (top + low) // 2
-    print(f"{name}: the button is at {seen['Stop']}, ringing {ringing()}")
-    for ms in (80, 700):
-        began = time.time()
-        shell(f"input swipe {left + 90} {y} {right - 20} {y} {ms}")
-        took = time.time() - began
-        time.sleep(2)
-        still = ringing()
-        print(f"{name}: a swipe of {ms} ms took {took:.1f} s, {'still ringing' if still else 'stopped'}")
-        if not still:
-            return
-    again = dict(words()).get("Stop")
-    finger(left + 90, right - 20, y)
+    before = ringing()
+    finger(left + 90, right - 20, (top + low) // 2)
     time.sleep(2)
-    if ringing():
-        wrong.append(f"{name}: a moving finger did not stop the alarm either; the button is now at {again}")
+    after = ringing()
+    print(f"{name}: {'ringing' if before else 'silent'} before the slide, {'ringing' if after else 'silent'} after it")
+    if not before:
+        wrong.append(f"{name}: the alarm was not ringing")
+    if after:
+        shot(f"alarm-{name}-after-sliding")
+        wrong.append(f"{name}: sliding did not stop the alarm")
         shell(f"am broadcast -n {receiver} -a com.anaskhan.jantri.STOP --es kind test > /dev/null")
-    else:
-        print(f"{name}: a moving finger stopped it")
     time.sleep(3)
 
 
