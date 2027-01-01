@@ -555,7 +555,13 @@ def begin(design, look):
     shell(f"cmd uimode night {'yes' if look == 'DARK' else 'no'}")
     launch()
     find_bar()
-    settings_page("Print a jantri")
+    # On a low screen the page has to be scrolled to.
+    tab(4, 4)
+    for _ in range(5):
+        if any(w.startswith("Print a jantri") for w, _ in words()):
+            break
+        swipe(0.5, 0.72, 0.5, 0.4, 500, 2.5)
+    press("Print a jantri", 5)
     page_is("Ramadan 1448")
     time.sleep(5)
 
@@ -634,9 +640,11 @@ def wall(design):
     seen_page(f"{design}-light")
     # Stopped half way, nothing is left behind.
     had = shell("ls /sdcard/Download/ | wc -l", check=False).strip()
-    press("Whole year", 4); press("Print all twelve as a PDF", 4)
-    seen_page(f"{design}-light-printing")
-    press("Stop", 4)
+    press("Whole year", 4); press("Print all twelve as a PDF", 2.5); shot(f"{design}-light-printing")
+    now = [w for w, _ in words()]
+    if "Stop" in now: press("Stop", 6)
+    else: wrong.append(f"{design}: no Stop while printing: {now[:12]}")
+    show(f"{design}-light-printing")
     if shell("ls /sdcard/Download/ | wc -l", check=False).strip() != had:
         wrong.append(f"{design}: a stopped printing left a file")
     global W, H
