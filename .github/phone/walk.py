@@ -134,7 +134,7 @@ def front(where):
 
 def launch():
     print("open", flush=True)
-    shell(f"am start -W -n {APP}/com.anaskhan.jantri.MainActivity")
+    shell(f"timeout 60 am start -W -n {APP}/com.anaskhan.jantri.MainActivity", check=False)
     time.sleep(6)
 
 
@@ -663,8 +663,11 @@ def first(olds):
         page = shell(f"cat /data/data/{APP}/shared_prefs/jantri.xml", check=False)
         return saved().get("design"), (re.findall(r'name="first_design">(\w+)<', page) or [None])[0]
 
-    def looks(name, want):
-        launch(); shell("input keyevent 4"); time.sleep(2); opened(name); shot(f"first-{name}"); show(f"first-{name}", wide=360)
+    def looks(name, want, asks=True):
+        # The question of where the phone is comes only once. Back would otherwise leave the app.
+        launch()
+        if asks: shell("input keyevent 4")
+        time.sleep(2); front(name); opened(name); shot(f"first-{name}"); show(f"first-{name}", wide=360)
         got = design()
         print(f"{name}: {got}, wanted {want}", flush=True)
         if (got[0] or got[1]) != want or (got[1] and got[0] and got[0] != want):
@@ -674,15 +677,15 @@ def first(olds):
     shell("monkey -p x 0", check=False)
     shell(f"am start -n {APP}/com.anaskhan.jantri.MainActivity"); time.sleep(0.4); shot("first-start"); show("first-start", wide=360)
     looks("new-phone", "TASBIH")
-    adb("install", "-r", "-g", APK); looks("new-phone-updated-later", "TASBIH")
+    adb("install", "-r", "-g", APK); looks("new-phone-updated-later", "TASBIH", False)
     for old in olds:
         which = old.split("/")[-1].removesuffix(".apk")
         adb("uninstall", APP, check=False); adb("install", "-r", "-g", old); launch(); time.sleep(4); shell(f"am force-stop {APP}"); shell(f"rm -f /data/data/{APP}/shared_prefs/jantri.xml")
         adb("install", "-r", "-g", APK); looks(f"{which}-never-chose", "ZAMEEN")
         for had in ("ZAMEEN", "SAAYA"):
-            adb("uninstall", APP, check=False); adb("install", "-r", "-g", old); launch(); shell("input keyevent 4"); time.sleep(3)
+            adb("uninstall", APP, check=False); adb("install", "-r", "-g", old); launch(); shell("input keyevent 4"); time.sleep(3); shell(f"am force-stop {APP}")
             mine = saved() or {"placeName": "Bhopal, Madhya Pradesh"}; mine.update(design=had, placeAsked=True, look="LIGHT"); keep(mine); launch(); time.sleep(3)
-            adb("install", "-r", "-g", APK); looks(f"{which}-had-{had.lower()}", had)
+            adb("install", "-r", "-g", APK); looks(f"{which}-had-{had.lower()}", had, False)
 
 
 if PART.startswith("wall-"):
