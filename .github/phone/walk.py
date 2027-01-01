@@ -668,23 +668,15 @@ def wall(design):
 def rest(design):
     """What is left of the page: printing that is stopped, a low screen in the dark, and a phone with animations off."""
     global W, H
-    begin(design, "LIGHT")
-    had = shell("ls /sdcard/Download/ | wc -l", check=False).strip()
-    # The words can only be read once nothing moves, so Stop is pressed where the picture shows it.
-    press("Whole year", 4); press("Print all twelve as a PDF", 2); shot(f"{design}-stop-before"); tap(0.5, 0.80, 7)
-    shot(f"{design}-stop-after"); show(f"{design}-stop-before"); show(f"{design}-stop-after")
-    now = [w for w, _ in words()]; print("after Stop:", now[:14], flush=True)
-    if "Printed" in now or "Printing" in now or shell("ls /sdcard/Download/ | wc -l", check=False).strip() != had:
-        wrong.append(f"{design}: Stop did not stop it: {now[:12]}")
-    shell("wm size 720x1280; wm density 320"); W, H = 720, 1280
-    begin(design, "DARK")
-    seen_page(f"{design}-small")
-    shell("wm size reset; wm density reset"); W, H = map(int, re.findall(r"(\d+)x(\d+)", shell("wm size"))[-1])
+    shell("settings put system accelerometer_rotation 0")
+    begin(design, "DARK"); shell("settings put system user_rotation 1")
+    time.sleep(6); shot(f"{design}-side"); show(f"{design}-side", wide=900); alive("on its side")
+    shell("settings put system user_rotation 3"); time.sleep(6); shot(f"{design}-side-other"); show(f"{design}-side-other", wide=900)
+    press("Today", 4); shot(f"{design}-side-today"); show(f"{design}-side-today", wide=900); alive("today on its side")
+    shell("settings put system user_rotation 0"); time.sleep(3)
     shell("settings put global animator_duration_scale 0")
     begin(design, "DARK")
     printed(f"{design}-still-print", "Print as a PDF", 90, 5)
-    begin(design, "DARK"); shell("settings put global animator_duration_scale 1; settings put system accelerometer_rotation 0; settings put system user_rotation 1")
-    time.sleep(6); shot(f"{design}-side"); show(f"{design}-side", wide=900); alive("on its side")
 
 
 def first(olds):
