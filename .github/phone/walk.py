@@ -308,23 +308,38 @@ def keep(settings):
     shell(f"cat /data/local/tmp/kept.xml > /data/data/{APP}/shared_prefs/jantri.xml")
 
 
+def ringing():
+    return "Test alarm" in shell(f"dumpsys notification --noredact | grep -A60 'pkg={APP}'", check=False)
+
+
+def finger(left, right, y):
+    """A finger that touches, moves in steps and lifts. Unlike `input swipe`, it always moves, however slow the phone is."""
+    steps = [left + (right - left) * i // 8 for i in range(1, 9)]
+    shell("; ".join([f"input motionevent DOWN {left} {y}"] + [f"input motionevent MOVE {x} {y}" for x in steps] + [f"input motionevent UP {right} {y}"]))
+
+
 def slide(name, seen, receiver):
-    """Slides the alarm to a stop. This phone can take a while to close the page, so how long it took is told."""
-    if "Stop" not in seen:
-        return
+    """First a swipe too quick for this phone, to see whether it is only the command that fails, then a finger that moves."""
     left, top, right, low = seen["Stop"]
-    began = time.time()
-    shell(f"input swipe {left + 90} {(top + low) // 2} {right - 20} {(top + low) // 2} 700")
-    time.sleep(1)
-    rings = "Test alarm" in shell(f"dumpsys notification --noredact | grep -A60 'pkg={APP}'", check=False)
-    while time.time() - began < 25:
-        if "Snooze 5 minutes" not in [n for n, _ in words()]:
-            print(f"{name}: slid once, {'still ringing' if rings else 'quiet'} a second later, gone from the screen in {time.time() - began:.0f} s")
+    y = (top + low) // 2
+    print(f"{name}: the button is at {seen['Stop']}, ringing {ringing()}")
+    for ms in (80, 700):
+        began = time.time()
+        shell(f"input swipe {left + 90} {y} {right - 20} {y} {ms}")
+        took = time.time() - began
+        time.sleep(2)
+        still = ringing()
+        print(f"{name}: a swipe of {ms} ms took {took:.1f} s, {'still ringing' if still else 'stopped'}")
+        if not still:
             return
-        time.sleep(1)
-    shot(f"alarm-{name}-after-sliding")
-    wrong.append(f"{name}: sliding did not stop the alarm, {'still ringing' if rings else 'quiet'} a second later")
-    shell(f"am broadcast -n {receiver} -a com.anaskhan.jantri.STOP --es kind test > /dev/null")
+    again = dict(words()).get("Stop")
+    finger(left + 90, right - 20, y)
+    time.sleep(2)
+    if ringing():
+        wrong.append(f"{name}: a moving finger did not stop the alarm either; the button is now at {again}")
+        shell(f"am broadcast -n {receiver} -a com.anaskhan.jantri.STOP --es kind test > /dev/null")
+    else:
+        print(f"{name}: a moving finger stopped it")
     time.sleep(3)
 
 
