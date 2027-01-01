@@ -683,8 +683,8 @@ def rest(design):
     shell("settings put global animator_duration_scale 0")
     begin(design, "DARK")
     printed(f"{design}-still-print", "Print as a PDF", 90, 5)
-    shell("settings put global animator_duration_scale 1; settings put system accelerometer_rotation 0; settings put system user_rotation 1")
-    begin(design, "DARK"); shot(f"{design}-side"); show(f"{design}-side", wide=900); alive("on its side")
+    begin(design, "DARK"); shell("settings put global animator_duration_scale 1; settings put system accelerometer_rotation 0; settings put system user_rotation 1")
+    time.sleep(6); shot(f"{design}-side"); show(f"{design}-side", wide=900); alive("on its side")
 
 
 def first(olds):
