@@ -24,19 +24,24 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas as GraphicsCanvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.anaskhan.jantri.R
 import com.anaskhan.jantri.core.Design
@@ -64,6 +69,18 @@ internal fun EarthAt(mark: Mark, date: LocalDate, s: Settings, modifier: Modifie
         val eye = remember(w, h, s.lat, s.lng) { EarthEye.over(s.lat, s.lng, (you.value * px).toDouble(), r.toDouble(), w * 0.5, cy.toDouble(), east) }
         val art by produceState<EarthArt?>(null, eye) { value = EarthArt.of(res, w, h, eye) }
         val run = remember(mark) { Animatable(if (moving) 0f else 1f) }; var picture by remember { mutableStateOf<ImageBitmap?>(null) }; val seen = remember { Animatable(if (moving) 0f else 1f) }
+        fun Density.down() = Brush.verticalGradient(0f to skin.veil(0.30f), 0.22f to Color.Transparent, (if (skin.dark) 0.62f else 0.50f) to Color.Transparent, (if (skin.dark) 0.75f else 0.68f) to base.copy(alpha = if (skin.dark) 0.34f else 0.62f), 1f to base, endY = fade.toPx())
+        // The shades the words stand on are painted into the picture once; over it, they would be worked out again in every frame.
+        suspend fun shaded(earth: ImageBitmap, px: Float): ImageBitmap = withContext(Dispatchers.Default) {
+            val out = ImageBitmap(earth.width, earth.height)
+            CanvasDrawScope().draw(Density(px * earth.width / w), LayoutDirection.Ltr, GraphicsCanvas(out), Size(earth.width.toFloat(), earth.height.toFloat())) {
+                drawImage(earth)
+                drawRect(down())
+                // The words stand on the left.
+                if (side) drawRect(Brush.horizontalGradient(0f to skin.veil(if (skin.dark) 0.62f else 0.88f), 0.62f to Color.Transparent), size = size.copy(height = minOf(fade.toPx(), size.height)))
+            }
+            out
+        }
         LaunchedEffect(art != null, mark) { if (art != null) run.animateTo(1f, tween(1700, easing = FastOutSlowInEasing)) }
         LaunchedEffect(picture != null) { if (picture != null) seen.animateTo(1f, tween(500)) }
         LaunchedEffect(art, mark, date, s, skin.dark) {
@@ -72,14 +89,13 @@ internal fun EarthAt(mark: Mark, date: LocalDate, s: Settings, modifier: Modifie
             snapshotFlow { run.value }.conflate().collect { k ->
                 // It comes in from the east over the last three quarters of an hour.
                 val sun = Overhead.at(at.minusSeconds((2700 * (1 - k)).toLong())); val dark = ((-4 - sun.height(s.lat, s.lng)) / 14).coerceIn(0.0, 1.0)
-                picture = a.lit(sun, lines.map { Glow(it, if (it.kind == kind) 1.15 else 0.35) }, bandsOf(all, lines, kind ?: SunLine.Kind.FAJR, s, date), 1.15 + 0.55 * dark, if (k < 1f) 2 else 1, !skin.dark).asImageBitmap()
+                picture = a.lit(sun, lines.map { Glow(it, if (it.kind == kind) 1.15 else 0.35) }, bandsOf(all, lines, kind ?: SunLine.Kind.FAJR, s, date), 1.15 + 0.55 * dark, if (k < 1f) 2 else 1, !skin.dark).asImageBitmap().let { shaded(it, px) }
             }
         }
         Canvas(Modifier.fillMaxSize()) {
             picture?.let { drawImage(it, dstSize = IntSize(size.width.roundToInt(), tall.toPx().roundToInt()), alpha = seen.value, filterQuality = FilterQuality.Medium) }
-            drawRect(Brush.verticalGradient(0f to skin.veil(0.30f), 0.22f to Color.Transparent, (if (skin.dark) 0.62f else 0.50f) to Color.Transparent, (if (skin.dark) 0.75f else 0.68f) to base.copy(alpha = if (skin.dark) 0.34f else 0.62f), 1f to base, endY = fade.toPx()))
-            // The words stand on the left.
-            if (side) drawRect(Brush.horizontalGradient(0f to skin.veil(if (skin.dark) 0.62f else 0.88f), 0.62f to Color.Transparent), size = size.copy(height = fade.toPx()))
+            // Until the picture stands, the sky still has to run into the page below it.
+            (if (picture == null) 1f else 1 - seen.value).let { if (it > 0f) drawRect(down(), alpha = it) }
             drawRect(base, Offset(0f, fade.toPx() - 1))
         }
         val spot = eye.spot(s.lat, s.lng); val x = (spot[0] / px).toFloat().dp; val y = (spot[1] / px).toFloat().dp
