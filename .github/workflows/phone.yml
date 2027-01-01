@@ -65,7 +65,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [zameen, tasbih, zeena, saaya, saahul, update]
+        part: [zameen, tasbih, zeena, saaya, saahul, update, alarms]
         android: [36]
         include:
           - { part: update, android: 34 }

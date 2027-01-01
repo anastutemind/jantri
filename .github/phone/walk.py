@@ -284,10 +284,68 @@ def rings():
         wrong.append(f"the alert due at {due[0]} did not come")
 
 
+def exact():
+    """What a person allows under 'Alarms and reminders'. Without it Android may hold an alert back by ten minutes."""
+    shell(f"appops set {APP} SCHEDULE_EXACT_ALARM allow")
+    time.sleep(3)
+
+
+def keep(settings):
+    """Puts settings into the app's own file, as if they had been chosen in it."""
+    shell(f"am force-stop {APP}")
+    text = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n    <string name=\"settings_v1\">" + html.escape(json.dumps(settings)) + "</string>\n</map>\n"
+    open(f"{OUT}/kept.xml", "w").write(text)
+    adb("push", f"{OUT}/kept.xml", "/data/local/tmp/kept.xml")
+    shell(f"cat /data/local/tmp/kept.xml > /data/data/{APP}/shared_prefs/jantri.xml")
+
+
+def alarms():
+    """In every design, light and dark, the app opens and an alarm takes over the locked phone and can be stopped."""
+    adb("install", "-r", "-g", APK)
+    exact()
+    launch()
+    shell("input keyevent 4")
+    opened("first opening")
+    mine = saved() or {}
+    if not mine:
+        tab(3)
+        press("Switch to light theme")
+        mine = saved()
+    receiver = f"{APP}/com.anaskhan.jantri.notify.AlarmReceiver"
+    for design in TITLES:
+        for look in ("DARK", "LIGHT"):
+            name = f"{design}-{look.lower()}"
+            mine.update(design=design.upper(), look=look, ringAsAlarm=True)
+            keep(mine)
+            launch()
+            opened(name)
+            shot(f"alarm-{name}-today")
+            shell("input keyevent 223")
+            time.sleep(3)
+            shell(f"am broadcast -n {receiver} --es kind test > /dev/null")
+            for _ in range(12):
+                seen = [n for n, _ in words()]
+                if "Slide to stop" in seen:
+                    break
+                time.sleep(2)
+            else:
+                wrong.append(f"{name}: the alarm did not open over the locked phone: {seen[:8]}; {shell('dumpsys activity activities | grep -m1 topResumedActivity', check=False).strip()[:140]}")
+            shot(f"alarm-{name}")
+            edges(f"{name} alarm")
+            alive(f"{name}, its alarm")
+            shell(f"am broadcast -n {receiver} -a com.anaskhan.jantri.STOP --es kind test > /dev/null")
+            time.sleep(3)
+            if "Slide to stop" in [n for n, _ in words()]:
+                wrong.append(f"{name}: the alarm did not stop")
+            shell("input keyevent 224; wm dismiss-keyguard")
+            time.sleep(2)
+
+
 def update(old):
     """Someone with the older app, their own place, changed times and alerts, gets this one over it."""
     adb("uninstall", APP, check=False)
     adb("install", "-r", "-g", old)
+    exact()
     launch()
     shell("input keyevent 4")
     time.sleep(3)
@@ -298,11 +356,7 @@ def update(old):
     mine.update(placeName="Panjim, Goa", lat=15.4989, lng=73.8278, asr="HANAFI", adjFajr=3, adjIsha=-4, sehriSafetyMin=5, iftarSafetyMin=2,
                 prayerAlerts=["FAJR", "ASR", "ISHA"], notifySehriEndEnabled=True, notifyIftarEnabled=True, notifyOutsideRamadan=True, use24Hour=True,
                 ringAsAlarm=True, sunMarginMin=20, monthShifts={"1448-9": 1}, placeAsked=True, placeIsGuess=False)
-    shell(f"am force-stop {APP}")
-    text = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n    <string name=\"settings_v1\">" + html.escape(json.dumps(mine)) + "</string>\n</map>\n"
-    open(f"{OUT}/kept.xml", "w").write(text)
-    adb("push", f"{OUT}/kept.xml", "/data/local/tmp/kept.xml")
-    shell(f"cat /data/local/tmp/kept.xml > /data/data/{APP}/shared_prefs/jantri.xml")
+    keep(mine)
     launch()
     # The older app reads this and writes it out again in its own way. Its switch for light and dark stands on Duas, not on Today.
     find_bar()
@@ -432,6 +486,9 @@ def find_bar():
 
 
 print("Android", shell("getprop ro.build.version.release").strip(), flush=True)
+if PART == "alarms":
+    alarms()
+    done()
 if PART == "update":
     update(sys.argv[4])
     done()
