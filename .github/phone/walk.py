@@ -7,6 +7,7 @@ It stops with an error if the app closes itself, if a page can be dragged sidewa
 """
 import html
 import json
+import os
 import re
 import subprocess
 import sys
@@ -546,7 +547,7 @@ def find(text, tries=14):
     """Brings a word on the print page into the middle of the screen, scrolling down and then up."""
     for n in range(tries):
         spot = next((b for w, b in words() if w == text), None)
-        if spot and 0.16 * H < (spot[1] + spot[3]) / 2 < 0.8 * H:
+        if spot and 0.05 * H < (spot[1] + spot[3]) / 2 < 0.8 * H:
             return spot
         down = n < tries // 2
         swipe(0.5, 0.7 if down else 0.35, 0.5, 0.35 if down else 0.7, 600, 1.5)
@@ -564,7 +565,7 @@ def pick(text, wait=2):
 
 def save(name, button="Save as a PDF", most=150):
     """Saves a PDF from the app, takes it off the phone and says how long it took."""
-    shell("rm -f /sdcard/Download/Jantri*", check=False)
+    had = set(shell("ls /sdcard/Download/").splitlines())
     if not pick(button, 0.5):
         return
     began = time.time()
@@ -574,18 +575,26 @@ def save(name, button="Save as a PDF", most=150):
             break
         if any("could not be saved" in w for w in seen):
             wrong.append(f"{name}: the app says the PDF could not be saved")
+            print(shell("logcat -d | grep -i -E 'sqlite|mediaprovider|OutOfMemory|jantri' | tail -n 25", check=False), flush=True)
             return
         time.sleep(1)
     else:
         wrong.append(f"{name}: no PDF after {most} s: {seen[:20]}")
         return
     took = time.time() - began
-    files = [f for f in shell("ls /sdcard/Download/").splitlines() if f.startswith("Jantri")]
+    files = [f for f in shell("ls /sdcard/Download/").splitlines() if f not in had]
     print(f"{name}: {files} in {took:.0f} s;", shell(f"dumpsys meminfo {APP} | grep -E 'TOTAL PSS'", check=False).strip(), flush=True)
     if len(files) != 1:
         wrong.append(f"{name}: files in Downloads: {files}")
     for f in files:
         adb("pull", f"/sdcard/Download/{f}", f"{OUT}/{name}.pdf")
+        # What the file holds, in few enough colours to be held against the same page made on a computer.
+        from PIL import Image
+        print(subprocess.run(["pdfinfo", f"{OUT}/{name}.pdf"], capture_output=True, text=True).stdout.replace("\n", "; "), flush=True)
+        subprocess.run(["pdftoppm", "-r", "20", "-png", f"{OUT}/{name}.pdf", f"{OUT}/{name}-page"], check=True)
+        for page in sorted(f for f in os.listdir(OUT) if f.startswith(f"{name}-page")):
+            small = Image.open(f"{OUT}/{page}").convert("RGB").resize((16, 24), Image.BOX)
+            print(f"GRID {page}", "".join("%02x%02x%02x" % small.getpixel((x, y)) for y in range(24) for x in range(16)), flush=True)
     alive(name)
 
 

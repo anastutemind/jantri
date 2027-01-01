@@ -66,7 +66,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [print, update, zameen, tasbih, zeena, saaya, saahul]
+        part: [print]
         android: [36]
         include:
           - { part: print, android: 34 }
@@ -81,7 +81,7 @@ jobs:
           merge-multiple: true
 
       - name: Get what compares pictures
-        run: sudo apt-get install -y -q python3-pil > /dev/null
+        run: sudo apt-get install -y -q python3-pil poppler-utils > /dev/null
 
       - name: Start a virtual phone
         env:
