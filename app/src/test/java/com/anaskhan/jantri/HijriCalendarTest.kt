@@ -91,4 +91,16 @@ class HijriCalendarTest {
         assertEquals(emptySet<String>(), read.quiet); assertEquals(true, read.touchTaps)
         val hushed = read.copy(quiet = setOf("BEADS", "EARTH"), touchTaps = false); assertEquals(hushed, store.decode(store.encode(hushed)))
     }
+
+    /** A new phone opens in the beads. One that had the app, and never chose, keeps the Earth, now and after every later update. */
+    @Test
+    fun theFirstDesignIsSettledOnce() {
+        val app = RuntimeEnvironment.getApplication(); val prefs = app.getSharedPreferences("jantri", 0); val beads = com.anaskhan.jantri.core.Design.TASBIH; val earth = com.anaskhan.jantri.core.Design.ZAMEEN
+        fun installed(first: Long, last: Long) = org.robolectric.Shadows.shadowOf(app.packageManager).getInternalMutablePackageInfo(app.packageName).let { it.firstInstallTime = first; it.lastUpdateTime = last }
+        prefs.edit().clear().commit(); installed(5, 5); assertEquals(beads, Store(app).load().design); installed(5, 9); assertEquals(beads, Store(app).load().design)
+        prefs.edit().clear().commit(); installed(5, 9); assertEquals(earth, Store(app).load().design); installed(5, 12); assertEquals(earth, Store(app).load().design)
+        // What was chosen always wins.
+        Store(app).save(Settings(design = com.anaskhan.jantri.core.Design.SAAHUL)); assertEquals(com.anaskhan.jantri.core.Design.SAAHUL, Store(app).load().design)
+        prefs.edit().clear().commit(); installed(5, 5)
+    }
 }

@@ -63,7 +63,7 @@ class WidgetTest {
         save("today-small", WidgetArt(app, s).today(300, 90, at(760), WidgetWords.of(s, at(760))))
         for (look in listOf(Look.LIGHT, Look.DARK)) { val v = s.copy(look = look); save("prayers-tall-$look", WidgetArt(app, v).prayers(340, 220, at(900), WidgetWords.of(v, at(900)))); save("prayers-$look", WidgetArt(app, v).prayers(340, 120, at(900), WidgetWords.of(v, at(900)))) }
         for (look in listOf(Look.LIGHT, Look.DARK)) { val v = s.copy(look = look); val days = WidgetWords.week(v, at(900)); save("week-$look", WidgetArt(app, v).week(340, 200, days)); save("week-low-$look", WidgetArt(app, v).week(300, 110, days)) }
-        for (d in com.anaskhan.jantri.core.Design.entries.drop(1)) for (look in listOf(Look.LIGHT, Look.DARK)) {
+        for (d in com.anaskhan.jantri.core.Design.entries - s.design) for (look in listOf(Look.LIGHT, Look.DARK)) {
             val v = s.copy(design = d, look = look); val art = WidgetArt(app, v); val w = WidgetWords.of(v, at(900)); val n = "${d.name.lowercase()}-$look"
             save("$n-today", art.today(340, 170, at(900), w)); save("$n-prayers", art.prayers(340, 220, at(900), w)); save("$n-next", art.next(165, 170, at(900), w)); save("$n-ramadan", art.ramadan(165, 170, WidgetWords.countdown(v, at(900))))
         }

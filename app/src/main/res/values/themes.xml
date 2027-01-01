@@ -4,7 +4,7 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowBackground">@color/ground_zameen</item>
+        <item name="android:windowBackground">@color/ground_tasbih</item>
     </style>
     <style name="Theme.Jantri.Zameen">
         <item name="android:windowBackground">@color/ground_zameen</item>
