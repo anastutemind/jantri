@@ -108,7 +108,7 @@ internal fun DesignPage(s: Settings, onChange: (Settings) -> Unit) {
         Text("Sounds", style = type.titleMedium)
         Text("They follow the silent switch and never play over the azaan, an alarm or music.", Modifier.even(), style = type.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         // The sound of the design in use comes first.
-        Sfx.entries.sortedByDescending { it.of == now }.forEach { x -> ToggleRow(x.label, x.detail, x.name !in s.quiet) { on -> onChange(s.copy(quiet = if (on) s.quiet - x.name else s.quiet + x.name)); if (on) play.hit(x) } }
+        Sfx.heard.sortedByDescending { it.of == now }.forEach { x -> ToggleRow(x.label, x.detail, x.name !in s.quiet) { on -> onChange(s.copy(quiet = if (on) s.quiet - x.name else s.quiet + x.name)); if (on) play.hit(x) } }
     }
 }
 

@@ -83,7 +83,7 @@ fun ToggleRow(title: String, description: String?, checked: Boolean, onChange: (
         Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(end = 14.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             if (description != null) {
                 Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

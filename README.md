@@ -63,7 +63,7 @@ Settings > Design changes how the whole app looks. The times, alerts and pages a
 - **Saaya** shows a stone dial. The pin's shadow goes round once a day and points to the time now.
 - **Saahul** shows clay weights on strings. Each comes down as its time gets closer and stands on the shelf when it is here.
 
-Every picture can be moved with a finger and comes back to now by itself. It never changes a time or an alert.
+Every picture can be moved with a finger and comes back to now by itself. It never changes a time or an alert. The small sounds are public domain recordings (`assets/CREDITS-sounds.txt`), each with a switch of its own in Settings > Design. They follow the silent switch and never play over the azaan, an alarm or music.
 
 A phone that had one of the first two designs, Aasman or Bagh, gets Zameen or Tasbih in its place and keeps everything else.
 

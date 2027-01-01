@@ -11,6 +11,12 @@ enum class Sfx(val label: String, val detail: String, val of: Design? = null) {
     STONE("The shadow", "Saaya, when it passes a mark", Design.SAAYA),
     CLAY("The weights", "Saahul, when one touches the shelf", Design.SAAHUL),
     TOUCH("Bells and the light switch", "Every design"),
+    ;
+
+    companion object {
+        /** Those with a recording. The Earth turns in silence until it has one of its own size. */
+        val heard = entries - EARTH
+    }
 }
 
 /** What a finger can do on Today, in words. */
