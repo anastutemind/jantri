@@ -154,7 +154,10 @@ class SheetArt(private val art: PageArt) {
     private fun lists(c: Canvas, r: TimeSheet, y0: Float, h: Float, ink: Ink, size: Float, strong: Typeface, medium: Typeface) {
         // A 24-hour clock's times are a figure longer.
         val big = if (r.rows.any { it.sehri.length > 4 || it.iftar.length > 4 }) size * 0.86f else size; val clock = r.rows.maxOf { art.measure(it.sehri, big, strong) }
-        val gap = 38f; val w = (1088f - 2 * gap) / 3
+        val gap = 30f; val w = (1088f - 2 * gap) / 3; val name = 54f
+        // Every date on the sheet keeps one size, small enough to stand clear of its sehri time.
+        val room = w - 6f - r.rows.maxOf { art.measure(it.iftar, big, strong) } - 27f - clock - name - 18f
+        val date = 18f * (room / r.rows.maxOf { maxOf(art.measure(it.day, 18f, if (it.friday) strong else medium), art.measure(it.beside, 18f, medium)) }).coerceAtMost(1f)
         tens(r).forEachIndexed { n, days ->
             val x = 56f + n * (w + gap); val end = x + w - 6f; val sehri = end - r.rows.maxOf { art.measure(it.iftar, big, strong) } - 27f
             if (r.ramadan) art.write(c, ashras[n], end, y0 - 62f, 27f, ink.line, art.nastaliq, right)
@@ -164,13 +167,13 @@ class SheetArt(private val art: PageArt) {
                 val top = y0 + i * h; val mid = top + h / 2 + 0.5f
                 if (d.friday) c.drawRect(x, top + 1f, x + w, top + h, art.fill(ink.jumahRow))
                 c.drawRect(x, top + h - 0.5f, x + w, top + h + 0.5f, art.fill(0xFFD9DDE0.toInt()))
-                art.write(c, d.number.toString(), x + 25f, mid, big, ink.number, strong)
-                val face = if (d.friday) strong else medium; val on = if (d.friday) ink.jumah else ink.text; val room = sehri - clock - (x + 54f) - 9f
-                art.write(c, d.day, x + 54f, mid - h * 0.21f, 18f, on, face, left, room); art.write(c, d.beside, x + 54f, mid + h * 0.21f, 18f, on, medium, left, room)
+                art.write(c, d.number.toString(), x + 21f, mid, big, ink.number, strong)
+                val face = if (d.friday) strong else medium; val on = if (d.friday) ink.jumah else ink.text
+                art.write(c, d.day, x + name, mid - h * 0.21f, date, on, face, left); art.write(c, d.beside, x + name, mid + h * 0.21f, date, on, medium, left)
                 // A name takes the foot of the row, so the times move up a little to make room.
                 val up = if (d.tag != null) h * 0.16f else 0f
                 art.write(c, d.sehri, sehri, mid - up, big, ink.sehri, strong, right); art.write(c, d.iftar, end, mid - up, big, ink.iftar, strong, right)
-                if (d.tag != null) tag(c, d, end, mid + h * 0.30f, 17f, ink.special, strong, end - x - 54f - art.measure(d.beside, 18f, medium) - 12f)
+                if (d.tag != null) tag(c, d, end, mid + h * 0.30f, 17f, ink.special, strong, end - x - name - art.measure(d.beside, date, medium) - 12f)
             }
         }
     }
@@ -206,12 +209,14 @@ class SheetArt(private val art: PageArt) {
         val big = 34f * max(k, 0.86f)
         fun sehri(at: Int) = y0 + at / 7 * h + 91f * k
         fun iftar(at: Int) = y0 + at / 7 * h + 129f * k
+        // Dates with a long month name take two lines, and then every date on the sheet does.
+        val oneLine = r.rows.all { art.measure(it.beside, 18f, art.hankenMedium) + art.measure(it.number.toString(), 40f * max(k, 0.86f), art.hankenBold) <= w - 52f }
         r.rows.forEachIndexed { i, d ->
             val at = skip + i; val x = x0 + at % 7 * w + 12f; val y = y0 + at / 7 * h; val end = x + w - 24f
             val wide = art.write(c, d.number.toString(), x, y + 31f * k, 40f * max(k, 0.86f), if (d.friday) LEAF else 0xFF2B2418.toInt(), art.hankenBold, left)
             val room = end - x - wide - 10f
-            if (art.measure(d.beside, 18f, art.hankenMedium) <= room) art.write(c, d.beside, end, y + 25f * k, 18f, 0xFF5A5040.toInt(), art.hankenMedium, right)
-            else { art.write(c, d.beside.substringBefore(" "), end, y + 18f * k, 17f, 0xFF5A5040.toInt(), art.hankenMedium, right); art.write(c, d.beside.substringAfter(" "), end, y + 38f * k, 17f, 0xFF5A5040.toInt(), art.hankenMedium, right, room) }
+            if (oneLine) art.write(c, d.beside, end, y + 25f * k, 18f, 0xFF5A5040.toInt(), art.hankenMedium, right)
+            else { art.write(c, d.beside.substringBefore(" "), end, y + 18f * k, 16f, 0xFF5A5040.toInt(), art.hankenMedium, right); art.write(c, d.beside.substringAfter(" "), end, y + 38f * k, 16f, 0xFF5A5040.toInt(), art.hankenMedium, right, room) }
             art.write(c, d.sehri, x, sehri(at), big, BLUE, art.hankenBold, left); art.write(c, d.iftar, x, iftar(at), big, RUST, art.hankenBold, left)
             d.tag?.let { t -> val room2 = end - x; val need = min(room2, art.measure(t, 17f, art.hankenBold) + if (d.night != null) 20f else 0f); tag(c, d, x + need, y + 63f * k, 17f, RUST, art.hankenBold, need + 0.5f) }
         }
