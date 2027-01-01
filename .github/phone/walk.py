@@ -92,6 +92,15 @@ def tab(n, wait=2.0):
     tap((n + 0.5) / 5 * 0.93 + 0.035, BAR, wait)
 
 
+def page_of(name):
+    """Opens a time's own page. A tap can get lost while this slow phone is still drawing, so it is given a second one."""
+    for _ in range(2):
+        press(name, 3)
+        if any(n == "Back" for n, _ in words()):
+            return
+    wrong.append(f"{name}'s own page did not open after two taps")
+
+
 def film(name, act):
     shell(f"screenrecord --bit-rate 16000000 --time-limit 170 /sdcard/{name}.mp4 > /dev/null 2>&1 &")
     time.sleep(1.5)
@@ -299,6 +308,26 @@ def keep(settings):
     shell(f"cat /data/local/tmp/kept.xml > /data/data/{APP}/shared_prefs/jantri.xml")
 
 
+def slide(name, seen, receiver):
+    """Slides the alarm to a stop. This phone can take a while to close the page, so how long it took is told."""
+    if "Stop" not in seen:
+        return
+    left, top, right, low = seen["Stop"]
+    began = time.time()
+    shell(f"input swipe {left + 90} {(top + low) // 2} {right - 20} {(top + low) // 2} 700")
+    time.sleep(1)
+    rings = "Test alarm" in shell(f"dumpsys notification --noredact | grep -A60 'pkg={APP}'", check=False)
+    while time.time() - began < 25:
+        if "Snooze 5 minutes" not in [n for n, _ in words()]:
+            print(f"{name}: slid once, {'still ringing' if rings else 'quiet'} a second later, gone from the screen in {time.time() - began:.0f} s")
+            return
+        time.sleep(1)
+    shot(f"alarm-{name}-after-sliding")
+    wrong.append(f"{name}: sliding did not stop the alarm, {'still ringing' if rings else 'quiet'} a second later")
+    shell(f"am broadcast -n {receiver} -a com.anaskhan.jantri.STOP --es kind test > /dev/null")
+    time.sleep(3)
+
+
 def alarms():
     """In every design, light and dark, the app opens and an alarm takes over the locked phone and can be stopped."""
     adb("install", "-r", "-g", APK)
@@ -324,19 +353,16 @@ def alarms():
             time.sleep(3)
             shell(f"am broadcast -n {receiver} --es kind test > /dev/null")
             for _ in range(12):
-                seen = [n for n, _ in words()]
-                if "Slide to stop" in seen:
+                seen = dict(words())
+                if "Stop" in seen and "Snooze 5 minutes" in seen:
                     break
                 time.sleep(2)
             else:
-                wrong.append(f"{name}: the alarm did not open over the locked phone: {seen[:8]}; {shell('dumpsys activity activities | grep -m1 topResumedActivity', check=False).strip()[:140]}")
+                wrong.append(f"{name}: the alarm did not open over the locked phone: {list(seen)[:8]}; {shell('dumpsys activity activities | grep -m1 topResumedActivity', check=False).strip()[:140]}")
             shot(f"alarm-{name}")
             edges(f"{name} alarm")
             alive(f"{name}, its alarm")
-            shell(f"am broadcast -n {receiver} -a com.anaskhan.jantri.STOP --es kind test > /dev/null")
-            time.sleep(3)
-            if "Slide to stop" in [n for n, _ in words()]:
-                wrong.append(f"{name}: the alarm did not stop")
+            slide(name, seen, receiver)
             shell("input keyevent 224; wm dismiss-keyguard")
             time.sleep(2)
 
@@ -513,7 +539,7 @@ if PART == "zameen":
     play("zameen")
     tab(0)
     top()
-    press("Asr")
+    page_of("Asr")
     shot("zameen-asr")
     press("Back")
     light("zameen")
@@ -546,7 +572,7 @@ elif PART in ("zeena", "saaya", "saahul"):
     pages(PART, "dark")
     play(PART)
     tab(0)
-    press("Asr")
+    page_of("Asr")
     shot(f"{PART}-asr")
     press("Back")
     light(PART)
