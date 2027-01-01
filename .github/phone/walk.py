@@ -162,34 +162,34 @@ def pages(design, look):
         top()
 
 
+DUAS = ("Good in both worlds", "When worry or debt", "Light on the tongue")
+
+
 def dua():
-    found = [n for n, _ in words() if re.fullmatch(r"\d+ of \d+", n)]
-    return int(found[0].split()[0]) if found else 0
+    """Which dua of the three is open, and where the middle of its title stands. Its small name further down does not count."""
+    for name, (x0, y0, x1, y1) in words():
+        for n, title in enumerate(DUAS, 1):
+            if name.startswith(title) and y0 < 0.6 * H:
+                return n, (x0 + x1) / 2
+    return 0, None
 
 
 def duas(design):
     """Swipes that are quick, slow, short, slanted and cut off."""
     tab(3)
-    press("Every day", 1)
-    where = [b for n, b in words() if n.startswith("Any time")]
-    home = where[0][0] if where else None
+    press("Every day", 1.5)
+    if dua()[0] != 1:
+        wrong.append(f"{design} duas: the group opens on {dua()[0]}, not its first")
 
     def check(name, want):
         # The page is given time to come to rest, as slowly as this phone draws.
-        for _ in range(5):
-            at = dua()
-            if at == want:
-                break
+        for _ in range(6):
+            at, middle = dua()
+            if at == want and abs(middle - W / 2) <= 3:
+                return
             time.sleep(1.5)
-        rest = [b[0] for n, b in words() if re.fullmatch(r"\d+ of \d+", n)]
-        if at != want:
-            wrong.append(f"{design} duas, {name}: on {at}, not {want}")
-        if home is not None and rest and centre is not None and abs(rest[0] - centre) > 2:
-            wrong.append(f"{design} duas, {name}: the page rests {rest[0] - centre} away from its place")
+        wrong.append(f"{design} duas, {name}: on {at} with its middle at {middle}, not {want} at {W / 2}")
 
-    while dua() > 1:
-        press("Dua before", 1.5)
-    centre = next((b[0] for n, b in words() if re.fullmatch(r"\d+ of \d+", n)), None)
     y = 0.45
     swipe(0.85, y, 0.2, y, 180); check("quick swipe", 2)
     swipe(0.6, y, 0.52, y, 400); check("short swipe", 2)
@@ -222,8 +222,12 @@ TITLES = {"zameen": "Zameen, the Earth", "tasbih": "Tasbih, the beads", "zeena":
 
 def choose(design):
     """Taps the picture of a design; the later ones stand further down."""
-    if design in ("saaya", "zeena", "saahul"):
-        swipe(0.5, 0.7, 0.5, 0.35, 500)
+    for _ in range(5):
+        spot = next((b for n, b in words() if n.startswith(TITLES[design])), None)
+        # A row that lies under the bar would hand the tap to the bar.
+        if spot and (spot[1] + spot[3]) / 2 < 0.8 * H:
+            break
+        swipe(0.5, 0.7, 0.5, 0.45, 500)
     press(TITLES[design], 3)
 
 
@@ -264,7 +268,9 @@ def update(old):
     adb("push", f"{OUT}/kept.xml", "/data/local/tmp/kept.xml")
     shell(f"cat /data/local/tmp/kept.xml > /data/data/{APP}/shared_prefs/jantri.xml")
     launch()
-    # The older app reads this and writes it out again in its own way.
+    # The older app reads this and writes it out again in its own way. Its switch for light and dark stands on Duas, not on Today.
+    find_bar()
+    tab(3)
     press("Switch to light theme")
     shot("update-0-older")
     before = saved()
@@ -360,7 +366,10 @@ def play(design):
     top()
     def fixed():
         return sorted(n for n, _ in words() if re.fullmatch(r"\d{1,2}:\d\d", n) or n.startswith("Alert for"))
-    before = fixed()
+    # The countdown runs on by itself, so it is left out: only what stays the same untouched is held against what is there after.
+    first = fixed()
+    time.sleep(3)
+    still = [n for n in fixed() if n in first]
 
     def move():
         swipe(0.45, 0.6, 0.2, 0.58, 500, 0.6)
@@ -374,8 +383,9 @@ def play(design):
 
     film(f"film-play-{design}", move)
     alive(f"{design}, moved by hand")
-    if fixed() != before:
-        wrong.append(f"{design}: moving the picture changed what is written: {before} became {fixed()}")
+    after = fixed()
+    if len(still) < 14 or [n for n in after if n in still] != still or len(after) > len(first):
+        wrong.append(f"{design}: moving the picture changed what is written: {still} became {after}")
 
 
 def find_bar():
@@ -430,6 +440,8 @@ elif PART in ("zeena", "saaya", "saahul"):
     alive("the switch")
     if saved().get("design") != PART.upper():
         wrong.append(f"the switch did not change the design: {saved().get('design')}")
+    # The later designs stand further down, and the way back is at the top of the page.
+    top()
     press("Back")
     pages(PART, "dark")
     play(PART)
