@@ -3,7 +3,8 @@ name: Try on a phone
 # Builds a copy to try on a phone, walks through it on virtual ones, and keeps the copy, the pictures and the films
 # for two weeks. It holds no key and can release nothing, so it is safe on any pull request.
 on:
-  pull_request:
+  push:
+    branches: [speed-3.2.1-check]
 
 permissions:
   contents: read
@@ -21,10 +22,10 @@ jobs:
         with:
           persist-credentials: false
 
-      # The app as it is on the branch this goes into, to put the new one over.
+      # The app as everyone has it from Google Play (3.2.0), to put the new one over.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: 39f20398e38ea403d9db8f27c085cc05d96d8f25
           path: older
           persist-credentials: false
 
@@ -65,7 +66,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [zameen, tasbih, zeena, saaya, saahul, update]
+        part: [zameen, tasbih, zeena, saaya, saahul, update, alarms, speed]
+        android: [36]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -82,13 +84,18 @@ jobs:
       - name: Start a virtual phone
         env:
           ANDROID_AVD_HOME: ${{ runner.temp }}/avd
+          ANDROID: ${{ matrix.android }}
         run: |
           mkdir -p "$ANDROID_AVD_HOME" walk
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
-          yes | "$tools/sdkmanager" --install emulator platform-tools "system-images;android-34;default;x86_64" > /dev/null || true
-          echo no | "$tools/avdmanager" create avd --name phone --package "system-images;android-34;default;x86_64" --device pixel_6
+          # The plain image where there is one, otherwise the one with Google's parts; both let the walk set the clock.
+          "$tools/sdkmanager" --list > images.txt 2> /dev/null || true
+          for kind in default google_apis; do image="system-images;android-$ANDROID;$kind;x86_64"; grep -qF "$image " images.txt && break; done
+          echo "== $image"
+          yes | "$tools/sdkmanager" --install emulator platform-tools "$image" > /dev/null || true
+          echo no | "$tools/avdmanager" create avd --name phone --package "$image" --device pixel_6
           printf 'hw.keyboard=yes\nhw.ramSize=4096\n' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
           bash .github/phone/start.sh apks/jantri-trial.apk
 
@@ -103,7 +110,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: walk-${{ matrix.part }}
+          name: walk-${{ matrix.part }}-${{ matrix.android }}
           path: |
             walk/*.png
             walk/*.mp4
