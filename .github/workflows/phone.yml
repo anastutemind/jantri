@@ -97,7 +97,7 @@ jobs:
           merge-multiple: true
 
       - name: Get what compares pictures
-        run: sudo apt-get install -y -q python3-pil poppler-utils ffmpeg > /dev/null
+        run: sudo apt-get update -q > /dev/null; sudo apt-get install -y -q python3-pil poppler-utils ffmpeg > /dev/null
 
       - name: Start a virtual phone
         env:
