@@ -59,10 +59,14 @@ class PrintTest {
 
     /** Every month in every look on both papers, by either clock: no two lines touch, and none comes near the edge. */
     @Test fun noWordsTouch() {
-        for (look in SheetLook.entries) for (paper in Paper.entries) for (m in 1..12) for (english in listOf(false, true)) {
-            val p = page(m, look, english, s.copy(use24Hour = m % 2 == 0)); val art = PageArt(context).apply { written = ArrayList() }
+        // Ramadan begins on other weekdays in other years, and some places have long names.
+        val years = listOf(1449, 1450, 1452, 1455).map { y -> "Ramadan $y" to { PrintData.islamic(y, 9, s.copy(placeName = "Thiruvananthapuram, Kerala", use24Hour = y % 2 == 0)) } }
+        val months = (1..12).flatMap { m -> listOf(false, true).map { english -> val set = s.copy(use24Hour = m % 2 == 0)
+            (if (english) "English $m" else "Islamic $m") to { if (english) PrintData.english(YearMonth.of(2027, m), set) else PrintData.islamic(1448, m, set) } } }
+        for (look in SheetLook.entries) for (paper in Paper.entries) for ((month, sheet) in months + years) {
+            val p = PrintPage(look, sheet); val art = PageArt(context).apply { written = ArrayList() }
             p.draw(art, android.graphics.Canvas(), PrintJob.scene(context, p, paper, true), paper.tall)
-            val all = art.written!!; val name = "$look $paper $m ${if (english) "English" else "Islamic"}"
+            val all = art.written!!; val name = "$look $paper $month"
             all.forEachIndexed { i, a ->
                 val x = a.box; assertTrue("$name edge ${a.text}", x.left > 48 && x.right < 1152 && x.top > 28 && x.bottom < paper.tall - 28)
                 for (b in all.drop(i + 1)) { val y = b.box
@@ -119,25 +123,5 @@ class PrintTest {
         }
         val missing = "ءآأؤئابپتٹثجچحخدڈذرڑزژسشصضطظعغفقکگلمنںوہۂۃھیےۓ۰۱۲۳۴۵۶۷۸۹،؛؟۔".filter { !has(it) }
         assertEquals("", missing); assertFalse(has('漢'))
-    }
-
-    /** No two lines of any page may touch: every month, both scripts, both papers, and Ramadan starting on different weekdays. */
-    @Test fun nothingWrittenTouches() {
-        val bad = sortedSetOf<String>(); val scene = com.anaskhan.jantri.print.Scene(Bitmap.createBitmap(64, 68, Bitmap.Config.ARGB_8888), 30)
-        fun check(where: String, art: PageArt, tall: Float, draw: (android.graphics.Canvas) -> Unit) {
-            val list = ArrayList<PageArt.Written>(); art.written = list; draw(android.graphics.Canvas(Bitmap.createBitmap(1200, tall.toInt(), Bitmap.Config.ARGB_8888)))
-            assertTrue(where, list.size > 60)
-            for (i in list.indices) { val a = list[i]
-                if (a.box.left < 24f || a.box.right > 1176f || a.box.top < 8f || a.box.bottom > tall - 8f) bad += "$where: '${a.text}' leaves the page"
-                for (j in i + 1 until list.size) { val b = list[j]; val w = minOf(a.box.right, b.box.right) - maxOf(a.box.left, b.box.left); val h = minOf(a.box.bottom, b.box.bottom) - maxOf(a.box.top, b.box.top)
-                    if (w > 0.5f && h > 0.5f) bad += "$where: '${a.text}' on '${b.text}' ${w.toInt()}x${h.toInt()}" } }
-        }
-        val art = PageArt(context)
-        for (tall in listOf(1800f, 1697f)) for (l in SheetLook.entries) {
-            for (n in 1..12) { check("${l.label} islamic $n $tall", art, tall) { SheetArt(art).draw(it, PrintData.islamic(1448, n, s), scene, tall, l) }; check("${l.label} english $n $tall", art, tall) { SheetArt(art).draw(it, PrintData.english(YearMonth.of(2027, n), s), scene, tall, l) } }
-            // Ramadan beginning on other weekdays, and the longest names a place can have.
-            for (y in listOf(1449, 1450, 1452, 1455)) check("${l.label} ramadan $y $tall", art, tall) { SheetArt(art).draw(it, PrintData.islamic(y, 9, s.copy(placeName = "Thiruvananthapuram, Kerala")), scene, tall, l) }
-        }
-        File(out, "touch.txt").writeText(bad.joinToString("\n")); assertTrue("${bad.size} touch, first: ${bad.take(6)}", bad.isEmpty())
     }
 }
