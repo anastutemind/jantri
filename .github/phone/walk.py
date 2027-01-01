@@ -571,7 +571,9 @@ def save(name, button="Save as a PDF", most=150):
     began = time.time()
     while time.time() - began < most:
         seen = [w for w, _ in words()]
-        if "Saved in Downloads" in seen and not any(w.startswith("Making the PDF") for w in seen):
+        # The line about the file before may still stand there when this slow phone has not drawn the press yet.
+        new = [f for f in shell("ls /sdcard/Download/").splitlines() if f not in had]
+        if new and "Saved in Downloads" in seen and not any(w.startswith("Making the PDF") for w in seen):
             break
         if any("could not be saved" in w for w in seen):
             wrong.append(f"{name}: the app says the PDF could not be saved")
