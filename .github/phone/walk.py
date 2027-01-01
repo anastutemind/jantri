@@ -76,17 +76,29 @@ def only(seen):
 
 
 def press(text, wait=1.8):
-    for name, (x0, y0, x1, y1) in words():
-        if name.startswith(text):
-            shell(f"input tap {(x0 + x1) // 2} {(y0 + y1) // 2}")
-            time.sleep(wait)
-            return True
+    # A page that has just been opened may not have its words yet, as slowly as this phone draws.
+    for _ in range(4):
+        for name, (x0, y0, x1, y1) in words():
+            if name.startswith(text):
+                shell(f"input tap {(x0 + x1) // 2} {(y0 + y1) // 2}")
+                time.sleep(wait)
+                return True
+        time.sleep(1.5)
     wrong.append(f"could not find '{text}' among {[n for n, _ in words()][:12]}")
     return False
 
 
 def tab(n, wait=2.0):
     tap((n + 0.5) / 5 * 0.93 + 0.035, BAR, wait)
+
+
+def page_of(name):
+    """Opens a time's own page. A tap can get lost while this slow phone is still drawing, so it is given a second one."""
+    for _ in range(2):
+        press(name, 3)
+        if any(n == "Back" for n, _ in words()):
+            return
+    wrong.append(f"{name}'s own page did not open after two taps")
 
 
 def film(name, act):
@@ -248,10 +260,128 @@ def saved():
     return json.loads(html.unescape(kept.group(1))) if kept else {}
 
 
+def opened(where):
+    """How long Today takes to show its times; a page that stays blank is a fault."""
+    began = time.time()
+    while time.time() - began < 90:
+        if any(n.startswith("Alert for") for n, _ in words()):
+            print(f"{where}: its times were read {time.time() - began:.0f} s after it opened", flush=True)
+            return
+        time.sleep(1)
+    wrong.append(f"{where}: Today shows no times after 90 s: {[n for n, _ in words()][:12]}")
+
+
+def rings():
+    """Moves the clock to just before the next alert and sees whether it comes."""
+    now = shell("date '+%Y-%m-%d %H:%M:%S'").strip()
+    page = shell("dumpsys alarm")
+    due = sorted({w for block in re.findall(r"(?:RTC|ELAPSED)[^\n]*" + re.escape(APP) + r"[^\n]*\n(?:(?! *(?:RTC|ELAPSED)).*\n){0,8}", page) for w in re.findall(r"(?:origWhen|when)=(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)", block) if w > now})
+    print("now", now, "; next alerts due:", due[:4], flush=True)
+    if not due:
+        wrong.append("no time was found for the next alert")
+        return
+    shell("dumpsys notification --noredact > /dev/null", check=False)
+    at = time.strptime(due[0], "%Y-%m-%d %H:%M:%S")
+    before = time.localtime(time.mktime(at) - 25)
+    shell("date " + time.strftime("%m%d%H%M%Y.%S", before))
+    time.sleep(70)
+    told = re.findall(r"NotificationRecord\([^\n]*pkg=" + re.escape(APP) + r"[^\n]*", shell("dumpsys notification --noredact"))
+    top = shell("dumpsys activity activities | grep -m1 topResumedActivity", check=False).strip()
+    print("after", due[0], ": notifications", len(told), ";", top[:160], flush=True)
+    shot("update-2-alert")
+    if not told and "Alarm" not in top:
+        wrong.append(f"the alert due at {due[0]} did not come")
+
+
+def exact():
+    """What a person allows under 'Alarms and reminders'. Without it Android may hold an alert back by ten minutes."""
+    shell(f"appops set {APP} SCHEDULE_EXACT_ALARM allow")
+    time.sleep(3)
+
+
+def keep(settings):
+    """Puts settings into the app's own file, as if they had been chosen in it."""
+    shell(f"am force-stop {APP}")
+    text = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n    <string name=\"settings_v1\">" + html.escape(json.dumps(settings)) + "</string>\n</map>\n"
+    open(f"{OUT}/kept.xml", "w").write(text)
+    adb("push", f"{OUT}/kept.xml", "/data/local/tmp/kept.xml")
+    shell(f"cat /data/local/tmp/kept.xml > /data/data/{APP}/shared_prefs/jantri.xml")
+
+
+def ringing():
+    return "Test alarm" in shell(f"dumpsys notification --noredact | grep -A60 'pkg={APP}'", check=False)
+
+
+def finger(left, right, y):
+    """A finger that touches, moves in steps and lifts. `input swipe` can lift without ever moving when the phone is
+    slow over the touch, which no finger does, so an alarm would seem not to stop."""
+    steps = [left + (right - left) * i // 8 for i in range(1, 9)]
+    shell("; ".join([f"input motionevent DOWN {left} {y}"] + [f"input motionevent MOVE {x} {y}" for x in steps] + [f"input motionevent UP {right} {y}"]))
+
+
+def slide(name, seen, receiver):
+    """Slides the alarm to a stop, once."""
+    if "Stop" not in seen:
+        return
+    left, top, right, low = seen["Stop"]
+    before = ringing()
+    finger(left + 90, right - 20, (top + low) // 2)
+    time.sleep(2)
+    after = ringing()
+    print(f"{name}: {'ringing' if before else 'silent'} before the slide, {'ringing' if after else 'silent'} after it")
+    if not before:
+        wrong.append(f"{name}: the alarm was not ringing")
+    if after:
+        shot(f"alarm-{name}-after-sliding")
+        wrong.append(f"{name}: sliding did not stop the alarm")
+        shell(f"am broadcast -n {receiver} -a com.anaskhan.jantri.STOP --es kind test > /dev/null")
+    time.sleep(3)
+
+
+def alarms():
+    """In every design, light and dark, the app opens and an alarm takes over the locked phone and can be stopped."""
+    adb("install", "-r", "-g", APK)
+    exact()
+    launch()
+    shell("input keyevent 4")
+    opened("first opening")
+    mine = saved() or {}
+    if not mine:
+        tab(3)
+        press("Switch to light theme")
+        mine = saved()
+    receiver = f"{APP}/com.anaskhan.jantri.notify.AlarmReceiver"
+    for design in TITLES:
+        for look in ("DARK", "LIGHT"):
+            name = f"{design}-{look.lower()}"
+            mine.update(design=design.upper(), look=look, ringAsAlarm=True)
+            keep(mine)
+            launch()
+            opened(name)
+            shot(f"alarm-{name}-today")
+            shell("input keyevent 223")
+            time.sleep(3)
+            shell(f"am broadcast -n {receiver} --es kind test > /dev/null")
+            for _ in range(12):
+                seen = dict(words())
+                if "Stop" in seen and "Snooze 5 minutes" in seen:
+                    break
+                time.sleep(2)
+            else:
+                wrong.append(f"{name}: the alarm did not open over the locked phone: {list(seen)[:8]}; {shell('dumpsys activity activities | grep -m1 topResumedActivity', check=False).strip()[:140]}")
+            shot(f"alarm-{name}")
+            edges(f"{name} alarm")
+            alive(f"{name}, its alarm")
+            slide(name, seen, receiver)
+            shell("input keyevent 224; wm dismiss-keyguard")
+            time.sleep(2)
+
+
 def update(old):
     """Someone with the older app, their own place, changed times and alerts, gets this one over it."""
     adb("uninstall", APP, check=False)
     adb("install", "-r", "-g", old)
+    exact()
     launch()
     shell("input keyevent 4")
     time.sleep(3)
@@ -262,11 +392,7 @@ def update(old):
     mine.update(placeName="Panjim, Goa", lat=15.4989, lng=73.8278, asr="HANAFI", adjFajr=3, adjIsha=-4, sehriSafetyMin=5, iftarSafetyMin=2,
                 prayerAlerts=["FAJR", "ASR", "ISHA"], notifySehriEndEnabled=True, notifyIftarEnabled=True, notifyOutsideRamadan=True, use24Hour=True,
                 ringAsAlarm=True, sunMarginMin=20, monthShifts={"1448-9": 1}, placeAsked=True, placeIsGuess=False)
-    shell(f"am force-stop {APP}")
-    text = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n    <string name=\"settings_v1\">" + html.escape(json.dumps(mine)) + "</string>\n</map>\n"
-    open(f"{OUT}/kept.xml", "w").write(text)
-    adb("push", f"{OUT}/kept.xml", "/data/local/tmp/kept.xml")
-    shell(f"cat /data/local/tmp/kept.xml > /data/data/{APP}/shared_prefs/jantri.xml")
+    keep(mine)
     launch()
     # The older app reads this and writes it out again in its own way. Its switch for light and dark stands on Duas, not on Today.
     find_bar()
@@ -279,9 +405,10 @@ def update(old):
     adb("install", "-r", "-g", APK)
     print("this app:", shell(f"dumpsys package {APP} | grep versionName").strip(), flush=True)
     time.sleep(5)
-    rings = len(re.findall(APP, shell("dumpsys alarm")))
-    print("alarms named after the update, before it is opened:", rings, flush=True)
+    named = len(re.findall(APP, shell("dumpsys alarm")))
+    print("alarms named after the update, before it is opened:", named, flush=True)
     launch()
+    opened("after the update")
     shot("update-1-this")
     alive("after the update")
     seen = [n for n, _ in words()]
@@ -303,8 +430,9 @@ def update(old):
     print("settings kept:", len(before) - len(lost), "of", len(before), "; new:", sorted(set(after) - set(before)), flush=True)
     if lost:
         wrong.append(f"lost in the update: {lost}")
-    if not rings:
+    if not named:
         wrong.append("no alert is set after the update")
+    rings()
 
 
 def done():
@@ -393,6 +521,10 @@ def find_bar():
     BAR = next(((b[1] + b[3]) / 2 / H for n, b in words() if n == "Settings"), 0.94)
 
 
+print("Android", shell("getprop ro.build.version.release").strip(), flush=True)
+if PART == "alarms":
+    alarms()
+    done()
 if PART == "update":
     update(sys.argv[4])
     done()
@@ -404,16 +536,125 @@ print(shell("wm density"))
 shot("0-first-open")
 shell("input keyevent 4")
 time.sleep(2)
+opened("first opening")
+shell(f"am force-stop {APP}")
+launch()
+opened("second opening")
 find_bar()
 
-if PART == "zameen":
+def find(text, tries=14):
+    """Brings a word on the print page into the middle of the screen, scrolling down and then up."""
+    for n in range(tries):
+        spot = next((b for w, b in words() if w == text), None)
+        if spot and 0.16 * H < (spot[1] + spot[3]) / 2 < 0.8 * H:
+            return spot
+        down = n < tries // 2
+        swipe(0.5, 0.7 if down else 0.35, 0.5, 0.35 if down else 0.7, 600, 1.5)
+    wrong.append(f"print page: '{text}' was not found: {[w for w, _ in words()][:20]}")
+    return None
+
+
+def pick(text, wait=2):
+    spot = find(text)
+    if spot:
+        shell(f"input tap {(spot[0] + spot[2]) // 2} {(spot[1] + spot[3]) // 2}")
+        time.sleep(wait)
+    return spot
+
+
+def save(name, button="Save as a PDF", most=150):
+    """Saves a PDF from the app, takes it off the phone and says how long it took."""
+    shell("rm -f /sdcard/Download/Jantri*", check=False)
+    if not pick(button, 0.5):
+        return
+    began = time.time()
+    while time.time() - began < most:
+        seen = [w for w, _ in words()]
+        if "Saved in Downloads" in seen and not any(w.startswith("Making the PDF") for w in seen):
+            break
+        if any("could not be saved" in w for w in seen):
+            wrong.append(f"{name}: the app says the PDF could not be saved")
+            return
+        time.sleep(1)
+    else:
+        wrong.append(f"{name}: no PDF after {most} s: {seen[:20]}")
+        return
+    took = time.time() - began
+    files = [f for f in shell("ls /sdcard/Download/").splitlines() if f.startswith("Jantri")]
+    print(f"{name}: {files} in {took:.0f} s;", shell(f"dumpsys meminfo {APP} | grep -E 'TOTAL PSS'", check=False).strip(), flush=True)
+    if len(files) != 1:
+        wrong.append(f"{name}: files in Downloads: {files}")
+    for f in files:
+        adb("pull", f"/sdcard/Download/{f}", f"{OUT}/{name}.pdf")
+    alive(name)
+
+
+def printing():
+    settings_page("Print a jantri")
+    time.sleep(6)
+    shot("print-first")
+    for style in ("Tasbih", "Zeena", "Zameen", "Khajoor", "Naam"):
+        pick(style, 1)
+        edges(f"print page, {style}")
+        top()
+        for _ in range(20):
+            if any(w == "The printed page" for w, _ in words()):
+                break
+            time.sleep(1.5)
+        else:
+            wrong.append(f"{style}: the preview did not come")
+        shot(f"print-{style.lower()}")
+        alive(f"preview of {style}")
+        save(f"{style.lower()}-ramadan-wall")
+    shot("print-saved")
+    # The saved file can be opened and shared.
+    if pick("Share", 6):
+        front_now = shell("dumpsys activity activities | grep -m1 topResumedActivity", check=False).strip()
+        print("share:", front_now[:160], flush=True)
+        shot("print-share")
+        if "hooser" not in front_now and "esolver" not in front_now:
+            wrong.append(f"Share did not open the phone's list: {front_now[:160]}")
+        shell("input keyevent 4")
+        time.sleep(3)
+    front("after sharing")
+    if not any(w == "Share" for w, _ in words()):
+        settings_page("Print a jantri")
+        time.sleep(3)
+    pick("A4, 21 × 29.7 cm") if any(w.startswith("A4, 21") for w, _ in words()) else None
+    top()
+    pick("One month", 3)
+    pick("English months", 3)
+    shot("print-month")
+    pick("Zeena", 4)
+    save("zeena-month")
+    top()
+    pick("Whole year", 3)
+    pick("Mixed", 4)
+    shot("print-mixed")
+    save("year-mixed", "Save all twelve months as a PDF", 600)
+    shot("print-year-saved")
+    # The same page in the light look.
+    top()
+    press("Back")
+    tab(3)
+    press("Switch to light theme")
+    settings_page("Print a jantri")
+    time.sleep(6)
+    shot("print-light")
+    find("Mixed") if any(w == "Mixed" for w, _ in words()) else find("Naam")
+    shot("print-light-styles")
+
+
+if PART == "print":
+    printing()
+elif PART == "zameen":
     pages("zameen", "dark")
     duas("zameen")
     film("film-zameen", tour)
     play("zameen")
     tab(0)
     top()
-    press("Asr")
+    page_of("Asr")
     shot("zameen-asr")
     press("Back")
     light("zameen")
@@ -446,7 +687,7 @@ elif PART in ("zeena", "saaya", "saahul"):
     pages(PART, "dark")
     play(PART)
     tab(0)
-    press("Asr")
+    page_of("Asr")
     shot(f"{PART}-asr")
     press("Back")
     light(PART)
