@@ -718,13 +718,11 @@ def first(olds):
             adb("install", "-r", "-g", APK); looks(f"{which}-had-{had.lower()}", had, False)
 
 
-if PART.startswith("wall-"):
+if PART.startswith(("wall-", "rest-")):
     adb("uninstall", APP, check=False)
     adb("install", "-r", "-g", APK)
-if PART.startswith("rest-"):
-    rest(PART[5:])
     launch(); shell("input keyevent 4"); time.sleep(3); opened("first opening"); find_bar()
-    wall(PART[5:])
+    (wall if PART.startswith("wall-") else rest)(PART[5:])
     done()
 if PART == "first":
     first(sys.argv[4:])
