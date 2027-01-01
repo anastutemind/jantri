@@ -536,10 +536,20 @@ if PART == "alarms":
     alarms()
     done()
 def asr(name):
-    """Opens Asr's page and waits until its words are there; a tap that got lost is given again."""
-    for _ in range(4):
+    """Opens Asr's page and waits until its words are there. Asr is only tapped once it has stopped moving."""
+    for _ in range(5):
+        last = None
+        for _ in range(12):
+            seen = words()
+            spot = dict(only(seen)).get("Asr")
+            if spot and spot == last:
+                break
+            if any(n == "Back" for n, _ in seen):
+                press("Back", 3)
+            last = spot
+            time.sleep(1)
         press("Asr", 2)
-        for _ in range(8):
+        for _ in range(12):
             if any(n.startswith("Alert me at Asr") for n, _ in words()):
                 return True
             time.sleep(1)
@@ -571,6 +581,7 @@ def speed(old):
     """Zameen's prayer page in the older app and in this one, on one phone: the same to look at, and quicker."""
     from PIL import Image, ImageChops, ImageStat
     adb("uninstall", APP, check=False)
+    found = {}
     for which, apk in (("older", old), ("this", APK)):
         adb("install", "-r", "-g", apk)
         exact()
