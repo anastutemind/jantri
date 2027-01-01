@@ -107,6 +107,11 @@ class MainActivity : ComponentActivity() {
         })
     }
 
+    private var sounds: com.anaskhan.jantri.notify.Sounds? = null
+
+    /** Nothing goes on sounding once the app is left. */
+    override fun onStop() { sounds?.turn(-1f); super.onStop() }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -131,7 +136,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(settings.look, settings.design, dark) { dress(settings.look, settings.design, dark) }
             val view = androidx.compose.ui.platform.LocalView.current; val live by rememberUpdatedState(settings)
             val sounds = remember { com.anaskhan.jantri.notify.Sounds(applicationContext, view) { live } }
-            DisposableEffect(Unit) { onDispose { sounds.close() } }
+            DisposableEffect(Unit) { this@MainActivity.sounds = sounds; onDispose { this@MainActivity.sounds = null; sounds.close() } }
             JantriTheme(dark, settings.design) { com.anaskhan.jantri.ui.Restyling({ settings = settings.copy(design = it); store.save(settings); Scheduler.refresh(this@MainActivity, settings) }) { androidx.compose.runtime.CompositionLocalProvider(com.anaskhan.jantri.ui.LocalFlip provides {
                 settings = settings.copy(look = if (dark) Look.LIGHT else Look.DARK); store.save(settings); Scheduler.refresh(this@MainActivity, settings)
             }, com.anaskhan.jantri.ui.LocalPlaceNow provides (settings.lat to settings.lng), com.anaskhan.jantri.ui.LocalPlay provides sounds) {

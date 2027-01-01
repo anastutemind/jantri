@@ -41,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,9 +80,11 @@ import com.anaskhan.jantri.core.Settings
 import com.anaskhan.jantri.core.SunLine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import java.time.Instant
 import java.time.LocalDate
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.roundToInt
 
 /** Cities people know, to say where a prayer is at this moment. */
@@ -182,6 +185,18 @@ internal fun EarthToday(v: TodayView) {
         val spin = remember { Animatable(0f) }; val scope = rememberCoroutineScope(); val play = LocalPlay.current
         fun turned(by: Float) = if (by == 0f) eye else EarthEye(eye.lat, (eye.lng + by + 540).mod(360.0) - 180, eye.r, eye.cx, eye.cy)
         LaunchedEffect(Unit) { var at = 0; snapshotFlow { (spin.value / 9).roundToInt() }.collect { if (it != at) { at = it; play.hit(Sfx.EARTH, (abs(spin.velocity) / 260f).coerceIn(0.30f, 0.9f)) } } }
+        // The rumble follows how fast the Earth goes round, frame by frame, and dies away after it.
+        LaunchedEffect(Unit) {
+            while (true) {
+                var was = snapshotFlow { spin.value }.first { it != 0f }; var at = withFrameNanos { it }; var still = 0; var pace = 0f
+                while (true) { val now = withFrameNanos { it }; val by = spin.value; val dt = (now - at) / 1e9f; if (dt <= 0f) continue; 
+                    // A finger does not move the ground in every frame, so the speed is taken over a few of them.
+                    pace += (abs(by - was).let { if (it > 180) 360 - it else it } / dt - pace) * (1 - exp(-dt / 0.07f)); val on = play.turn(if (pace < 0.6f) 0f else pace); was = by; at = now
+                    if (on) still = 0 else if (++still > 30) break
+                }
+            }
+        }
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { play.turn(-1f) } }
         LaunchedEffect(art != null) { if (art != null && v.animate) { run.animateTo(1f, tween(2600, easing = FastOutSlowInEasing)) } }
         LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(30_000); EarthArt.Maps.drop(60_000) } }
         androidx.compose.runtime.DisposableEffect(Unit) { onDispose { EarthArt.Maps.drop() } }

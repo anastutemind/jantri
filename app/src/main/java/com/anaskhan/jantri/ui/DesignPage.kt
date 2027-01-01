@@ -74,7 +74,7 @@ private fun face(d: Design, dark: Boolean) = when (d) {
 @Composable
 internal fun DesignPage(s: Settings, onChange: (Settings) -> Unit) {
     val now = s.design
-    val skin = LocalSkin.current; val pick = LocalRestyle.current; val play = LocalPlay.current; val type = MaterialTheme.typography
+    val skin = LocalSkin.current; val pick = LocalRestyle.current; val play = LocalPlay.current; val scope = rememberCoroutineScope(); val type = MaterialTheme.typography
     Note("Tap one to use it. Your times and alerts stay.", Modifier.padding(start = 6.dp, bottom = 14.dp), strong = true)
     Design.entries.chunked(2).forEach { pair ->
         Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -108,7 +108,7 @@ internal fun DesignPage(s: Settings, onChange: (Settings) -> Unit) {
         Text("Sounds", style = type.titleMedium)
         Text("They follow the silent switch and never play over the azaan, an alarm or music.", Modifier.even(), style = type.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         // The sound of the design in use comes first.
-        Sfx.heard.sortedByDescending { it.of == now }.forEach { x -> ToggleRow(x.label, x.detail, x.name !in s.quiet) { on -> onChange(s.copy(quiet = if (on) s.quiet - x.name else s.quiet + x.name)); if (on) play.hit(x) } }
+        Sfx.entries.sortedByDescending { it.of == now }.forEach { x -> ToggleRow(x.label, x.detail, x.name !in s.quiet) { on -> onChange(s.copy(quiet = if (on) s.quiet - x.name else s.quiet + x.name)); if (on && x == Sfx.EARTH) scope.launch { play.taste() } else if (on) play.hit(x) } }
     }
 }
 

@@ -1,6 +1,7 @@
 package com.anaskhan.jantri.ui
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import com.anaskhan.jantri.core.Design
 
 /** The small sounds of the app. Each has a switch of its own in Settings. */
@@ -11,12 +12,6 @@ enum class Sfx(val label: String, val detail: String, val of: Design? = null) {
     STONE("The shadow", "Saaya, when it passes a mark", Design.SAAYA),
     CLAY("The weights", "Saahul, when one touches the shelf", Design.SAAHUL),
     TOUCH("Bells and the light switch", "Every design"),
-    ;
-
-    companion object {
-        /** Those with a recording. The Earth turns in silence until it has one of its own size. */
-        val heard = entries - EARTH
-    }
 }
 
 /** What a finger can do on Today, in words. */
@@ -32,8 +27,19 @@ internal val Design.play get() = when (this) {
 interface Play {
     /** One sound and one light tap, from barely there at nought to full at one. */
     fun hit(what: Sfx, strength: Float = 1f)
+    /**
+     * The Earth's rumble, which swells and sinks with the turning. Called for every frame with the speed in degrees a second,
+     * until it answers that nothing is heard any more. Less than nought stops it at once.
+     */
+    fun turn(speed: Float): Boolean = false
     object None : Play { override fun hit(what: Sfx, strength: Float) = Unit }
 }
+
+/** A short turn of the Earth, to hear what its switch brings back. */
+internal suspend fun Play.taste() = try {
+    val from = withFrameNanos { it }
+    while (true) { val t = withFrameNanos { it } - from; if (!turn(if (t < 900_000_000L) 170f else 0f) && t > 900_000_000L || t > 5_000_000_000L) break }
+} finally { turn(-1f) }
 
 val LocalPlay = staticCompositionLocalOf<Play> { Play.None }
 
