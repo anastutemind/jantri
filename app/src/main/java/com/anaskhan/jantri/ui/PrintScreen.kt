@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,7 +28,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -197,7 +201,8 @@ internal fun PrintRoom(settings: Settings, onClose: () -> Unit, top: Dp, today: 
         val full = if (still) 1f else if (all > 1) 15_000f else 4_200f; var last = withFrameNanos { it }; var heard = 0
         while (part.value < 1f) {
             val t = withFrameNanos { it }; val step = ((t - last) / 1e6f).coerceIn(0f, 60f) / (if (hurry) 350f else full); last = t
-            val goal = if (Saving.done >= 0) Saving.done else if (Saving.saved != null) 1f else break
+            // With animations off nothing moves over the sheet: it stays blank until it is printed.
+            val goal = if (Saving.done >= 0) (if (still) 0f else Saving.done) else if (Saving.saved != null) 1f else break
             part.snapTo((part.value + (goal - part.value).coerceIn(0f, if (still) 1f else step)).let { if (it > 0.9995f) 1f else it })
             val stage = (part.value * all * 4).toInt(); if (stage > heard) { heard = stage; if (skin.design == Design.ZEENA && stage % 4 != 0) play.hit(Sfx.BALL, 0.45f) }
         }
@@ -218,6 +223,7 @@ internal fun PrintRoom(settings: Settings, onClose: () -> Unit, top: Dp, today: 
     }
     val tall = hung?.tall ?: ((paper.height + edge * 2) / (paper.width + edge * 2)).toFloat()
 
+    val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
     val room = remember { Free() }; val scale = LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // Wide windows put the buttons beside the wall. On small ones the month's arrows move onto the wall, and the sheet of buttons gets lower.
@@ -277,7 +283,7 @@ internal fun PrintRoom(settings: Settings, onClose: () -> Unit, top: Dp, today: 
             val busy = show != null || making || onWall; val saved = Saving.saved; val problem = Saving.problem
             if (busy || saved != null || problem != null) Buttons(scroll = true) {
                 if (busy) {
-                    val far = show?.part ?: part.value
+                    val far = show?.part ?: if (still) Saving.done.coerceAtLeast(0f) else part.value
                     Text("Printing", style = MaterialTheme.typography.titleLarge)
                     Text(if (all > 1) "${nameOf(leaf.coerceAtLeast(0) + 1)}, page ${leaf.coerceAtLeast(0) + 1} of 12" else "$name $y, ${paper.label}, ${paper.note}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -302,21 +308,22 @@ internal fun PrintRoom(settings: Settings, onClose: () -> Unit, top: Dp, today: 
             } else Spacer(Modifier)
             if (short) { GlassButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, if (fast) "Ramadan before" else "Previous month", enabled = back && !busy) { turn(-1) }; GlassButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, if (fast) "Next Ramadan" else "Next month", enabled = on && !busy) { turn(1) } }
         }, modifier = Modifier.fillMaxSize()) { things, c ->
-            val w = c.maxWidth; val h = c.maxHeight; val pad = 12.dp.roundToPx(); val above = top.roundToPx(); val foot = h - page.bar.roundToPx() - 6.dp.roundToPx()
-            val panelWide = if (beside) min(w / 2, 420.dp.roundToPx()) else min(w - 2 * pad, 560.dp.roundToPx())
-            val title = things[0].measure(Constraints(maxWidth = w - 2 * 16.dp.roundToPx()))
+            // The wall goes to both edges. What is read or pressed stays clear of the phone's own buttons at a side.
+            val l = sides.getLeft(this, layoutDirection); val w = c.maxWidth - sides.getRight(this, layoutDirection); val h = c.maxHeight; val pad = 12.dp.roundToPx(); val above = top.roundToPx(); val foot = h - page.bar.roundToPx() - 6.dp.roundToPx()
+            val panelWide = if (beside) min((w - l) / 2, 420.dp.roundToPx()) else min(w - l - 2 * pad, 560.dp.roundToPx())
+            val title = things[0].measure(Constraints(maxWidth = w - l - 2 * 16.dp.roundToPx()))
             val highest = (if (beside) foot - above - title.height else ((foot - above - title.height) * 0.68f).toInt()).coerceAtLeast(0)
             val loose = Constraints(minWidth = panelWide, maxWidth = panelWide, maxHeight = highest)
             val panel = things[1].measure(loose); val over = things[2].measure(loose); val arrows = things.drop(3).map { it.measure(Constraints()) }
             val head = above + title.height; val left = if (beside) w - panelWide - pad else 0
             // The room of the wall is the same whatever lies on the sheet of buttons, so the page on it never jumps.
-            val at = if (beside) Rect(0f, head.toFloat(), left.toFloat(), foot.toFloat()) else Rect(side.toPx(), head.toFloat(), w - side.toPx(), (foot - panel.height - 4.dp.roundToPx()).toFloat())
+            val at = if (beside) Rect(l.toFloat(), head.toFloat(), left.toFloat(), foot.toFloat()) else Rect(l + side.toPx(), head.toFloat(), w - side.toPx(), (foot - panel.height - 4.dp.roundToPx()).toFloat())
             if (room.at != at) room.at = at
-            layout(w, h) {
-                title.place(16.dp.roundToPx(), above)
-                val x = if (beside) left else (w - panelWide) / 2; fun low(p: Placeable) = if (beside) head + (foot - head - p.height) / 2 else foot - p.height
+            layout(c.maxWidth, h) {
+                title.place(l + 16.dp.roundToPx(), above)
+                val x = if (beside) left else l + (w - l - panelWide) / 2; fun low(p: Placeable) = if (beside) head + (foot - head - p.height) / 2 else foot - p.height
                 if (over.height > 0) over.place(x, low(over)) else panel.place(x, low(panel))
-                val mid = ((at.top + at.bottom) / 2).roundToInt(); arrows.forEachIndexed { i, a -> a.place(if (i == 0) 4.dp.roundToPx() else w - a.width - 4.dp.roundToPx(), mid - a.height / 2) }
+                val mid = ((at.top + at.bottom) / 2).roundToInt(); arrows.forEachIndexed { i, a -> a.place(if (i == 0) l + 4.dp.roundToPx() else w - a.width - 4.dp.roundToPx(), mid - a.height / 2) }
             }
         }
     }

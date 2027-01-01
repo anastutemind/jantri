@@ -62,7 +62,7 @@ class TodayTest {
         val at = mutableStateOf(LocalDateTime.of(2026, 12, 30, 0, 30))
         show(dark = true, design = design) { androidx.compose.runtime.key(at.value) { HomeScreen(s, {}, clock = { at.value }, ticking = false) } }
         fun check(now: LocalDateTime, label: String, minute: Int, date: LocalDate = now.toLocalDate()) {
-            at.value = now; rule.waitForIdle()
+            rule.runOnIdle { at.value = now }; rule.waitForIdle()
             val left = Duration.between(now, date.atStartOfDay().plusMinutes(minute.toLong())).seconds
             val words = when (design) {
                 // The Earth says which line is on its way, the beads which stone comes down.
