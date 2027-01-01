@@ -535,21 +535,34 @@ print("Android", shell("getprop ro.build.version.release").strip(), flush=True)
 if PART == "alarms":
     alarms()
     done()
+def asr(name):
+    """Opens Asr's page and waits until its words are there; a tap that got lost is given again."""
+    for _ in range(4):
+        press("Asr", 2)
+        for _ in range(8):
+            if any(n.startswith("Alert me at Asr") for n, _ in words()):
+                return True
+            time.sleep(1)
+    wrong.append(f"{name}: Asr's page did not open: {[n for n, _ in words()][:10]}")
+    return False
+
+
 def draws(name):
-    """Opens Asr's page three times over and says how long its pictures took; then keeps one of it at rest."""
+    """Measures Asr's page at work in three openings; then keeps a picture of it at rest."""
     for go in range(3):
         tab(0, 3)
-        top()
         shell(f"dumpsys gfxinfo {APP} reset > /dev/null")
-        page_of("Asr")
-        time.sleep(8)
+        began = time.time()
+        there = asr(name)
+        time.sleep(6)
         page = shell(f"dumpsys gfxinfo {APP}", check=False)
         found = {k: re.search(k + r": (\d+)", page) for k in ("Total frames rendered", "50th percentile", "90th percentile")}
-        print(f"{name}, opening {go + 1}:", {k: int(v.group(1)) for k, v in found.items() if v}, flush=True)
+        print(f"{name}, opening {go + 1}, {'open' if there else 'NOT OPEN'} after {time.time() - began - 6:.0f} s:", {k: int(v.group(1)) for k, v in found.items() if v}, flush=True)
         if go < 2:
-            press("Back", 2)
+            press("Back", 3)
     shell("date 123016522026.00")
     time.sleep(6)
+    print(f"{name}:", [n for n, _ in words()][:14], flush=True)
     shot(name)
     press("Back", 2)
 
@@ -562,7 +575,8 @@ def speed(old):
         adb("install", "-r", "-g", apk)
         exact()
         launch()
-        shell("input keyevent 4")
+        if which == "older":
+            shell("input keyevent 4")
         opened(which)
         print(which, shell(f"dumpsys package {APP} | grep versionName").strip(), flush=True)
         for look in ("DARK", "LIGHT"):
