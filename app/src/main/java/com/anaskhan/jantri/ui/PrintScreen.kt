@@ -55,7 +55,6 @@ import com.anaskhan.jantri.print.Paper
 import com.anaskhan.jantri.core.HijriCalendar
 import com.anaskhan.jantri.core.Ramadan
 import com.anaskhan.jantri.print.PrintData
-import com.anaskhan.jantri.print.SheetArt
 import com.anaskhan.jantri.print.SheetLook
 import com.anaskhan.jantri.print.PrintJob
 import com.anaskhan.jantri.print.PrintPage
@@ -93,7 +92,9 @@ private object Saving {
     fun stop() { job?.cancel() }
 }
 
-/** What to print, and in what style. The three looks are the same for every month; the fourth gives each month its own. */
+private val MIXED = SheetLook.entries.size
+
+/** What to print, and in what style. The looks are the same for every month; the last choice lets them take turns. */
 @Composable
 fun PrintScreen(settings: Settings, onClose: () -> Unit, top: Dp = 0.dp, today: LocalDate = LocalDate.now(settings.zone), first: Int = 0) {
     val context = LocalContext.current
@@ -108,18 +109,12 @@ fun PrintScreen(settings: Settings, onClose: () -> Unit, top: Dp = 0.dp, today: 
     var year by rememberSaveable { mutableIntStateOf(if (today.monthValue > 10) today.year + 1 else today.year) }
     var month by rememberSaveable { mutableIntStateOf(if (today.monthValue > 10) 1 else today.monthValue) }
     var look by rememberSaveable { mutableIntStateOf(0) }
-    var picture by rememberSaveable { mutableIntStateOf(0) }
     var bleed by rememberSaveable { mutableStateOf(false) }
 
     val edge = if (bleed) 3.0 else 0.0
     val paper = Paper.entries[paperAt]; val fast = what == 0; val whole = what == 2
     val y = if (fast) fastYear else if (english) year else hijriYear; val m = if (fast) 9 else if (english) month else hijriMonth; val inEnglish = english && !fast
-    fun sheet(m: Int): PrintPage {
-        // Worked out once, then drawn as many times as the paper needs.
-        val sheet by lazy { if (inEnglish) PrintData.english(YearMonth.of(y, m), settings) else PrintData.islamic(y, m, settings) }
-        val style = SheetLook.entries[if (look == 3) (m - 1) % 3 else look]
-        return PrintPage((if (fast) 0 else m - 1) + picture + 1) { art, c, scene, tall -> SheetArt(art).draw(c, sheet, scene, tall, style) }
-    }
+    fun sheet(m: Int) = PrintPage(SheetLook.entries[if (look == MIXED) (m - 1) % MIXED else look]) { if (inEnglish) PrintData.english(YearMonth.of(y, m), settings) else PrintData.islamic(y, m, settings) }
     fun turn(by: Int) {
         if (fast) { fastYear += by; return }
         val at = m - 1 + by; val over = if (whole) 0 else Math.floorDiv(at, 12)
@@ -135,13 +130,14 @@ fun PrintScreen(settings: Settings, onClose: () -> Unit, top: Dp = 0.dp, today: 
         Spacer(Modifier.height(12.dp))
         Turner("$name $y", if (fast) "Ramadan before" else "Previous month", if (fast) "Next Ramadan" else "Next month", if (inEnglish) y > 1940 else y > 1360, if (inEnglish) y < 2075 else y < 1500) { turn(it) }
         val back = if (inEnglish) y > 1940 else y > 1360; val on = if (inEnglish) y < 2075 else y < 1500
-        Box(Modifier.turns(back, on) { turn(it) }) { Preview(context, sheet(m), paper, edge, listOf(inEnglish, y, m, settings, paper, look, picture, edge)) }
-        Turner("Picture ${((if (fast) 0 else m - 1) + picture).mod(12) + 1} of 12", "Picture before", "Next picture", small = true) { picture = (picture + it).mod(12) }
+        Box(Modifier.turns(back, on) { turn(it) }) { Preview(context, sheet(m), paper, edge, listOf(inEnglish, y, m, settings, paper, look, edge)) }
         Text(if (bleed) "Colours are shown as they print. The print shop cuts along the dashed line." else "Colours are shown as they print.", textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.bodyMedium.lifted(), color = LocalSkin.current.soft, modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 10.dp))
 
         SectionCard(title = "Style") {
-            Choice(SheetLook.entries.map { it.label } + if (fast) emptyList() else listOf("Mixed"), if (fast && look == 3) 0 else look, Modifier.fillMaxWidth()) { look = it }
-            if (!fast && look == 3) Text("The three styles take turns, month by month.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+            // Six names do not fit in one line of a phone.
+            val chosen = if (fast && look == MIXED) 0 else look; val names = SheetLook.entries.map { it.label } + if (fast) emptyList() else listOf("Mixed")
+            names.chunked(3).forEachIndexed { i, some -> if (i > 0) Spacer(Modifier.height(8.dp)); Choice(some, chosen - i * 3, Modifier.fillMaxWidth()) { look = i * 3 + it } }
+            if (!fast && look == MIXED) Text("The five styles take turns, month by month.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
         }
         SectionCard(title = "Paper") {
             Choice(Paper.entries.map { "${it.label}, ${it.note}" }, paperAt, Modifier.fillMaxWidth()) { paperAt = it }
@@ -182,9 +178,9 @@ fun PrintScreen(settings: Settings, onClose: () -> Unit, top: Dp = 0.dp, today: 
 
 /** A name between two arrows. */
 @Composable
-private fun Turner(text: String, before: String, after: String, back: Boolean = true, on: Boolean = true, small: Boolean = false, turn: (Int) -> Unit) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+private fun Turner(text: String, before: String, after: String, back: Boolean = true, on: Boolean = true, turn: (Int) -> Unit) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
     IconButton(onClick = { turn(-1) }, enabled = back) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, before) }
-    Text(text, style = if (small) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    Text(text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     IconButton(onClick = { turn(1) }, enabled = on) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, after) }
 }
 

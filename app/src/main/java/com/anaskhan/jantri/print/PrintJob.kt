@@ -11,7 +11,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
-import com.anaskhan.jantri.R
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -21,6 +20,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.OutputStream
+import java.lang.ref.SoftReference
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -34,25 +34,26 @@ enum class Paper(val label: String, val note: String, val width: Double, val hei
     fun size(edge: Double) = listOf(width, height).joinToString(" × ") { java.math.BigDecimal((it + edge * 2) / 10).setScale(1, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString() } + " cm"
 }
 
-/** One page: its picture, 1 to 12, and what is on it. */
-class PrintPage(val scene: Int, val draw: (PageArt, Canvas, Scene, Float) -> Unit)
+/** One page: a month in one of the looks. The month is worked out once, then drawn as many times as the paper needs. */
+class PrintPage(val look: SheetLook, month: () -> TimeSheet) {
+    val sheet by lazy(month)
+    fun draw(art: PageArt, c: Canvas, scene: Scene, tall: Float) = SheetArt(art).draw(c, sheet, scene, tall, look)
+}
 
 object PrintJob {
     const val DPI = 300
-    private val scenes = intArrayOf(
-        R.drawable.print_01, R.drawable.print_02, R.drawable.print_03, R.drawable.print_04, R.drawable.print_05, R.drawable.print_06,
-        R.drawable.print_07, R.drawable.print_08, R.drawable.print_09, R.drawable.print_10, R.drawable.print_11, R.drawable.print_12,
-    )
-
-    private val focus = floatArrayOf(0.04f, 0.5f, 0.85f, 0.75f, 0.6f, 0.45f, 0.45f, 0.45f, 0.15f, 0.45f, 0.2f, 1f)
-
-    private val eye = floatArrayOf(0.27f, 0.25f, 0.76f, 0.4f, 0.68f, 0.3f, 0.42f, 0.42f, 0.24f, 0.55f, 0.32f, 0.84f)
-
-    /** [small] reads a quarter of the picture, enough for the screen. */
-    fun scene(context: Context, n: Int, small: Boolean): Scene {
-        val b = BitmapFactory.decodeResource(context.resources, scenes[(n - 1).mod(12)], BitmapFactory.Options().apply { inScaled = false; if (small) inSampleSize = 2 })
-        return Scene(b, PageArt.strongest(b), focus[(n - 1).mod(12)], eye[(n - 1).mod(12)])
+    /** Pictures already read, shared by the pages of a year and let go when the phone needs the room. */
+    private val kept = HashMap<Int, SoftReference<Bitmap>>()
+    private fun image(context: Context, id: Int, small: Boolean): Bitmap = synchronized(kept) {
+        val key = if (small) -id else id
+        kept[key]?.get() ?: BitmapFactory.decodeResource(context.resources, id, BitmapFactory.Options().apply { inScaled = false; if (small) inSampleSize = 2 }).also { kept[key] = SoftReference(it) }
     }
+
+    /** What [page] is put together from. [small] reads a quarter of each picture, enough for the screen. */
+    fun scene(context: Context, page: PrintPage, paper: Paper, small: Boolean): Scene = Scene(
+        SheetArt.images(page.look, page.sheet).associateWith { image(context, it, small) },
+        if (page.look == SheetLook.ZAMEEN) PrintEarth.draw(context, page.sheet, paper.tall, if (small) 0.8f else 2f) else null,
+    )
 
     private fun markEdge(c: Canvas, b: Bitmap, d: Float) {
         val w = b.width.toFloat(); val h = b.height.toFloat(); val line = w / 300
@@ -68,15 +69,15 @@ object PrintJob {
         // Grown just as the file is.
         val k = max(width / PageArt.WIDE, b.height / paper.tall)
         c.save(); c.translate((width - PageArt.WIDE * k) / 2, (b.height - paper.tall * k) / 2); c.scale(k, k)
-        page.draw(art, c, scene(context, page.scene, true), paper.tall); c.restore()
+        page.draw(art, c, scene(context, page, paper, true), paper.tall); c.restore()
         val px = IntArray(b.width * b.height); b.getPixels(px, 0, b.width, 0, 0, b.width, b.height); ink.showAsPrinted(px); b.setPixels(px, 0, b.width, 0, 0, b.width, b.height)
         if (edge > 0) markEdge(c, b, (edge / (paper.width + edge * 2) * width).toFloat())
         return b
     }
 
     /**
-     * Writes the PDF. Each page is two pictures: the photograph, which needs fewer dots to print as sharply, and the lists
-     * at [dpi]. Several pages are made side by side, each a strip at a time. [step] hears how far it is, from 0 to 1.
+     * Writes the PDF. A page is one picture at [dpi], or two where a photograph fills its upper part, which needs fewer
+     * dots to print as sharply. Several pages are made side by side, each a strip at a time. [step] hears how far it is, from 0 to 1.
      */
     suspend fun write(context: Context, sink: OutputStream, title: String, paper: Paper, bleedMm: Double, pages: List<PrintPage>, art: PageArt, dpi: Int = DPI, step: (Float) -> Unit) = coroutineScope {
         val ink = Ink(context); val pdf = CmykPdf(sink, Sheet(paper.width, paper.height, bleedMm), title); pdf.begin(ink.profile)
@@ -86,13 +87,13 @@ object PrintJob {
         pages.forEachIndexed { n, page ->
             if (waiting.size >= team) pdf.page(waiting.removeFirst().await())
             waiting += async(Dispatchers.Default) {
-                val own = art.another(); val scene = scene(context, page.scene, false)
-                // Drawn once without paper, only to hear where the lists begin.
+                val own = art.another(); val scene = scene(context, page, paper, false)
+                // Drawn once without paper, only to hear whether a photograph fills its upper part.
                 page.draw(own, Canvas(), scene, paper.tall)
-                val from = own.typeFrom
-                val high = part(ink, page, own, scene, paper, bleedMm, (dpi * PHOTO).roundToInt(), from, true) { moved(n, it * 0.4) }
-                val low = part(ink, page, own, scene, paper, bleedMm, dpi, from, false) { moved(n, 0.4 + it * 0.6) }
-                scene.image.recycle(); moved(n, 1.0); listOf(high, low)
+                val from = own.typeFrom; val share = if (from > 0) 0.4 else 0.0
+                val high = if (from > 0) part(ink, page, own, scene, paper, bleedMm, (dpi * PHOTO).roundToInt(), from, true) { moved(n, it * share) } else null
+                val low = part(ink, page, own, scene, paper, bleedMm, dpi, from, false) { moved(n, share + it * (1 - share)) }
+                moved(n, 1.0); listOfNotNull(high, low)
             }
         }
         while (waiting.isNotEmpty()) pdf.page(waiting.removeFirst().await())
@@ -104,7 +105,7 @@ object PrintJob {
         val width = ((paper.width + bleedMm * 2) / 25.4 * dpi).roundToInt(); val height = ((paper.height + bleedMm * 2) / 25.4 * dpi).roundToInt()
         // The page grows a hair to reach into the part that is cut away.
         val k = max(width / PageArt.WIDE, height / paper.tall); val left = (width - PageArt.WIDE * k) / 2; val lift = (height - paper.tall * k) / 2
-        val cut = (from * k + lift).toInt().coerceIn(1, height - 1); val top = if (photo) 0 else cut; val end = if (photo) min(height, cut + height / 250 + 1) else height
+        val cut = if (from > 0) (from * k + lift).toInt().coerceIn(1, height - 1) else 0; val top = if (photo) 0 else cut; val end = if (photo) min(height, cut + height / 250 + 1) else height
         val strip = Bitmap.createBitmap(width, STRIP, Bitmap.Config.ARGB_8888); val px = IntArray(width * STRIP); val cmyk = ByteArray(px.size * 4); val jpeg = CmykJpeg(width, end - top, if (photo) 86 else 80, photo)
         for (y in top until end step STRIP) {
             currentCoroutineContext().ensureActive()
