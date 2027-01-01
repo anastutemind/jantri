@@ -76,11 +76,14 @@ def only(seen):
 
 
 def press(text, wait=1.8):
-    for name, (x0, y0, x1, y1) in words():
-        if name.startswith(text):
-            shell(f"input tap {(x0 + x1) // 2} {(y0 + y1) // 2}")
-            time.sleep(wait)
-            return True
+    # A page that has just been opened may not have its words yet, as slowly as this phone draws.
+    for _ in range(4):
+        for name, (x0, y0, x1, y1) in words():
+            if name.startswith(text):
+                shell(f"input tap {(x0 + x1) // 2} {(y0 + y1) // 2}")
+                time.sleep(wait)
+                return True
+        time.sleep(1.5)
     wrong.append(f"could not find '{text}' among {[n for n, _ in words()][:12]}")
     return False
 
