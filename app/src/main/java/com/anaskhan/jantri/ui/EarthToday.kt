@@ -189,7 +189,7 @@ internal fun EarthToday(v: TodayView) {
         LaunchedEffect(Unit) {
             while (true) {
                 var was = snapshotFlow { spin.value }.first { it != 0f }; var at = withFrameNanos { it }; var still = 0; var pace = 0f
-                while (true) { val now = withFrameNanos { it }; val by = spin.value; val dt = (now - at) / 1e9f; if (dt <= 0f) continue; 
+                while (true) { val now = withFrameNanos { it }; val by = spin.value; val dt = (now - at) / 1e9f; if (dt < 0.004f) continue; 
                     // A finger does not move the ground in every frame, so the speed is taken over a few of them.
                     pace += (abs(by - was).let { if (it > 180) 360 - it else it } / dt - pace) * (1 - exp(-dt / 0.07f)); val on = play.turn(if (pace < 0.6f) 0f else pace); was = by; at = now
                     if (on) still = 0 else if (++still > 30) break
