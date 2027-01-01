@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -202,7 +203,8 @@ class MainActivity : ComponentActivity() {
                         over to tab, Modifier.fillMaxSize(), label = "page",
                         transitionSpec = { (fadeIn(tween(260)) + scaleIn(tween(320), 0.97f)) togetherWith fadeOut(tween(160)) },
                     ) { (cover, shown) ->
-                        val side = Modifier.fillMaxSize()
+                        // Lying down, the phone's own buttons or its camera stand at a side. Nothing to read or press goes under them.
+                        val side = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                         when (cover) {
                             "print" -> { BackHandler { printing = false }; com.anaskhan.jantri.ui.PrintScreen(settings, { printing = false }, top) }
                             "sky" -> {
@@ -214,9 +216,9 @@ class MainActivity : ComponentActivity() {
                                 // Kept while the page fades away.
                                 val last = remember { at ?: "ASR ${java.time.LocalDate.now(settings.zone)}" }; val (name, day) = (time ?: last).split(" ")
                                 val now by produceState(java.time.LocalDateTime.now(settings.zone), settings.zoneId) { while (true) { value = java.time.LocalDateTime.now(settings.zone); kotlinx.coroutines.delay(15_000) } }
-                                com.anaskhan.jantri.ui.PrayerPage(
+                                Box(side) { com.anaskhan.jantri.ui.PrayerPage(
                                     Mark.valueOf(name), java.time.LocalDate.parse(day), settings, now, { time = "${it.name} $day" }, { time = null }, { ringing(it) }, { time = null; settingsAt(SettingsPage.ALERTS) }, top,
-                                )
+                                ) }
                             }
                             else -> places.SaveableStateProvider(shown) { when (shown) {
                                 0 -> Box {

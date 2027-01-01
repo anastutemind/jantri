@@ -55,10 +55,10 @@ Ramadan day 1 defaults to the date the new crescent should first be visible to t
 
 ## Five designs, light and dark
 
-Settings > Design changes how the whole app looks. The times, alerts and pages are the same in all. The switch at the top right of every page turns the whole app light or dark: pages, pop-ups, the alarm, the widgets and the opening screen.
+Settings > Design changes how the whole app looks. A new phone opens in Tasbih; one that had the app before keeps the design it shows. The times, alerts and pages are the same in all. The switch at the top right of every page turns the whole app light or dark: pages, pop-ups, the alarm, the widgets and the opening screen.
 
-- **Zameen** shows the Earth from space. Each prayer is a line across it, drawn where that time is at this minute, and it crosses your place at the minute the app gives. `SunLineTest` holds the lines to the timetable.
 - **Tasbih** shows a string of beads, a stone for each time. The next bead comes down when its time comes.
+- **Zameen** shows the Earth from space. Each prayer is a line across it, drawn where that time is at this minute, and it crosses your place at the minute the app gives. `SunLineTest` holds the lines to the timetable.
 - **Zeena** shows stairs, a step for each time. The ball rolls along the step you are on and drops when the next begins.
 - **Saaya** shows a stone dial. The pin's shadow goes round once a day and points to the time now.
 - **Saahul** shows clay weights on strings. Each comes down as its time gets closer and stands on the shelf when it is here.
@@ -72,6 +72,8 @@ Makruh times are marked with a colour, a pattern and the word, so they never dep
 ## Printing
 
 Settings > Print a jantri makes a CMYK PDF of Ramadan, one month or a whole year, on A4 or 12 × 18 inch paper, in five styles: Tasbih (a bead for each day), Zeena (a step for each day), Zameen (the Earth at the sheet's first iftar), Khajoor (a date palm's leaf over a calendar of weeks) and Naam (the month's own name). Every time and date comes from the same calculation as the app's pages. The beads, stairs, leaf and names are pictures made for this app.
+
+The sheet hangs on a wall of the app's own design, always whole and in sight while it is changed, and is printed there: daylight crosses it in Zameen, a string of beads rolls down it in Tasbih, it unfolds in Zeena, the pin's shadow sweeps over it in Saaya and it comes down from a roll in Saahul. With animations removed on the phone it only fills the bar.
 
 ## The sun and moon now
 

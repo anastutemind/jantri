@@ -75,7 +75,7 @@ data class Settings(
     /** How long after sunrise and before sunset prayer is held back. Sheets print 10 to 20. */
     val sunMarginMin: Int = 15,
     val look: Look = Look.SYSTEM,
-    val design: Design = Design.ZAMEEN,
+    val design: Design = Design.TASBIH,
     /** Today's panel shows the sky from the ground instead of the Earth from space. */
     val skyFromGround: Boolean = false,
     /** Whether the question about the place has been answered, or put aside. */
@@ -92,10 +92,10 @@ data class Settings(
     val zone: ZoneId get() = runCatching { ZoneId.of(zoneId) }.getOrDefault(ZoneId.of("Asia/Kolkata"))
 }
 
-/** The ways the whole app can look. */
+/** The ways the whole app can look. The first is the one a new phone opens in. */
 enum class Design(val label: String, val title: String, val about: String) {
-    ZAMEEN("Zameen", "Zameen, the Earth", "The Earth from space, with each prayer sweeping over it towards you."),
     TASBIH("Tasbih", "Tasbih, the beads", "A stone for each time. Its bead comes down the string when the time comes."),
+    ZAMEEN("Zameen", "Zameen, the Earth", "The Earth from space, with each prayer sweeping over it towards you."),
     ZEENA("Zeena", "Zeena, the stairs", "Each time is a step. The ball rolls along the one you are on and drops when the next begins."),
     SAAYA("Saaya", "Saaya, the shadow", "A pin on a stone dial. Its shadow goes round once a day and points to the time now."),
     SAAHUL("Saahul", "Saahul, the weights", "A clay weight on a string for each time. It comes down as its time gets closer and stands on the shelf when the time is here."),

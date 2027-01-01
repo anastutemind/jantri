@@ -25,11 +25,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 @Composable
 fun SectionCard(
@@ -159,6 +163,15 @@ fun Chip(
     }
 }
 
+/** One line that is never cut: where large letters have no room for it, it gets just as much smaller as it must. */
+@Composable
+internal fun Fit(modifier: Modifier = Modifier, content: @Composable () -> Unit) = Layout(content, modifier) { things, c ->
+    val wide = things.first().maxIntrinsicWidth(Constraints.Infinity); val p = things.first().measure(Constraints()); val k = if (c.maxWidth < wide) c.maxWidth / wide.toFloat() else 1f
+    layout((wide * k).roundToInt().coerceIn(c.minWidth, c.maxWidth), (p.height * k).roundToInt().coerceAtLeast(c.minHeight)) {
+        p.placeWithLayer(0, 0) { scaleX = k; scaleY = k; transformOrigin = TransformOrigin(0f, 0f) }
+    }
+}
+
 /** A few options side by side, one of them on. */
 @Composable
 fun Choice(options: List<String>, selected: Int, modifier: Modifier = Modifier, onPick: (Int) -> Unit) {
@@ -173,7 +186,7 @@ fun Choice(options: List<String>, selected: Int, modifier: Modifier = Modifier, 
                     .semantics { this.selected = on }
                     .padding(vertical = 9.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text(text, style = MaterialTheme.typography.labelLarge, color = if (on) scheme.onPrimary else scheme.onSurfaceVariant, maxLines = 1) }
+            ) { Fit { Text(text, style = MaterialTheme.typography.labelLarge, color = if (on) scheme.onPrimary else scheme.onSurfaceVariant, maxLines = 1, softWrap = false) } }
         }
     }
 }

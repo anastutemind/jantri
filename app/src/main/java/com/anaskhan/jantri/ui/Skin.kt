@@ -110,12 +110,12 @@ fun Panel(modifier: Modifier = Modifier, container: Color = MaterialTheme.colorS
 
 /** A round button on a picture. */
 @Composable
-fun GlassButton(icon: ImageVector, says: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun GlassButton(icon: ImageVector, says: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val skin = LocalSkin.current
     Box(
-        modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).padding(2.dp).clip(CircleShape).background(skin.glass).border(1.dp, skin.rim, CircleShape),
+        modifier.size(48.dp).clip(CircleShape).clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(2.dp).clip(CircleShape).background(skin.glass).border(1.dp, skin.rim, CircleShape),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, says, Modifier.size(22.dp), tint = skin.ink) }
+    ) { Icon(icon, says, Modifier.size(22.dp), tint = skin.ink.copy(alpha = if (enabled) 1f else 0.4f)) }
 }
 
 /** Words on the picture's own glass; the one that is on is filled. */

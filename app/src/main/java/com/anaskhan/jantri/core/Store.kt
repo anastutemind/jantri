@@ -81,14 +81,24 @@ object Cities {
 }
 
 /** Simple JSON-backed preference store; no external dependency, survives app updates. */
-class Store(context: Context) {
+class Store(private val context: Context) {
 
     private val prefs = context.getSharedPreferences("jantri", Context.MODE_PRIVATE)
 
     fun load(): Settings {
-        val raw = prefs.getString(KEY, null) ?: return Settings()
-        return runCatching { decode(JSONObject(raw)) }.getOrDefault(Settings())
+        val raw = prefs.getString(KEY, null) ?: return start()
+        return runCatching { decode(JSONObject(raw)) }.getOrElse { start() }
     }
+
+    /**
+     * Nothing has been chosen yet. A new phone opens in the beads; one that had the app while the Earth came first
+     * keeps the Earth it has always shown. That is settled once, so no later update can change it.
+     */
+    private fun start(): Settings {
+        val name = prefs.getString(FIRST, null) ?: (if (updated()) Design.ZAMEEN else Settings().design).name.also { prefs.edit().putString(FIRST, it).apply() }
+        return Settings(design = Design.kept(name))
+    }
+    private fun updated() = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).let { it.firstInstallTime != it.lastUpdateTime } }.getOrDefault(false)
 
     fun save(s: Settings) {
         prefs.edit().putString(KEY, encode(s).toString()).apply()
@@ -200,5 +210,6 @@ class Store(context: Context) {
 
     companion object {
         private const val KEY = "settings_v1"
+        private const val FIRST = "first_design"
     }
 }

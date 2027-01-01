@@ -167,7 +167,7 @@ class SheetArt(private val art: PageArt) {
             room = w - 6f - last - 23f - clock - name - 14f
             date = 18f * (room / r.rows.maxOf { maxOf(art.measure(it.day, 18f, face(it)), art.measure(it.beside, 18f, medium)) }).coerceAtMost(1f)
             // A feast or a night is named beside its weekday, so the times of every row stay on one line.
-            small = r.rows.filter { it.tag != null }.minOfOrNull { (room - 8f - art.measure(it.day, date, face(it))) * 10f / art.measure(it.brief!!, 10f, strong) }?.coerceAtMost(16f) ?: 16f
+            small = r.rows.filter { it.tag != null }.minOfOrNull { (room - 16f - art.measure(it.day, date, face(it))) * 10f / art.measure(it.brief!!, 10f, strong) }?.coerceAtMost(16f) ?: 16f
             if (small >= 13.5f || big < size * 0.66f) break
             big *= 0.98f
         }
