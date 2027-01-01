@@ -251,6 +251,39 @@ def saved():
     return json.loads(html.unescape(kept.group(1))) if kept else {}
 
 
+def opened(where):
+    """How long Today takes to show its times; a page that stays blank is a fault."""
+    began = time.time()
+    while time.time() - began < 90:
+        if any(n.startswith("Alert for") for n, _ in words()):
+            print(f"{where}: its times were read {time.time() - began:.0f} s after it opened", flush=True)
+            return
+        time.sleep(1)
+    wrong.append(f"{where}: Today shows no times after 90 s: {[n for n, _ in words()][:12]}")
+
+
+def rings():
+    """Moves the clock to just before the next alert and sees whether it comes."""
+    now = shell("date '+%Y-%m-%d %H:%M:%S'").strip()
+    page = shell("dumpsys alarm")
+    due = sorted({w for block in re.findall(r"(?:RTC|ELAPSED)[^\n]*" + re.escape(APP) + r"[^\n]*\n(?:(?! *(?:RTC|ELAPSED)).*\n){0,8}", page) for w in re.findall(r"(?:origWhen|when)=(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)", block) if w > now})
+    print("now", now, "; next alerts due:", due[:4], flush=True)
+    if not due:
+        wrong.append("no time was found for the next alert")
+        return
+    shell("dumpsys notification --noredact > /dev/null", check=False)
+    at = time.strptime(due[0], "%Y-%m-%d %H:%M:%S")
+    before = time.localtime(time.mktime(at) - 25)
+    shell("date " + time.strftime("%m%d%H%M%Y.%S", before))
+    time.sleep(70)
+    told = re.findall(r"NotificationRecord\([^\n]*pkg=" + re.escape(APP) + r"[^\n]*", shell("dumpsys notification --noredact"))
+    top = shell("dumpsys activity activities | grep -m1 topResumedActivity", check=False).strip()
+    print("after", due[0], ": notifications", len(told), ";", top[:160], flush=True)
+    shot("update-2-alert")
+    if not told and "Alarm" not in top:
+        wrong.append(f"the alert due at {due[0]} did not come")
+
+
 def update(old):
     """Someone with the older app, their own place, changed times and alerts, gets this one over it."""
     adb("uninstall", APP, check=False)
@@ -282,9 +315,10 @@ def update(old):
     adb("install", "-r", "-g", APK)
     print("this app:", shell(f"dumpsys package {APP} | grep versionName").strip(), flush=True)
     time.sleep(5)
-    rings = len(re.findall(APP, shell("dumpsys alarm")))
-    print("alarms named after the update, before it is opened:", rings, flush=True)
+    named = len(re.findall(APP, shell("dumpsys alarm")))
+    print("alarms named after the update, before it is opened:", named, flush=True)
     launch()
+    opened("after the update")
     shot("update-1-this")
     alive("after the update")
     seen = [n for n, _ in words()]
@@ -306,8 +340,9 @@ def update(old):
     print("settings kept:", len(before) - len(lost), "of", len(before), "; new:", sorted(set(after) - set(before)), flush=True)
     if lost:
         wrong.append(f"lost in the update: {lost}")
-    if not rings:
+    if not named:
         wrong.append("no alert is set after the update")
+    rings()
 
 
 def done():
@@ -396,6 +431,7 @@ def find_bar():
     BAR = next(((b[1] + b[3]) / 2 / H for n, b in words() if n == "Settings"), 0.94)
 
 
+print("Android", shell("getprop ro.build.version.release").strip(), flush=True)
 if PART == "update":
     update(sys.argv[4])
     done()
@@ -407,6 +443,10 @@ print(shell("wm density"))
 shot("0-first-open")
 shell("input keyevent 4")
 time.sleep(2)
+opened("first opening")
+shell(f"am force-stop {APP}")
+launch()
+opened("second opening")
 find_bar()
 
 if PART == "zameen":
