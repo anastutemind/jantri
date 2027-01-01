@@ -189,7 +189,7 @@ internal fun PrintRoom(settings: Settings, onClose: () -> Unit, top: Dp, today: 
     if (fast && open == Ask.MONTHS.ordinal) open = 0
 
     // The file is often ready before the eye has seen the sheet printed, so the wall follows it at a walking pace.
-    val still = LocalStill.current; val ready = remember { Animatable(0f) }; val part = remember { Animatable(0f) }; var all by remember { mutableIntStateOf(1) }
+    val still = LocalStill.current || remember { !android.animation.ValueAnimator.areAnimatorsEnabled() }; val ready = remember { Animatable(0f) }; val part = remember { Animatable(0f) }; var all by remember { mutableIntStateOf(1) }
     val making = Saving.done >= 0; var onWall by remember { mutableStateOf(false) }; var hurry by remember { mutableStateOf(false) }; val play = LocalPlay.current
     LaunchedEffect(making) {
         if (making && !onWall) { onWall = true; hurry = false; open = 0; all = if (whole) 12 else 1; part.snapTo(0f); if (still) ready.snapTo(1f) else ready.animateTo(1f, tween(700, easing = FastOutSlowInEasing)) }
