@@ -4,7 +4,7 @@ name: Try on a phone
 # for two weeks. It holds no key and can release nothing, so it is safe on any pull request.
 on:
   push:
-    branches: [print-page-check-2]
+    branches: [print-page-check-3]
 
 permissions:
   contents: read
@@ -81,12 +81,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [wall-zameen, wall-tasbih, wall-zeena, wall-saaya, wall-saahul]
+        part: [rest-tasbih, rest-saahul, rest-zeena]
         android: [34]
-        include:
-          - {part: first, android: 34}
-          - {part: wall-tasbih, android: 36}
-          - {part: first, android: 36}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

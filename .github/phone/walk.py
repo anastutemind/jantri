@@ -556,7 +556,7 @@ def begin(design, look):
     launch()
     find_bar()
     # On a low screen the page has to be scrolled to.
-    tab(4, 4)
+    press("Settings", 4)
     for _ in range(5):
         if any(w.startswith("Print a jantri") for w, _ in words()):
             break
@@ -665,6 +665,28 @@ def wall(design):
     printed(f"{design}-still-print", "Print as a PDF", 90, 5)
 
 
+def rest(design):
+    """What is left of the page: printing that is stopped, a low screen in the dark, and a phone with animations off."""
+    global W, H
+    begin(design, "LIGHT")
+    had = shell("ls /sdcard/Download/ | wc -l", check=False).strip()
+    # The words can only be read once nothing moves, so Stop is pressed where the picture shows it.
+    press("Whole year", 4); press("Print all twelve as a PDF", 2); shot(f"{design}-stop-before"); tap(0.5, 0.80, 7)
+    shot(f"{design}-stop-after"); show(f"{design}-stop-before"); show(f"{design}-stop-after")
+    now = [w for w, _ in words()]; print("after Stop:", now[:14], flush=True)
+    if "Printed" in now or "Printing" in now or shell("ls /sdcard/Download/ | wc -l", check=False).strip() != had:
+        wrong.append(f"{design}: Stop did not stop it: {now[:12]}")
+    shell("wm size 720x1280; wm density 320"); W, H = 720, 1280
+    begin(design, "DARK")
+    seen_page(f"{design}-small")
+    shell("wm size reset; wm density reset"); W, H = map(int, re.findall(r"(\d+)x(\d+)", shell("wm size"))[-1])
+    shell("settings put global animator_duration_scale 0")
+    begin(design, "DARK")
+    printed(f"{design}-still-print", "Print as a PDF", 90, 5)
+    shell("settings put global animator_duration_scale 1; settings put system accelerometer_rotation 0; settings put system user_rotation 1")
+    begin(design, "DARK"); shot(f"{design}-side"); show(f"{design}-side", wide=900); alive("on its side")
+
+
 def first(olds):
     """What a new phone opens in, and what an older app's owner keeps."""
     def design():
@@ -699,6 +721,8 @@ def first(olds):
 if PART.startswith("wall-"):
     adb("uninstall", APP, check=False)
     adb("install", "-r", "-g", APK)
+if PART.startswith("rest-"):
+    rest(PART[5:])
     launch(); shell("input keyevent 4"); time.sleep(3); opened("first opening"); find_bar()
     wall(PART[5:])
     done()
