@@ -308,6 +308,26 @@ def keep(settings):
     shell(f"cat /data/local/tmp/kept.xml > /data/data/{APP}/shared_prefs/jantri.xml")
 
 
+def slide(name, seen, receiver):
+    """Slides the alarm to a stop. This phone can take a while to close the page, so how long it took is told."""
+    if "Stop" not in seen:
+        return
+    left, top, right, low = seen["Stop"]
+    began = time.time()
+    shell(f"input swipe {left + 90} {(top + low) // 2} {right - 20} {(top + low) // 2} 700")
+    time.sleep(1)
+    rings = "Test alarm" in shell(f"dumpsys notification --noredact | grep -A60 'pkg={APP}'", check=False)
+    while time.time() - began < 25:
+        if "Snooze 5 minutes" not in [n for n, _ in words()]:
+            print(f"{name}: slid once, {'still ringing' if rings else 'quiet'} a second later, gone from the screen in {time.time() - began:.0f} s")
+            return
+        time.sleep(1)
+    shot(f"alarm-{name}-after-sliding")
+    wrong.append(f"{name}: sliding did not stop the alarm, {'still ringing' if rings else 'quiet'} a second later")
+    shell(f"am broadcast -n {receiver} -a com.anaskhan.jantri.STOP --es kind test > /dev/null")
+    time.sleep(3)
+
+
 def alarms():
     """In every design, light and dark, the app opens and an alarm takes over the locked phone and can be stopped."""
     adb("install", "-r", "-g", APK)
@@ -342,14 +362,7 @@ def alarms():
             shot(f"alarm-{name}")
             edges(f"{name} alarm")
             alive(f"{name}, its alarm")
-            if "Stop" in seen:
-                left, top, right, low = seen["Stop"]
-                shell(f"input swipe {left + 90} {(top + low) // 2} {right - 20} {(top + low) // 2} 700")
-                time.sleep(3)
-            if "Snooze 5 minutes" in [n for n, _ in words()]:
-                wrong.append(f"{name}: sliding did not stop the alarm")
-                shell(f"am broadcast -n {receiver} -a com.anaskhan.jantri.STOP --es kind test > /dev/null")
-                time.sleep(3)
+            slide(name, seen, receiver)
             shell("input keyevent 224; wm dismiss-keyguard")
             time.sleep(2)
 
