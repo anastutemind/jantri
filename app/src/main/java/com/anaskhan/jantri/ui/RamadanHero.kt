@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -120,7 +121,7 @@ internal fun RamadanHero(
                 Row(
                     Modifier.weight(if (name == "Start date") 1.35f else 1f).heightIn(min = 46.dp).clip(RoundedCornerShape(23.dp)).background(skin.glass).border(1.dp, skin.rim, RoundedCornerShape(23.dp)).clickable(role = Role.Button, onClick = act).padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
-                ) { androidx.compose.material3.Icon(icon, null, Modifier.size(18.dp), tint = skin.ink); Text(name, Modifier.padding(start = 7.dp), style = type.labelLarge, color = skin.ink, maxLines = 1, softWrap = false) }
+                ) { androidx.compose.material3.Icon(icon, null, Modifier.size(18.dp), tint = skin.ink); Fit(Modifier.padding(start = 7.dp)) { Text(name, style = type.labelLarge, color = skin.ink, maxLines = 1, softWrap = false) } }
             }
         }
     }
@@ -130,15 +131,16 @@ internal fun RamadanHero(
 @Composable
 private fun Tens(picked: Int) {
     val skin = LocalSkin.current; val type = MaterialTheme.typography; val tens = tens(skin)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+    // The three spread out over the width; where large letters fill it, the whole line gets a little smaller.
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp)) { Fit { Row(Modifier.widthIn(min = maxWidth), horizontalArrangement = Arrangement.SpaceBetween) {
         Ashras.all.forEachIndexed { k, a ->
             val on = (picked - 1) / 10 == k
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(end = if (k < 2) 12.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(9.dp).background(tens[k], androidx.compose.foundation.shape.CircleShape))
                 Text(if (a.number == 3) "Freedom from the Fire" else a.name.substringBefore(" from"), Modifier.padding(start = 6.dp), style = type.labelMedium.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Medium).lifted(), color = if (on) skin.ink else skin.soft, maxLines = 1, softWrap = false)
             }
         }
-    }
+    } } }
 }
 
 /** The fast that is picked, in the open middle of the month. */

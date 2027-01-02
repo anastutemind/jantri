@@ -188,8 +188,8 @@ internal fun WeightsToday(v: TodayView) {
                 ) {
                     // A red bar over a time that has makruh minutes beside it.
                     Canvas(Modifier.padding(top = 3.dp).width(26.dp).height(4.dp)) { if (m.makruh != null) drawRoundRect(skin.makruhFrom, cornerRadius = CornerRadius(size.height / 2)) }
-                    Text(m.mark.label, Modifier.padding(top = 5.dp), style = name.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Medium), color = ink, maxLines = 1, softWrap = false)
-                    Text(PrayerComputer.fmt(m.minute, s.use24Hour).substringBefore(' '), style = type.titleMedium.copy(fontSize = (19 * f).sp, lineHeight = (24 * f).sp, letterSpacing = (-0.4).sp, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, fontFeatureSettings = "tnum"), color = ink, maxLines = 1, softWrap = false)
+                    Fit(Modifier.padding(top = 5.dp, start = 1.dp, end = 1.dp)) { Text(m.mark.label, style = name.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Medium), color = ink, maxLines = 1, softWrap = false) }
+                    Fit(Modifier.padding(horizontal = 2.dp)) { Text(PrayerComputer.fmt(m.minute, s.use24Hour).substringBefore(' '), style = type.titleMedium.copy(fontSize = (19 * f).sp, lineHeight = (24 * f).sp, letterSpacing = (-0.4).sp, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, fontFeatureSettings = "tnum"), color = ink, maxLines = 1, softWrap = false) }
                     if (rings != null) PlainBell(rings, m.mark.label, ink, (18 * z).dp, Modifier.fillMaxWidth().weight(1f), Alignment.TopCenter) { v.onChange(Moments.ring(m.mark, !rings, s)) }
                 }
             }

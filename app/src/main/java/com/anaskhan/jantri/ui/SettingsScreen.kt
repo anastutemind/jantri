@@ -25,7 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -350,7 +349,7 @@ private fun MosqueCard(s: Settings, onChange: (Settings) -> Unit) {
     Panel {
         Text("Match your mosque's sheet", style = type.titleMedium)
         @Composable fun one(name: String, note: String, time: Int, less: () -> Unit, more: () -> Unit, low: Boolean, high: Boolean, modifier: Modifier) = Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(name, style = type.bodyMedium, color = soft); Text(PrayerComputer.fmt(time, s.use24Hour).substringBefore(' '), style = type.displaySmall.copy(fontFeatureSettings = "tnum"), maxLines = 1, softWrap = false); Text(note, style = type.bodySmall, color = soft, maxLines = 1)
+            Text(name, style = type.bodyMedium, color = soft); Text(PrayerComputer.fmt(time, s.use24Hour).substringBefore(' '), style = type.displaySmall.copy(fontFeatureSettings = "tnum"), maxLines = 1, softWrap = false); Fit(Modifier.padding(horizontal = 4.dp)) { Text(note, style = type.bodySmall, color = soft, maxLines = 1, softWrap = false) }
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) { StepButton(up = false, enabled = low, says = "$name earlier", onClick = less); StepButton(up = true, enabled = high, says = "$name later", onClick = more) }
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
@@ -371,8 +370,8 @@ private fun SettingsTile(q: Tile, i: Int, modifier: Modifier) {
             Ornament(i, Modifier.align(Alignment.TopEnd).padding(end = 14.dp).size(width = 44.dp, height = 62.dp))
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 12.dp)) {
                 Icon(q.icon, null, Modifier.size(24.dp), tint = skin.key)
-                Text(q.title, Modifier.padding(top = 21.dp), style = type.titleMedium, color = skin.ink, maxLines = 1)
-                Text(q.now, style = type.bodySmall, color = skin.soft, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Whole(Modifier.padding(top = 21.dp)) { Text(q.title, style = type.titleMedium, color = skin.ink) }
+                Whole { Text(q.now, style = type.bodySmall, color = skin.soft) }
             }
         }
     }

@@ -117,12 +117,12 @@ fun Stepper(
         }
         StepButton(up = false, enabled = value > range.first) { onChange(value - 1) }
         Box(Modifier.width(76.dp), contentAlignment = Alignment.Center) {
-            Text(
+            Fit(Modifier.padding(horizontal = 4.dp)) { Text(
                 if (value == 0) "0 $suffix" else "${if (value > 0) "+" else ""}$value $suffix",
                 style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
+                maxLines = 1, softWrap = false,
                 color = if (value == 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
-            )
+            ) }
         }
         StepButton(up = true, enabled = value < range.last) { onChange(value + 1) }
     }
@@ -172,6 +172,16 @@ internal fun Fit(modifier: Modifier = Modifier, content: @Composable () -> Unit)
     }
 }
 
+/** Words that may take several lines but are never broken inside one: where the longest has no room, all get just as much smaller as it must. */
+@Composable
+internal fun Whole(modifier: Modifier = Modifier, content: @Composable () -> Unit) = Layout(content, modifier) { things, c ->
+    val word = things.first().minIntrinsicWidth(Constraints.Infinity); val k = if (c.maxWidth < word) c.maxWidth / word.toFloat() else 1f
+    val p = things.first().measure(Constraints(maxWidth = if (k < 1f) word else c.maxWidth))
+    layout((p.width * k).roundToInt().coerceIn(c.minWidth, c.maxWidth), (p.height * k).roundToInt().coerceAtLeast(c.minHeight)) {
+        p.placeWithLayer(0, 0) { scaleX = k; scaleY = k; transformOrigin = TransformOrigin(0f, 0f) }
+    }
+}
+
 /** A few options side by side, one of them on. */
 @Composable
 fun Choice(options: List<String>, selected: Int, modifier: Modifier = Modifier, onPick: (Int) -> Unit) {
@@ -184,7 +194,7 @@ fun Choice(options: List<String>, selected: Int, modifier: Modifier = Modifier, 
                     .background(if (on) scheme.primary else Color.Transparent)
                     .clickable(role = Role.RadioButton) { onPick(i) }
                     .semantics { this.selected = on }
-                    .padding(vertical = 9.dp),
+                    .padding(horizontal = 6.dp, vertical = 9.dp),
                 contentAlignment = Alignment.Center,
             ) { Fit { Text(text, style = MaterialTheme.typography.labelLarge, color = if (on) scheme.onPrimary else scheme.onSurfaceVariant, maxLines = 1, softWrap = false) } }
         }
