@@ -179,10 +179,14 @@ private fun ViewBar(s: Settings, onChange: (Settings) -> Unit, onClose: () -> Un
     }
 }
 
+/** Where the longer sums are done, off the thread that draws. A test does them in place, so that no answer comes back while it is laying the page out. */
+val LocalWork = androidx.compose.runtime.staticCompositionLocalOf<kotlin.coroutines.CoroutineContext> { Dispatchers.Default }
+
 @Composable
 private fun NextDays(s: Settings, today: LocalDate, onOpenMoon: () -> Unit) {
+    val work = LocalWork.current
     val days by produceState<List<KeyDay>>(emptyList(), s, today) {
-        value = withContext(Dispatchers.Default) {
+        value = withContext(work) {
             HijriCalendar.upcoming(s, today).flatMap { it.keyDays }.filter { !it.date.isBefore(today) }.take(6)
         }
     }

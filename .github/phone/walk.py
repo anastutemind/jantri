@@ -7,6 +7,7 @@ It stops with an error if the app closes itself, if a page can be dragged sidewa
 """
 import html
 import json
+import math
 import re
 import subprocess
 import sys
@@ -53,6 +54,14 @@ def tap(x, y, wait=1.6):
 
 def swipe(x0, y0, x1, y1, ms, wait=1.4):
     shell(f"input swipe {int(x0 * W)} {int(y0 * H)} {int(x1 * W)} {int(y1 * H)} {ms}")
+    time.sleep(wait)
+
+
+def drag(x0, y0, x1, y1, wait=1.4):
+    """A finger that touches, moves in steps and lifts. `input swipe` can lift without ever moving when the phone is slow
+    over the touch, which no finger does, so a swipe would be taken for a tap."""
+    spots = [(int((x0 + (x1 - x0) * i / 8) * W), int((y0 + (y1 - y0) * i / 8) * H)) for i in range(9)]
+    shell("; ".join(f"input motionevent {'DOWN' if i == 0 else 'MOVE'} {x} {y}" for i, (x, y) in enumerate(spots)) + "; input motionevent UP %d %d" % spots[-1])
     time.sleep(wait)
 
 
@@ -141,8 +150,13 @@ def sideways(where):
     """A page that only scrolls up and down must not move when it is pushed to the side."""
     before = {n: b for n, b in only(words()).items() if not re.search(r"\d:\d\d", n)}
     swipe(0.9, 0.5, 0.2, 0.52, 220)
-    after = only(words())
-    moved = [n for n, b in before.items() if n in after and abs(after[n][0] - b[0]) > 2]
+    # Zameen's Earth may be turned by hand and comes back by itself; a page that has slipped aside stays there.
+    for _ in range(4):
+        after = only(words())
+        moved = [n for n, b in before.items() if n in after and abs(after[n][0] - b[0]) > 2]
+        if not moved:
+            return
+        time.sleep(3)
     if moved:
         wrong.append(f"{where}: pushed to the side, these moved: {moved[:4]}")
 
@@ -328,6 +342,17 @@ def colours(name):
     print(f"   colours {name}:", " ".join(rows), flush=True)
 
 
+def small(name):
+    """A small copy of a picture, written into the log, for looking at the page where the files cannot be fetched."""
+    import base64, io
+    from PIL import Image
+    kept = io.BytesIO()
+    Image.open(f"{OUT}/{name}.png").convert("RGB").resize((360, H * 360 // W), Image.LANCZOS).save(kept, "JPEG", quality=70)
+    text = base64.b64encode(kept.getvalue()).decode()
+    for i in range(0, len(text), 900):
+        print(f"PIC {name} {text[i:i + 900]}", flush=True)
+
+
 def tour():
     for n in range(5):
         tab(n, 2.4)
@@ -363,6 +388,91 @@ def light(design):
 BAR = 0.94
 
 
+def says(*wanted, wait=12):
+    """Waits until one of these words is on the screen, and tells which."""
+    end = time.time() + wait
+    while True:
+        seen = [n for n, _ in words()]
+        found = next((w for w in wanted if any(n.startswith(w) for n in seen)), None)
+        if found or time.time() > end:
+            return found or f"none of {wanted}, but {seen[:9]}"
+
+
+def hold(way, strength=40.0):
+    """Lays the phone flat with its top edge pointing [way] degrees from magnetic north, in the Earth's own field or in a stronger one."""
+    a = math.radians(way)
+    adb("emu", "sensor", "set", "acceleration", "0:0:9.81")
+    adb("emu", "sensor", "set", "magnetic-field", f"{-math.sin(a) * strength * 0.95:.2f}:{math.cos(a) * strength * 0.95:.2f}:{-strength * 0.31:.2f}")
+
+
+# From Panjim the qibla is 285.6 degrees from true north, and a compass there points about 1 degree west of that north.
+PANJIM = 285.6 + 1.0
+
+
+def qibla(design):
+    """No place yet, then a town, then the compass: which way to turn, when it is faced, and when it cannot be trusted."""
+    def want(what, *wanted):
+        got = says(*wanted)
+        print(f"   {design}, {what}: {got}", flush=True)
+        if got not in wanted:
+            wrong.append(f"{design}, {what}: {got}")
+    # The swipes up to the top can land as a tap on a time while this phone is slow, which opens that time's page.
+    for _ in range(3):
+        tab(0, 3)
+        top()
+        if any(n == "Qibla" for n, _ in words()):
+            break
+    press("Qibla", 3)
+    if saved().get("placeIsGuess", True):
+        want("with no place", "Where are you?")
+        shot(f"{design}-qibla-no-place")
+        small(f"{design}-qibla-no-place")
+        press("Set your place", 3)
+        want("the way to the place page", "Find your town")
+        press("Find your town", 3)
+        press("Search a town")
+        shell("input text Panaji")
+        time.sleep(3)
+        # The word typed stands above, the town itself under it.
+        x0, y0, x1, y1 = [b for n, b in words() if n.startswith("Panaji")][-1]
+        shell(f"input tap {(x0 + x1) // 2} {(y0 + y1) // 2}")
+        time.sleep(4)
+        want("the new town", "Panaji")
+        edges(f"{design} place")
+        shot(f"{design}-place")
+        small(f"{design}-place")
+        press("Goa, 15", 3)
+        want("the coordinates to change", "Coordinates")
+        press("Cancel")
+        press("Qibla from here", 3)
+    for name, off, answer in (("38 to go", -38, "Turn right, a little more"), ("8 to go", -8, "Turn right, almost there"), ("faced", 0, "Facing the qibla"),
+                              ("8 too far", 8, "Turn left, almost there"), ("far round", 95, "Turn left, a long way"), ("behind", 180, "Turn around")):
+        hold(PANJIM + off)
+        want(name, answer)
+        edges(f"{design} qibla, {name}")
+        shot(f"{design}-qibla-{name.replace(' ', '-')}")
+        if off in (-38, 0):
+            small(f"{design}-qibla-{name.replace(' ', '-')}")
+    hold(PANJIM, 160.0)
+    want("beside a magnet", "Not sure yet")
+    shot(f"{design}-qibla-magnet")
+    hold(PANJIM - 20)
+    want("away from it again", "Turn right, almost there", "Turn right, a little more")
+    alive(f"{design} qibla")
+    # The same switch turns this page too.
+    press("Switch to dark theme", 4)
+    shot(f"{design}-qibla-dark")
+    small(f"{design}-qibla-dark")
+    edges(f"{design} qibla, dark")
+    press("Back", 3)
+    settings_page("Place")
+    time.sleep(2)
+    shot(f"{design}-place-dark")
+    small(f"{design}-place-dark")
+    press("Back")
+    alive(f"{design} place")
+
+
 def play(design):
     """Moves the picture on Today by hand; every time and every alert must be the same after it."""
     tab(0, 4)
@@ -375,9 +485,9 @@ def play(design):
     still = [n for n in fixed() if n in first]
 
     def move():
-        swipe(0.45, 0.6, 0.2, 0.58, 500, 0.6)
-        swipe(0.7, 0.5, 0.4, 0.42, 700, 0.6)
-        swipe(0.16, 0.45, 0.16, 0.36, 500, 3)
+        drag(0.45, 0.6, 0.2, 0.58, 0.6)
+        drag(0.7, 0.5, 0.4, 0.42, 0.6)
+        drag(0.16, 0.45, 0.16, 0.36, 3)
         for thing in ("The ball", "The weight of Isha"):
             spot = next((b for n, b in words() if n.startswith(thing)), None)
             if spot:
@@ -425,6 +535,7 @@ if PART == "zameen":
     shot("zameen-asr")
     press("Back")
     light("zameen")
+    qibla("zameen")
 
     # Past midnight, a small screen with large letters, and a phone on its side.
     shell("date 123100302026.00")
@@ -458,6 +569,7 @@ elif PART in ("zeena", "saaya", "saahul"):
     shot(f"{PART}-asr")
     press("Back")
     light(PART)
+    qibla(PART)
     shell("wm size 720x1280; wm density 320; settings put system font_scale 1.3")
     W, H = 720, 1280
     launch()
@@ -502,5 +614,6 @@ else:
     shell("input keyevent 4")
     time.sleep(1)
     light("tasbih")
+    qibla("tasbih")
 
 done()

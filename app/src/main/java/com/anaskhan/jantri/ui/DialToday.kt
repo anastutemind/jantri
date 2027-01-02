@@ -108,11 +108,18 @@ internal fun settle(tags: List<Name>, inner: Float, gap: Float, shade: Int) {
     }
 }
 
-/** The stone, its shadow on the ground, the marks on its rim. [turn] is the minute its shadow points to. */
-internal fun androidx.compose.ui.graphics.drawscope.DrawScope.stone(c: Offset, r: Float, skin: Skin, disc: androidx.compose.ui.graphics.ImageBitmap?, turn: Float, all: List<Moment>, next: Mark?) {
+/** The bare stone and its shadow on the ground. */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.slab(c: Offset, r: Float, skin: Skin, disc: androidx.compose.ui.graphics.ImageBitmap?, turn: Float) {
     val away = dial(turn, 1f); val black = Color.Black.copy(alpha = if (skin.dark) 0.50f else 0.26f)
     withTransform({ translate(away.x * r * 0.115f, away.y * r * 0.115f + r * 0.03f); scale(1f, LEAN, c) }) { drawCircle(Brush.radialGradient(0f to black, 0.90f to black, 0.955f to black.copy(alpha = black.alpha * 0.45f), 1f to Color.Transparent, center = c, radius = r * 1.075f), r * 1.075f, c) }
     disc?.let { put(it, c + Offset(0f, r * DISC_DROP), r * 2 * DISC, r * 2 * DISC) }
+}
+/** Lays a round picture on the stone as it is seen, a little from the front. */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.withLean(c: Offset, draw: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit) = withTransform({ scale(1f, LEAN, c) }, draw)
+
+/** The stone, its shadow on the ground, the marks on its rim. [turn] is the minute its shadow points to. */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.stone(c: Offset, r: Float, skin: Skin, disc: androidx.compose.ui.graphics.ImageBitmap?, turn: Float, all: List<Moment>, next: Mark?) {
+    slab(c, r, skin, disc, turn)
     fun p(m: Float, k: Float) = c + dial(m, r * k)
     for (h in 0 until 1440 step 30) drawLine(skin.ink.copy(alpha = if (h % 60 == 0) 0.80f else 0.42f), p(h.toFloat(), 0.968f), p(h.toFloat(), if (h % 60 == 0) 0.945f else 0.955f), r * 0.0085f)
     all.forEach { m ->
@@ -127,8 +134,8 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.stone(c: Offset, r
 internal const val DISC = 1.024f; internal const val DISC_DROP = 0.0f
 
 /** The pin's shadow, soft at its far end, then the pin. */
-internal fun androidx.compose.ui.graphics.drawscope.DrawScope.pin(c: Offset, r: Float, skin: Skin, turn: Float, pin: androidx.compose.ui.graphics.ImageBitmap?, cast: androidx.compose.ui.graphics.ImageBitmap?) {
-    cast?.let { withTransform({ scale(1f, LEAN, c); rotate(turn / 4f, c) }) { drawImage(it, dstOffset = androidx.compose.ui.unit.IntOffset((c.x - r * 0.10f).roundToInt(), c.y.roundToInt()), dstSize = androidx.compose.ui.unit.IntSize((r * 0.20f).roundToInt(), (r * 0.80f).roundToInt()), alpha = if (skin.dark) 0.66f else 0.50f) } }
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.pin(c: Offset, r: Float, skin: Skin, turn: Float, pin: androidx.compose.ui.graphics.ImageBitmap?, cast: androidx.compose.ui.graphics.ImageBitmap?, long: Float = 0.80f) {
+    cast?.let { withTransform({ scale(1f, LEAN, c); rotate(turn / 4f, c) }) { drawImage(it, dstOffset = androidx.compose.ui.unit.IntOffset((c.x - r * 0.10f).roundToInt(), c.y.roundToInt()), dstSize = androidx.compose.ui.unit.IntSize((r * 0.20f).roundToInt(), (r * long).roundToInt()), alpha = if (skin.dark) 0.66f else 0.50f) } }
     pin?.let { val h = r * PIN; val w = h * it.width / it.height; drawImage(it, dstOffset = androidx.compose.ui.unit.IntOffset((c.x - w / 2).roundToInt(), (c.y + r * 0.0357f - h).roundToInt()), dstSize = androidx.compose.ui.unit.IntSize(w.roundToInt(), h.roundToInt())) }
 }
 private const val PIN = 0.2177f
