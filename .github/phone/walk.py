@@ -342,6 +342,17 @@ def colours(name):
     print(f"   colours {name}:", " ".join(rows), flush=True)
 
 
+def small(name):
+    """A small copy of a picture, written into the log, for looking at the page where the files cannot be fetched."""
+    import base64, io
+    from PIL import Image
+    kept = io.BytesIO()
+    Image.open(f"{OUT}/{name}.png").convert("RGB").resize((360, H * 360 // W), Image.LANCZOS).save(kept, "JPEG", quality=70)
+    text = base64.b64encode(kept.getvalue()).decode()
+    for i in range(0, len(text), 900):
+        print(f"PIC {name} {text[i:i + 900]}", flush=True)
+
+
 def tour():
     for n in range(5):
         tab(n, 2.4)
@@ -415,6 +426,7 @@ def qibla(design):
     if saved().get("placeIsGuess", True):
         want("with no place", "Where are you?")
         shot(f"{design}-qibla-no-place")
+        small(f"{design}-qibla-no-place")
         press("Set your place", 3)
         want("the way to the place page", "Find your town")
         press("Find your town", 3)
@@ -428,6 +440,7 @@ def qibla(design):
         want("the new town", "Panaji")
         edges(f"{design} place")
         shot(f"{design}-place")
+        small(f"{design}-place")
         press("Goa, 15", 3)
         want("the coordinates to change", "Coordinates")
         press("Cancel")
@@ -438,6 +451,8 @@ def qibla(design):
         want(name, answer)
         edges(f"{design} qibla, {name}")
         shot(f"{design}-qibla-{name.replace(' ', '-')}")
+        if off in (-38, 0):
+            small(f"{design}-qibla-{name.replace(' ', '-')}")
     hold(PANJIM, 160.0)
     want("beside a magnet", "Not sure yet")
     shot(f"{design}-qibla-magnet")
@@ -447,11 +462,13 @@ def qibla(design):
     # The same switch turns this page too.
     press("Switch to dark theme", 4)
     shot(f"{design}-qibla-dark")
+    small(f"{design}-qibla-dark")
     edges(f"{design} qibla, dark")
     press("Back", 3)
     settings_page("Place")
     time.sleep(2)
     shot(f"{design}-place-dark")
+    small(f"{design}-place-dark")
     press("Back")
     alive(f"{design} place")
 
