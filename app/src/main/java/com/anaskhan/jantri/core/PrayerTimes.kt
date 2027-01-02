@@ -94,7 +94,7 @@ data class Settings(
 
 /** The ways the whole app can look. The first is the one a new phone opens in. */
 enum class Design(val label: String, val title: String, val about: String) {
-    TASBIH("Tasbih", "Tasbih, the beads", "A stone for each time. Its bead comes down the string when the time comes."),
+    TASBIH("Tasbih", "Tasbih, the beads", "A stone for each time, from the first at the top to the last at the bottom. A line marks now."),
     ZAMEEN("Zameen", "Zameen, the Earth", "The Earth from space, with each prayer sweeping over it towards you."),
     ZEENA("Zeena", "Zeena, the stairs", "Each time is a step. The ball rolls along the one you are on and drops when the next begins."),
     SAAYA("Saaya", "Saaya, the shadow", "A pin on a stone dial. Its shadow goes round once a day and points to the time now."),

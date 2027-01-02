@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -65,9 +66,8 @@ class TodayTest {
             rule.runOnIdle { at.value = now }; rule.waitForIdle()
             val left = Duration.between(now, date.atStartOfDay().plusMinutes(minute.toLong())).seconds
             val words = when (design) {
-                // The Earth says which line is on its way, the beads which stone comes down.
+                // The Earth says which line is on its way.
                 Design.ZAMEEN -> when (label) { "Tahajjud in" -> "Tahajjud begins in"; "Sehri ends in" -> label; "Ramadan day 14. Iftar in" -> "Iftar in"; else -> label.removeSuffix(" in") + " reaches you in" }
-                Design.TASBIH -> "until this bead comes down"
                 else -> label
             }
             rule.onNodeWithText(words).assertIsDisplayed()
@@ -85,6 +85,39 @@ class TodayTest {
         check(day.atTime(23, 0), "Tahajjud in", PrayerComputer.tahajjud(day.plusDays(1), s), day.plusDays(1))
         val fast = LocalDate.of(2026, 3, 4)
         check(fast.atTime(17, 52), "Ramadan day 14. Iftar in", PrayerComputer.iftar(PrayerComputer.compute(fast, s), s))
+    }
+
+    /** In the beads the day reads down the page: what has passed over the line that marks now, what is to come under it, and the mark touches no other words. */
+    @Test fun theBeadsReadDownThePage() = readsDown(1f)
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi") fun theBeadsReadDownASmallPage() = readsDown(1.3f)
+
+    private fun readsDown(letters: Float) {
+        val late = s.copy(adjDhuhr = 32); val at = mutableStateOf(LocalDateTime.of(2027, 1, 2, 0, 5))
+        show(dark = true, design = Design.TASBIH) {
+            val d = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, letters)) {
+                androidx.compose.runtime.key(at.value) { HomeScreen(late, {}, clock = { at.value }, ticking = false) }
+            }
+        }
+        val days = listOf(LocalDate.of(2027, 1, 2), LocalDate.of(2027, 2, 20), LocalDate.of(2027, 6, 21))
+        for (day in days) for (now in (0 until 1440 step 47) + listOf(421, 428, 748, 757, 758, 765, 789, 790, 1079, 1094, 1095)) {
+            rule.runOnIdle { at.value = day.atTime(now / 60, now % 60, 20) }; rule.waitForIdle()
+            fun box(text: String) = rule.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().map { androidx.compose.ui.geometry.Rect(it.positionInRoot, androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat())) }
+            val mark = box("Now " + PrayerComputer.fmt(now, false).substringBefore(' ')).single()
+            val isha = Moments.of(day, late).last().minute; val shown = if (now >= isha) day.plusDays(1) else day; val clock = if (now >= isha) now - 1440 else now
+            var above = -1f
+            for (m in Moments.of(shown, late)) {
+                // After Isha, and until the first time of the day, the last Isha stands on top too; and the cards further down name some of them again.
+                val all = box(m.mark.label).sortedBy { it.center.y }; val b = all.firstOrNull { it.center.y > above }
+                assertTrue("$day $now: ${m.mark} is not under the one before it, at $above: $all", b != null && b.center.y - above < 700f); above = b!!.center.y
+                assertTrue("$day $now: ${m.mark} is on the wrong side of now", if (m.minute <= clock) b.center.y < mark.center.y else b.center.y > mark.center.y)
+                assertTrue("$day $now: ${m.mark} touches the mark", b.bottom <= mark.top || b.top >= mark.bottom)
+            }
+            for (z in AvoidTimes.of(PrayerComputer.compute(shown, late), late)) box(Moments.span(z, late)).minBy { it.center.y }.let { b ->
+                assertTrue("$day $now: ${z.title} is on the wrong side of now", if (z.to <= clock) b.center.y < mark.center.y else b.center.y > mark.center.y)
+                assertTrue("$day $now: ${z.title} touches the mark", b.bottom <= mark.top || b.top >= mark.bottom)
+            }
+        }
     }
 
     @Test fun makruhStandsOutOnTheEarth() = makruhIsRead(Design.ZAMEEN)

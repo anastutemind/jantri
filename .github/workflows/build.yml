@@ -40,6 +40,9 @@ jobs:
           mv "$RUNNER_TEMP/$file" "$HOME/.m2/repository/$folder/$file"
 
       - name: Test and build the Android app
+        env:
+          # The tests fetch a second Android runtime by themselves. This sends them to Google's copy too.
+          JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
           ./gradlew --no-daemon --console=plain testDebugUnitTest bundleRelease
