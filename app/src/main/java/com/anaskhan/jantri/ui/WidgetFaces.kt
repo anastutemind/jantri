@@ -170,7 +170,7 @@ fun DrawScope.today(d: WidgetDay) {
         else -> sheet(330f, 160f, most = 1.3f) { W, H ->
             val e = H - 166; val X = W - EDGE
             val x = when (skin.design) { Design.TASBIH -> 82f; Design.ZAMEEN -> 118f; Design.ZEENA -> EDGE; Design.SAAYA -> 122f; Design.SAAHUL -> 104f }
-            val head = 32 + e * 0.18f; val over = 61 + e * 0.34f; val figures = 95 + e * 0.42f; val line = 108 + e * 0.52f; val low = 128 + e * 0.66f; val last = 149 + e * 0.80f
+            val head = 32 + e * 0.18f; val over = 60 + e * 0.34f; val figures = 97.5f + e * 0.42f; val line = 108 + e * 0.52f; val low = 128 + e * 0.66f; val last = 149 + e * 0.80f
             when (skin.design) {
                 Design.TASBIH -> {
                     // What was, what is next and what comes after it, on their string.
@@ -261,7 +261,7 @@ fun DrawScope.today(d: WidgetDay) {
 
     /** The counter beside the name of what it runs to. */
     private fun DrawScope.counter(d: WidgetDay, x: Float, X: Float, y: Float, long: Boolean = false) {
-        if (long) { say(d.next.label, x, y - 2, 16f, skin.accent, true, max = X - x - 90); say(d.full(d.of(d.mark).minute), X, y - 2, 16f, skin.accent, true, At.RIGHT); count(d.next.at, x - 3, y + 51, 62f) }
+        if (long) { say(d.next.label, x, y - 2, 16f, skin.accent, true, max = X - x - 90); say(d.full(d.of(d.mark).minute), X, y - 2, 16f, skin.accent, true, At.RIGHT); count(d.next.at, x - 3, y + 53, 62f) }
         else { say(d.next.label, x, y - 4, 13.5f, skin.accent, true, max = X - x - 128); count(d.next.at, X, y, 32f, At.RIGHT) }
     }
 
@@ -293,7 +293,7 @@ fun DrawScope.today(d: WidgetDay) {
         seeds.forEach { q -> decode(res, R.drawable.bead_seed)?.let { put(it, Offset(cx.d, q.d), 9.6f.d) } }
         rows.forEach { b -> if (b.z != null) decode(res, R.drawable.bead_clay)?.let { put(it, Offset(cx.d, b.y.d), 17f.d) } }; rows.filter { it.m != null }.sortedBy { r(it) }.forEach { b -> gem(b.m!!.mark, cx, b.y, r(b), b.past) }
         drawRoundRect(skin.key, Offset((X + 6 - word).d, (now - 10.5f).d), Size(word.d, 21f.d), CornerRadius(10.5f.d)); clock(X + 6 - word / 2, now + 4.2f, 11.8f, skin.onKey)
-        head(d, x, X); say(d.next.label, x, now + 24, 13f, skin.accent, true, max = X - x); count(d.next.at, x - 1, now + 53, 33f)
+        head(d, x, X); say(d.next.label, x, now + 24, 13f, skin.accent, true, max = X - x); count(d.next.at, x - 1, now + 54.5f, 33f)
         rows.forEach { b ->
             if (b.z != null) {
                 val live = b.z.holds(d.minute); val name = if (live) "Makruh now" else "Makruh"; val span = Moments.span(b.z, s); say(name, x, b.y + 4.2f, 12f, skin.red, true); say(span, X, b.y + 4.2f, 12f, skin.red, true, At.RIGHT)
