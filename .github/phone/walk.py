@@ -405,8 +405,12 @@ def qibla(design):
         print(f"   {design}, {what}: {got}", flush=True)
         if got not in wanted:
             wrong.append(f"{design}, {what}: {got}")
-    tab(0, 3)
-    top()
+    # The swipes up to the top can land as a tap on a time while this phone is slow, which opens that time's page.
+    for _ in range(3):
+        tab(0, 3)
+        top()
+        if any(n == "Qibla" for n, _ in words()):
+            break
     press("Qibla", 3)
     if saved().get("placeIsGuess", True):
         want("with no place", "Where are you?")
@@ -424,6 +428,9 @@ def qibla(design):
         want("the new town", "Panaji")
         edges(f"{design} place")
         shot(f"{design}-place")
+        press("Goa, 15", 3)
+        want("the coordinates to change", "Coordinates")
+        press("Cancel")
         press("Qibla from here", 3)
     for name, off, answer in (("38 to go", -38, "Turn right, a little more"), ("8 to go", -8, "Turn right, almost there"), ("faced", 0, "Facing the qibla"),
                               ("8 too far", 8, "Turn left, almost there"), ("far round", 95, "Turn left, a long way"), ("behind", 180, "Turn around")):
