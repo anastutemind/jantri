@@ -59,6 +59,19 @@ class WidgetTest {
         assertEquals("Iftar", WidgetWords.of(s, at(iftar - 1)).first); assertEquals("Sehri ends", WidgetWords.of(s, at(iftar)).first)
     }
 
+    /** Without leave for exact times the phone calls when it likes within the stretch it is given. However it does, the counter must not run on below zero. */
+    @Test fun `a phone that keeps no exact times still turns the widget on time`() {
+        for (wait in listOf(1L, 900L, 9_999L, 10_001L, 40_000L, 60_000L, 300_000L, 900_000L)) for (share in listOf(0.0, 0.3, 0.9, 1.0)) {
+            val due = 1_000_000_000L + wait; var now = 1_000_000_000L; var asked = 0
+            do {
+                val c = WidgetTurn.call(now, due); asked++
+                assertTrue("$wait: Android would stretch this", c.within >= minOf(600_000L, (c.from - now) * 3 / 4))
+                now = c.from + (c.within * share).toLong()
+            } while (now < due && asked < 50)
+            assertTrue("$wait $share: ${now - due} late", now - due in 0L..7_501L); assertTrue("$wait $share: asked $asked times", asked <= 10)
+        }
+    }
+
     @Test fun `after Isha the next prayer is Fajr`() {
         val t = PrayerComputer.compute(day, s)
         assertEquals(4, WidgetWords.of(s, at(t.isha - 1)).next); assertEquals(0, WidgetWords.of(s, at(t.isha)).next)
