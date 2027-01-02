@@ -126,20 +126,46 @@ class FullWidget : PictureWidget(WidgetKind.FULL)
  * day, like a shadow or the Earth. It never wakes a sleeping phone; what is due then is drawn as soon as the phone wakes.
  */
 class WidgetTurn : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) { val wait = goAsync(); PictureWidget.later(context) { wait?.finish() } }
+    override fun onReceive(context: Context, intent: Intent) {
+        val due = intent.getLongExtra(DUE, 0L)
+        // Called a little before the time: nothing has changed yet, so only ask again, now closer to it.
+        if (System.currentTimeMillis() < due) return arm(context, due)
+        val wait = goAsync(); PictureWidget.later(context) { wait?.finish() }
+    }
+
+    /** The phone may call at any moment in the [within] milliseconds after [from]. */
+    data class Call(val from: Long, val within: Long)
 
     companion object {
         private const val EVERY = 15L
+        private const val DUE = "due"
+        private const val LONGEST = 10 * 60 * 1000L
+
+        /**
+         * What to ask of a phone that has not let the app keep exact times. It mostly calls at the end of the stretch it is
+         * given, so the stretch ends at [due] and not after it, or a counter would run on below zero. Android wants the stretch
+         * to be ten minutes or three quarters of the wait, whichever is less, so one that is called early asks again.
+         */
+        fun call(now: Long, due: Long): Call {
+            val left = (due - now).coerceAtLeast(0)
+            if (left <= 10_000) return Call(due, left * 3 / 4 + 1)
+            val within = minOf(LONGEST, left * 3 / 7 + 1)
+            return Call(due - within, within)
+        }
 
         /** When to draw again, seen from [at]. */
         fun after(s: Settings, at: LocalDateTime): LocalDateTime = minOf(WidgetDay.turn(s, at), at.plusMinutes(EVERY))
 
         fun set(context: Context, s: Settings, at: LocalDateTime) {
-            val am = context.getSystemService(AlarmManager::class.java) ?: return
-            val pi = PendingIntent.getBroadcast(context, 0, Intent(context, WidgetTurn::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             // A moment after the minute has begun, so that the time has really come.
-            val due = after(s, at).atZone(s.zone).toInstant().toEpochMilli() + 400
-            runCatching { if (Scheduler.canScheduleExact(context)) am.setExact(AlarmManager.RTC, due, pi) else am.setWindow(AlarmManager.RTC, due, 10 * 60 * 1000L, pi) }
+            arm(context, after(s, at).atZone(s.zone).toInstant().toEpochMilli() + 400)
+        }
+
+        private fun arm(context: Context, due: Long) {
+            val am = context.getSystemService(AlarmManager::class.java) ?: return
+            val pi = PendingIntent.getBroadcast(context, 0, Intent(context, WidgetTurn::class.java).putExtra(DUE, due), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val call = call(System.currentTimeMillis(), due)
+            runCatching { if (Scheduler.canScheduleExact(context)) am.setExact(AlarmManager.RTC, due, pi) else am.setWindow(AlarmManager.RTC, call.from, call.within, pi) }
         }
     }
 }
