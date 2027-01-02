@@ -46,4 +46,24 @@ class QiblaTest {
     @Test fun noDirectionAtTheKaabaItself() {
         assertFalse(Qibla.hasDirection(Qibla.KAABA_LAT, Qibla.KAABA_LNG)); assertTrue(Qibla.hasDirection(15.4989, 73.8278))
     }
+
+    /** A phone turned [way] degrees from north and tipped up by [tip], as the matrix Android gives: the phone's axes in the columns, and east, north and up in the rows. */
+    private fun held(way: Double, tip: Double): FloatArray {
+        val w = Math.toRadians(way); val t = Math.toRadians(tip)
+        val right = doubleArrayOf(cos(w), -sin(w), 0.0); val up = doubleArrayOf(sin(w) * cos(t), cos(w) * cos(t), sin(t)); val out = doubleArrayOf(-sin(w) * sin(t), -cos(w) * sin(t), cos(t))
+        return FloatArray(9) { i -> listOf(right, up, out)[i % 3][i / 3].toFloat() }
+    }
+
+    @Test fun pointsTheSameWayFlatAndHeldUp() {
+        for (way in 0..350 step 10) for (tip in 0..90 step 15) assertEquals("$way tipped $tip", 0f, Qibla.turn(Qibla.pointing(held(way.toDouble(), tip.toDouble())), way.toDouble()), 0.05f)
+    }
+
+    @Test fun namesTheWay() {
+        assertEquals("a little north of west", Qibla.plain(285.6)); assertEquals("due west", Qibla.plain(270.4)); assertEquals("due north", Qibla.plain(359.0))
+        assertEquals("southeast", Qibla.plain(135.0)); assertEquals("northeast", Qibla.plain(58.5)); assertEquals("a little south of east", Qibla.plain(100.0))
+    }
+
+    @Test fun theNeedleMovesTheShortWay() {
+        assertEquals(0f, Qibla.ease(350f, 10f, 0.5f), 0.01f); assertEquals(350f, Qibla.ease(350f, 10f, 0f), 0.01f); assertEquals(10f, Qibla.ease(350f, 10f, 1f), 0.01f)
+    }
 }

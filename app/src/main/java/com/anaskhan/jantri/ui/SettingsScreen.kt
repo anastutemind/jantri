@@ -101,13 +101,14 @@ fun SettingsScreen(
     onRequestNotifications: () -> Unit,
     page: SettingsPage? = null,
     onPage: (SettingsPage?) -> Unit = {},
+    onQibla: () -> Unit = {},
+    top: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
+    if (page == SettingsPage.PLACE) return PlacePage(settings, onChange, { onPage(null) }, onQibla, top)
     val context = LocalContext.current
-    var showCities by remember { mutableStateOf(false) }
     var showMethods by remember { mutableStateOf(false) }
     var showAsr by remember { mutableStateOf(false) }
     var showHighLat by remember { mutableStateOf(false) }
-    var editLatLng by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth()) {
@@ -121,28 +122,7 @@ fun SettingsScreen(
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.5.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) { pair.forEachIndexed { i, q -> SettingsTile(q, k * 2 + i, Modifier.weight(1f)) } }
                 }
             }
-            SettingsPage.PLACE -> {
-        SectionCard(title = "Location") {
-            SettingRow(
-                title = settings.placeName,
-                description = "Tap to pick a city",
-                value = "Change",
-                onClick = { showCities = true },
-            )
-            SettingRow(
-                title = "Coordinates",
-                description = "%.4f, %.4f".format(Locale.ENGLISH, settings.lat, settings.lng),
-                value = "Edit",
-                onClick = { editLatLng = true },
-            )
-            val finder = rememberFinder { onChange(settings.at(context, it)) }
-            Link(if (finder.looking) "Finding you" else "Use my current location", enabled = !finder.looking, onClick = finder.start)
-            finder.note?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-            }
-        }
-
-            }
+            SettingsPage.PLACE -> Unit
             SettingsPage.TIMES -> {
         val today = LocalDate.now(settings.zone)
         val now = remember(settings, today) { PrayerComputer.compute(today, settings) }
@@ -280,17 +260,6 @@ fun SettingsScreen(
         }
         Spacer(Modifier.height(20.dp))
     }
-
-    if (showCities) {
-        CityPickerDialog(
-            onDismiss = { showCities = false },
-            onPick = { city ->
-                onChange(settings.at(city))
-                showCities = false
-            },
-        )
-    }
-
     if (showMethods) {
         ChoiceDialog(
             title = "Calculation method",
@@ -326,18 +295,6 @@ fun SettingsScreen(
             },
         )
     }
-
-    if (editLatLng) {
-        CoordinatesDialog(
-            lat = settings.lat,
-            lng = settings.lng,
-            onDismiss = { editLatLng = false },
-            onSave = { lat, lng ->
-                onChange(settings.copy(lat = lat, lng = lng, placeName = "Custom (%.3f, %.3f)".format(Locale.ENGLISH, lat, lng)))
-                editLatLng = false
-            },
-        )
-    }
 }
 
 @Composable
@@ -367,7 +324,7 @@ internal fun CityPickerDialog(onDismiss: () -> Unit, onPick: (City) -> Unit, fin
 }
 
 @Composable
-private fun CoordinatesDialog(
+internal fun CoordinatesDialog(
     lat: Double,
     lng: Double,
     onDismiss: () -> Unit,
