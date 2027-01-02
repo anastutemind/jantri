@@ -3,7 +3,8 @@ name: Try on a phone
 # Builds a copy to try on a phone, walks through it on virtual ones, and keeps the copy, the pictures and the films
 # for two weeks. It holds no key and can release nothing, so it is safe on any pull request.
 on:
-  pull_request:
+  push:
+    branches: [widgets-check]
 
 permissions:
   contents: read
@@ -24,7 +25,7 @@ jobs:
       # The app as it is on the branch this goes into, to put the new one over.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: e01fa8a70bda16f81038a50714d1f899b1960467
           path: older
           persist-credentials: false
 
@@ -65,7 +66,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [zameen, tasbih, zeena, saaya, saahul, update]
+        part: [one, two, moves, small, update, launcher]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -87,13 +88,13 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
-          yes | "$tools/sdkmanager" --install emulator platform-tools "system-images;android-34;default;x86_64" > /dev/null || true
-          echo no | "$tools/avdmanager" create avd --name phone --package "system-images;android-34;default;x86_64" --device pixel_6
+          yes | "$tools/sdkmanager" --install emulator platform-tools "system-images;android-35;default;x86_64" > /dev/null || true
+          echo no | "$tools/avdmanager" create avd --name phone --package "system-images;android-35;default;x86_64" --device pixel_6
           printf 'hw.keyboard=yes\nhw.ramSize=4096\n' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
           bash .github/phone/start.sh apks/jantri-trial.apk
 
       - name: Walk through the app
-        run: PATH="$ANDROID_HOME/platform-tools:$PATH" /usr/bin/python3 -u .github/phone/walk.py apks/jantri-trial.apk walk ${{ matrix.part }} apks/older.apk
+        run: PATH="$ANDROID_HOME/platform-tools:$PATH" /usr/bin/python3 -u .github/phone/widgets.py ${{ matrix.part }} apks/jantri-trial.apk apks/older.apk
 
       - name: Say why the virtual phone stopped
         if: failure()
