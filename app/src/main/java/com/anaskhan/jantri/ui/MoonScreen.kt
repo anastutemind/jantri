@@ -234,7 +234,11 @@ private fun MoonHero(
         Box(Modifier.fillMaxWidth().height(foot)) {
             // The picture ends in the colour of the page, which goes on under it.
             when (skin.design) {
-                Design.TASBIH -> { Backdrop(); Amulet(if (clear) image else null, hang, Modifier.fillMaxSize()) }
+                Design.TASBIH -> {
+                    // The evening's cloth thins out into the page's own at its foot, so no edge shows between the two.
+                    Box(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawWithContent { drawContent(); drawRect(Brush.verticalGradient(0.72f to Color.Black, 1f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn) }) { Backdrop() }
+                    Amulet(if (clear) image else null, hang, Modifier.fillMaxSize())
+                }
                 Design.ZAMEEN -> {
                     Picture(if (skin.dark) R.drawable.zameen_dusk else R.drawable.zameen_dusk_light, Modifier.fillMaxSize(), ContentScale.Crop, lift(0.26f))
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to skin.veil(0.18f), 0.4f to Color.Transparent, 0.9f to Color.Transparent, 1f to skin.base)))
