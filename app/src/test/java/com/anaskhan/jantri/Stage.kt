@@ -12,11 +12,13 @@ import com.anaskhan.jantri.core.Design
 import com.anaskhan.jantri.ui.Backdrop
 import com.anaskhan.jantri.ui.JantriTheme
 import com.anaskhan.jantri.ui.LocalSkin
+import com.anaskhan.jantri.ui.LocalWork
+import kotlin.coroutines.EmptyCoroutineContext
 
 /** A screen on the picture and in the colours it has inside the app. */
 @Composable
 internal fun Stage(dark: Boolean, design: Design = Design.ZAMEEN, tab: Int = 0, content: @Composable () -> Unit) = JantriTheme(dark = dark, design = design) {
-    CompositionLocalProvider(LocalContentColor provides LocalSkin.current.ink) {
+    CompositionLocalProvider(LocalContentColor provides LocalSkin.current.ink, LocalWork provides EmptyCoroutineContext) {
         Box(Modifier.fillMaxSize()) { Backdrop(); Box(Modifier.padding(horizontal = 16.dp)) { content() } }
     }
 }
