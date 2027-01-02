@@ -21,7 +21,7 @@ class AlarmReceiver : BroadcastReceiver() {
         Notifications.post(context, kind, words, s, ring = s.ringAsAlarm || kind == Scheduler.KIND_TEST)
         if (kind == Scheduler.KIND_TEST) return
         // Roll the window forward so the next alerts stay armed.
-        Scheduler.scheduleNext(context, s)
+        Scheduler.scheduleNext(context, s, draw = false); widgets(context)
     }
 
     companion object {
@@ -29,6 +29,9 @@ class AlarmReceiver : BroadcastReceiver() {
         const val ACTION_SNOOZE = "com.anaskhan.jantri.SNOOZE"
     }
 }
+
+/** The alerts are set at once, but the widgets' pictures take longer than a receiver may hold up the phone for. */
+private fun BroadcastReceiver.widgets(context: Context) { val wait = goAsync(); PictureWidget.later(context) { wait?.finish() } }
 
 /** Re-arm everything after a reboot, an app update, or the clock/timezone changing. */
 class RescheduleReceiver : BroadcastReceiver() {
@@ -39,7 +42,7 @@ class RescheduleReceiver : BroadcastReceiver() {
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED,
             AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED,
-            -> Scheduler.rescheduleFromSettings(context)
+            -> { Scheduler.rescheduleFromSettings(context, draw = false); widgets(context) }
         }
     }
 }

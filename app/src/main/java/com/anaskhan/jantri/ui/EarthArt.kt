@@ -321,5 +321,11 @@ internal class EarthArt private constructor(private val w: Int, private val h: I
             // One at a time: the maps are large, and a page that asks for the same ground gets the first one's.
             return laying.withLock { kept[key] ?: EarthArt(w, h, eye).also { it.lay(Maps.of(res)); kept[key] = it } }
         }
+
+        /** The grounds laid for widgets. They are drawn again every now and then, by day and by night, but the phone may have their room back whenever it likes. */
+        private val brief = object : LinkedHashMap<String, java.lang.ref.SoftReference<EarthArt>>(4, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, java.lang.ref.SoftReference<EarthArt>>) = size > 3 }
+        suspend fun brief(res: Resources, w: Int, h: Int, eye: EarthEye): EarthArt = laying.withLock {
+            val key = "$w $h ${eye.lat} ${eye.lng} ${eye.cy} ${eye.r}"; brief[key]?.get() ?: EarthArt(w, h, eye).also { it.lay(Maps.of(res)); brief[key] = java.lang.ref.SoftReference(it) }
+        }
     }
 }

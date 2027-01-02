@@ -43,40 +43,41 @@
             android:theme="@style/Theme.Jantri"
             android:turnScreenOn="true" />
 
+        <!-- Home screens open this one when a widget is put down or changed. It does nothing for a widget that is not Jantri's. -->
+        <activity
+            android:name=".notify.WidgetDesignActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="Widget design"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Jantri">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".notify.FullWidget"
+            android:exported="false"
+            android:label="The whole day">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/full_widget" />
+        </receiver>
+
         <receiver
             android:name=".notify.TodayWidget"
             android:exported="false"
-            android:label="Sehri and iftar today">
+            android:label="Today">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/today_widget" />
-        </receiver>
-
-        <receiver
-            android:name=".notify.PrayersWidget"
-            android:exported="false"
-            android:label="Prayer times">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/prayers_widget" />
-        </receiver>
-
-        <receiver
-            android:name=".notify.MoonWidget"
-            android:exported="false"
-            android:label="Tonight's moon">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/moon_widget" />
         </receiver>
 
         <receiver
@@ -89,6 +90,54 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/next_widget" />
+        </receiver>
+
+        <receiver
+            android:name=".notify.PrayersWidget"
+            android:exported="false"
+            android:label="Five prayers">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/prayers_widget" />
+        </receiver>
+
+        <receiver
+            android:name=".notify.HijriDateWidget"
+            android:exported="false"
+            android:label="Hijri date">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/hijri_widget" />
+        </receiver>
+
+        <receiver
+            android:name=".notify.HijriMonthWidget"
+            android:exported="false"
+            android:label="Hijri month">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/month_widget" />
+        </receiver>
+
+        <receiver
+            android:name=".notify.MoonWidget"
+            android:exported="false"
+            android:label="Tonight's moon">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/moon_widget" />
         </receiver>
 
         <receiver
@@ -114,6 +163,10 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/ramadan_widget" />
         </receiver>
+
+        <receiver
+            android:name=".notify.WidgetTurn"
+            android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

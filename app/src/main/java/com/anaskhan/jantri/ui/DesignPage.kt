@@ -99,6 +99,7 @@ internal fun DesignPage(s: Settings, onChange: (Settings) -> Unit) {
             }
         }
     }
+    WidgetsPanel()
     Panel {
         Text("Movement", style = type.titleMedium)
         Text("If your phone is set to remove animations, everything stays still.", Modifier.even(), style = type.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
