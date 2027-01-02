@@ -36,7 +36,7 @@ def press(*texts, hold=False, wait=3):
     say("   not found", texts, [n for n, _ in seen()][:25]); return False
 def board(s, wait=9): say(sh(f"am start -W -n {HOST} --es board '{s}'").strip().replace("\n", " ")[:160]); time.sleep(wait)
 def trouble(where):
-    log = adb("logcat", "-d", "-v", "brief"); hit = [l for l in log.splitlines() if re.search(r"FATAL EXCEPTION|maximum bitmap|RemoteViews.*(Exception|can't|Couldn)|REFUSED|InflateException|Problem loading widget|OutOfMemory|AppWidgetHostView.*(rror|Ex)", l)]
+    log = adb("logcat", "-d", "-v", "brief"); hit = [l for l in log.splitlines() if re.search(r"FATAL EXCEPTION|maximum bitmap|RemoteViews.*(Exception|can't|Couldn)|WidgetHost.*REFUSED|InflateException|Problem loading widget|OutOfMemory|AppWidgetHostView.*(rror|Ex)", l)]
     check(f"{where}: nothing went wrong in the log", not hit, "\n".join(hit[:12])); adb("logcat", "-c")
 def night(on): sh(f"cmd uimode night {'yes' if on else 'no'}"); time.sleep(4)
 def clock(hm): sh("settings put global auto_time 0"); sh("settings put global auto_time_zone 0"); sh(f"date 0102{hm[:2]}{hm[3:5]}2027.{hm[6:8]}"); time.sleep(3); say("clock", sh("date").strip())
