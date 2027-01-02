@@ -373,4 +373,4 @@ internal fun PlainBell(on: Boolean, name: String, ink: Color, size: Dp, modifier
     modifier.clip(RoundedCornerShape(14.dp)).clickable(role = Role.Switch, onClickLabel = if (on) "Turn off the alert for $name" else "Turn on the alert for $name") { play.hit(Sfx.TOUCH, 0.7f); onClick() }
         .semantics { contentDescription = "Alert for $name, ${if (on) "on" else "off"}" },
     contentAlignment = align,
-) { Icon(if (on) Icons.Outlined.Notifications else Icons.Outlined.NotificationsOff, null, Modifier.padding(top = if (align == Alignment.TopCenter) 3.dp else 0.dp).size(size), tint = ink.copy(alpha = if (on) 0.95f else 0.45f)) } }
+) { Icon(if (on) Icons.Outlined.Notifications else Icons.Outlined.NotificationsOff, null, Modifier.padding(top = if (align == Alignment.TopCenter) 3.dp else 0.dp).size(size), tint = ink.copy(alpha = ink.alpha * if (on) 0.95f else 0.45f)) } }

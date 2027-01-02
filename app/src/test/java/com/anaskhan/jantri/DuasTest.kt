@@ -80,6 +80,21 @@ class DuasTest {
     }
 
     @Test
+    fun `the midday makruh ends with the sun, however late or early Dhuhr is prayed`() {
+        val goa = Settings(lat = 15.49, lng = 73.83)
+        listOf(-20, -5, 0, 5, 32, 60).forEach { shift ->
+            (0L..360L step 15).forEach { n ->
+                val day = LocalDate.of(2027, 1, 2).plusDays(n); val sun = PrayerComputer.compute(day, goa)
+                val s = goa.copy(adjDhuhr = shift); val t = PrayerComputer.compute(day, s); val noon = AvoidTimes.of(t, s)[1]
+                assertEquals(sun.dhuhr + shift, t.dhuhr)
+                assertEquals(sun.dhuhr, noon.to); assertEquals(sun.dhuhr - 10, noon.from)
+            }
+        }
+        val s = goa.copy(adjDhuhr = 32); val noon = AvoidTimes.of(PrayerComputer.compute(LocalDate.of(2027, 1, 2), s), s)[1]
+        assertTrue("${noon.to}", noon.to in 12 * 60 + 37..12 * 60 + 40)
+    }
+
+    @Test
     fun `a year runs from Muharram to Dhul Hijjah without a gap`() {
         val year = HijriCalendar.year(1448, Settings())
         assertEquals((1..12).toList(), year.map { it.month })

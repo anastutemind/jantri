@@ -13,10 +13,11 @@ object AvoidTimes {
     fun of(t: DayTimes, s: Settings): List<AvoidTime> {
         // Some methods hold maghrib back until after the sun has gone.
         val sunset = PrayerComputer.sunAt(t.date, 0.833, false, s)?.plus(s.adjMaghrib)?.coerceAtMost(t.maghrib) ?: t.maghrib
+        // The sun crosses the middle of the sky when it does, however late a mosque prays Dhuhr.
         val overhead = t.dhuhr - s.adjDhuhr
         return listOf(
             AvoidTime("Shuruq", "شُرُوق", "Sunrise", "Until the sun is fully up", t.sunrise, t.sunrise + s.sunMarginMin),
-            AvoidTime("Zawal", "زَوَال", "Midday", "While the sun is overhead, until Dhuhr", overhead - NOON, maxOf(t.dhuhr, overhead)),
+            AvoidTime("Zawal", "زَوَال", "Midday", "While the sun is overhead", overhead - NOON, overhead),
             AvoidTime("Ghurub", "غُرُوب", "Sunset", "From when the sun turns pale until it has set", sunset - s.sunMarginMin, sunset),
         )
     }
