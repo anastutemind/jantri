@@ -19,12 +19,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Notifications
@@ -135,29 +135,37 @@ private fun brief(moon: String) = listOf("Rabi al-Awwal" to "Rabi I", "Rabi al-T
 /** Opens the qibla compass; set once at the top of the app. */
 val LocalQibla = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
 
-/** The day by both calendars, as much of it as fits on the line. */
+/** The best place to break [name] in two: where the longer half is as short as it can be. Null for a name of one word. */
+internal fun halves(name: String, wide: (String) -> Int): Pair<String, String>? =
+    name.indices.filter { name[it] == ' ' || name[it] == '-' }.map { i -> name.substring(0, if (name[i] == '-') i + 1 else i) to name.substring(i + 1) }.minByOrNull { (a, b) -> maxOf(wide(a), wide(b)) }
+
+/**
+ * The place and the day by both calendars. Neither is ever cut: the date gives way first, to two short lines, and where
+ * the place still has no room beside it the date goes under the place.
+ */
 @Composable
-internal fun DayText(v: TodayView, style: TextStyle, modifier: Modifier) {
-    val scale = LocalDensity.current.fontScale.coerceAtLeast(1f); val st = style.copy(fontSize = style.fontSize * (scale.coerceAtMost(1.1f) / scale)); val measurer = rememberTextMeasurer()
-    val west = v.now.format(headDate); val moon = v.hijri.substringBeforeLast(' ')
-    BoxWithConstraints(modifier, contentAlignment = Alignment.CenterEnd) {
-        val room = constraints.maxWidth
-        fun fits(s: String, st: TextStyle) = measurer.measure(s, st).size.width <= room
-        val whole = listOf("$west, $moon", "${west.substringAfter(' ')}, $moon").firstOrNull { fits(it, st) }
-        // Too narrow for one line, the two calendars stand one above the other.
-        val low = st.copy(fontSize = st.fontSize * 0.88f, lineHeight = st.fontSize * 1.16f)
-        val cut = androidx.compose.ui.text.style.TextOverflow.Ellipsis; val soft = LocalSkin.current.soft
-        if (whole != null) Text(whole, style = st, color = soft, maxLines = 1, softWrap = false)
-        else androidx.compose.foundation.layout.Column(Modifier.semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.End) {
-            Text(if (fits(west, low)) west else west.substringAfter(' '), style = low, color = soft, maxLines = 1, softWrap = false); Text(if (fits(moon, low)) moon else brief(moon), style = low, color = soft, maxLines = 1, softWrap = false, overflow = cut)
+private fun PlaceAndDay(v: TodayView, modifier: Modifier) {
+    val scale = LocalDensity.current.fontScale.coerceAtLeast(1f); val soft = LocalSkin.current.soft; val measurer = rememberTextMeasurer()
+    val name = MaterialTheme.typography.bodyMedium.lifted(); val day = name.copy(fontSize = name.fontSize * (scale.coerceAtMost(1.1f) / scale)); val low = day.copy(fontSize = day.fontSize * 0.88f, lineHeight = day.fontSize * 1.16f)
+    val town = townLine(v.s); val west = v.now.format(headDate); val bare = west.substringAfter(' '); val moon = v.hijri.substringBeforeLast(' '); val few = brief(moon)
+    BoxWithConstraints(modifier, contentAlignment = Alignment.CenterStart) {
+        fun wide(s: String, st: TextStyle) = measurer.measure(s, st, softWrap = false, maxLines = 1).size.width
+        val room = constraints.maxWidth - with(LocalDensity.current) { 22.dp.roundToPx() }; val beside = room - wide(town, name) - with(LocalDensity.current) { 12.dp.roundToPx() }
+        val line = listOf("$west, $moon", "$bare, $moon").firstOrNull { wide(it, day) <= beside }
+        val pair = listOf(west to moon, west to few, bare to few).firstOrNull { (a, b) -> maxOf(wide(a, low), wide(b, low)) <= beside }
+        @Composable fun word(s: String, st: TextStyle, m: Modifier = Modifier) = Text(s, m, style = st, color = soft, maxLines = 1, softWrap = false)
+        if (line != null || pair != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            PlaceLine(v.s, v.onChange, plain = true); Spacer(Modifier.weight(1f))
+            if (line != null) word(line, day) else Column(Modifier.semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.End) { word(pair!!.first, low); word(pair.second, low) }
+        } else PlaceLine(v.s, v.onChange, plain = true, broken = room < 0.6f * wide(town, name)) {
+            Fit { word(listOf("$west, $moon", "$west, $few", "$bare, $few").firstOrNull { wide(it, low) <= room } ?: "$bare, $few", low) }
         }
     }
 }
 /** The first line of Today, the same in every design: the place, the day by both calendars, and the switch. */
 @Composable
 internal fun DayLine(v: TodayView, modifier: Modifier = Modifier) = TopLine(modifier) {
-    CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides LocalSkin.current.ink) { BoxWithConstraints { Box(Modifier.widthIn(max = maxWidth * if (maxWidth < 240.dp) 0.37f else 0.44f)) { PlaceLine(v.s, v.onChange, plain = true) } } }
-    DayText(v, MaterialTheme.typography.bodyMedium.lifted(), Modifier.weight(1f).padding(start = 10.dp, end = 4.dp))
+    PlaceAndDay(v, Modifier.weight(1f).padding(end = 4.dp))
     LocalQibla.current?.let { open ->
         androidx.compose.material3.IconButton(onClick = open, modifier = Modifier.size(44.dp, 48.dp)) {
             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.Explore, "Qibla", Modifier.size(24.dp), tint = LocalSkin.current.ink)

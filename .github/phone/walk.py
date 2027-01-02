@@ -375,8 +375,12 @@ def light(design):
     spots = {}
     for n, page in enumerate(("today", "ramadan", "moon", "duas", "settings")):
         tab(n, 3)
-        top()
-        spots[page] = next((b for w, b in words() if w.startswith("Switch to light theme")), None)
+        # On a slow phone a pull can fall short and leave the head of the page out of view.
+        for _ in range(3):
+            top()
+            spots[page] = next((b for w, b in words() if w.startswith("Switch to light theme")), None)
+            if spots[page]:
+                break
     print("   the switch stands at", spots, flush=True)
     middles = [((b[0] + b[2]) // 2, (b[1] + b[3]) // 2) for b in spots.values() if b]
     if len(middles) < 5 or max(max(m) - min(m) for m in zip(*middles)) > 6:
@@ -469,8 +473,37 @@ def qibla(design):
     time.sleep(2)
     shot(f"{design}-place-dark")
     small(f"{design}-place-dark")
+    # A town and two months whose names were once cut short.
+    town("New Delhi")
+    tab(0, 4)
+    top()
+    want("the town on Today", "New Delhi")
+    shot(f"{design}-today-delhi")
+    small(f"{design}-today-delhi")
+    tab(2, 6)
+    top()
+    press("Dates", 4)
+    swipe(0.5, 0.8, 0.5, 0.3, 700, 2)
+    want("the longest month", "Jumada al-Awwal")
+    shot(f"{design}-moon-dates")
+    small(f"{design}-moon-dates")
+    top()
+    tab(4, 3)
+    settings_page("Place")
+    town("Panaji")
     press("Back")
     alive(f"{design} place")
+
+
+def town(name):
+    """Picks a town from the place page, which is open."""
+    press("Find your town", 3)
+    press("Search a town")
+    shell(f"input text '{name.replace(' ', '%s')}'")
+    time.sleep(3)
+    x0, y0, x1, y1 = [b for n, b in words() if n.startswith(name)][-1]
+    shell(f"input tap {(x0 + x1) // 2} {(y0 + y1) // 2}")
+    time.sleep(4)
 
 
 def play(design):

@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -30,8 +31,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.anaskhan.jantri.core.Cities
 import com.anaskhan.jantri.core.City
@@ -97,16 +101,25 @@ fun PlaceQuestion(s: Settings, onChange: (Settings) -> Unit) {
     }
 }
 
-/** The place every time on the page belongs to, one tap from being changed. */
+/** The town as Today names it, with a word about setting it while it is only a guess. */
+internal fun townLine(s: Settings) = s.placeName.substringBefore(",") + if (s.placeIsGuess) ", set yours" else ""
+
+/** The place every time on the page belongs to, one tap from being changed. A [plain] one is the town alone; [broken] sets it on two lines, and [under] stands below it. */
 @Composable
-fun PlaceLine(s: Settings, onChange: (Settings) -> Unit, plain: Boolean = false) {
-    var open by rememberSaveable { mutableStateOf(false) }
+fun PlaceLine(s: Settings, onChange: (Settings) -> Unit, plain: Boolean = false, broken: Boolean = false, under: (@Composable () -> Unit)? = null) {
+    var open by rememberSaveable { mutableStateOf(false) }; val ink = LocalSkin.current.ink; val style = MaterialTheme.typography.bodyMedium.let { if (plain) it.lifted() else it }
     Row(
         Modifier.clickable(onClickLabel = "Change place") { open = true }.heightIn(min = 40.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Icon(Icons.Outlined.Place, null, Modifier.size(18.dp))
-        Text(if (s.placeIsGuess) "${s.placeName.substringBefore(",")}, set yours" else if (plain) s.placeName.substringBefore(",") else s.placeName, style = MaterialTheme.typography.bodyMedium, textDecoration = if (plain) null else TextDecoration.Underline, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(Icons.Outlined.Place, null, Modifier.size(18.dp), tint = if (plain) ink else LocalContentColor.current)
+        if (!plain) Whole { Text(if (s.placeIsGuess) townLine(s) else s.placeName, style = style, textDecoration = TextDecoration.Underline) }
+        else Column {
+            val town = townLine(s); val measurer = rememberTextMeasurer(); val two = if (broken) halves(town) { measurer.measure(it, style).size.width } else null
+            // Read out as one name, however it is set.
+            Fit(Modifier.clearAndSetSemantics { text = AnnotatedString(town) }) { Text(if (two == null) town else "${two.first}\n${two.second}", style = if (two == null) style else style.copy(lineHeight = style.fontSize * 1.12f), color = ink, softWrap = false) }
+            under?.invoke()
+        }
     }
     if (open) PlacePicker(s, { open = false }) { onChange(it); open = false }
 }

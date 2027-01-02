@@ -126,7 +126,7 @@ internal fun GlassChip(text: String, on: Boolean, modifier: Modifier = Modifier,
         modifier.clip(shape).background(if (on) skin.on else skin.glass).border(1.dp, if (on) Color.Transparent else skin.rim, shape)
             .clickable(role = Role.Tab, onClick = onClick).semantics { this[androidx.compose.ui.semantics.SemanticsProperties.Selected] = on }.padding(horizontal = if (tight) 6.dp else 17.dp, vertical = 11.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(text, style = MaterialTheme.typography.titleSmall, color = if (on) skin.onInk else skin.ink, maxLines = 1) }
+    ) { Fit { Text(text, style = MaterialTheme.typography.titleSmall, color = if (on) skin.onInk else skin.ink, maxLines = 1, softWrap = false) } }
 }
 
 /** The colour of a makruh time, always with diagonal strokes, so it can be told apart without seeing the colour. */

@@ -73,7 +73,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -158,7 +158,9 @@ fun MoonScreen(
         ?: list.firstOrNull { it.month in setOf(9, 10, 12) && !it.headline.date.isBefore(today) } ?: running
 
     var part by rememberSaveable { mutableIntStateOf(first) }
-    Column(Modifier.fillMaxWidth()) {
+    // Zameen's evening ends in the colour of the page, so the page goes on in it: the second horizon at the foot of the screen would meet it in a hard line.
+    val plain = LocalSkin.current.let { if (it.design == Design.ZAMEEN) it.base else Color.Transparent }
+    Column(Modifier.fillMaxWidth().drawBehind { drawRect(plain, Offset(-size.width, 0f), Size(size.width * 3, size.height + 2000.dp.toPx())) }) {
         val evenings = month.evenings
         var picked by remember(month.year, month.month) {
             mutableIntStateOf(evenings.indexOf(month.calculated.minusDays(1)).coerceAtLeast(0))
@@ -226,18 +228,22 @@ private fun MoonHero(
     val skin = LocalSkin.current; val type = MaterialTheme.typography; val earth = skin.design == Design.ZAMEEN; val image = remember(disc) { disc?.asImageBitmap() }
     val clear = e != null && e.sunset != null && !e.moonSetsFirst && !e.conjunctionAfterSunset && e.moonAltitude > 0
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.bleed().fillMaxWidth()) {
-        val u = (maxWidth / 412f).coerceAtMost(1.35.dp); val page = page(); val lines = 56.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
-        // The evening, its times and the three views fill the page to the tabs; what is under them begins below.
-        val foot = maxOf(u * 512 + top * 0.6f, page.height - page.bar - lines - 40.dp)
+        val u = (maxWidth / 412f).coerceAtMost(1.35.dp); val page = page(); val big = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f); val lines = 56.dp * big; val hang = 0.60f + ((big - 1.1f) * 0.2f).coerceIn(0f, 0.045f)
+        // The evening, its times and the three views fill the page to the tabs; what is under them begins below. Large letters need more height, so that the moon hangs clear of them.
+        val foot = maxOf(u * 512 + top * 0.6f + 380.dp * (big - 1.1f).coerceIn(0f, 1f), page.height - page.bar - lines - 40.dp)
         Box(Modifier.fillMaxWidth().height(foot)) {
             // The picture ends in the colour of the page, which goes on under it.
             when (skin.design) {
-                Design.TASBIH -> { Backdrop(); Amulet(if (clear) image else null, 0.60f, Modifier.fillMaxSize()) }
+                Design.TASBIH -> {
+                    // The evening's cloth thins out into the page's own at its foot, so no edge shows between the two.
+                    Box(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawWithContent { drawContent(); drawRect(Brush.verticalGradient(0.72f to Color.Black, 1f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn) }) { Backdrop() }
+                    Amulet(if (clear) image else null, hang, Modifier.fillMaxSize())
+                }
                 Design.ZAMEEN -> {
                     Picture(if (skin.dark) R.drawable.zameen_dusk else R.drawable.zameen_dusk_light, Modifier.fillMaxSize(), ContentScale.Crop, lift(0.26f))
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to skin.veil(0.18f), 0.4f to Color.Transparent, 0.9f to Color.Transparent, 1f to skin.base)))
                 }
-                else -> Niche(if (clear) image else null, 0.60f, Modifier.fillMaxSize())
+                else -> Niche(if (clear) image else null, hang, Modifier.fillMaxSize())
             }
             if (clear && image != null) {
                 // Five to fifteen degrees is where a new crescent stands; the picture keeps to that part of the sky.
@@ -245,7 +251,7 @@ private fun MoonHero(
                 val x = if (earth) u * 214 else u * (if (skin.design == Design.SAAYA) 292 else 266); val size = 88.dp
                 if (earth) { Image(image, "The moon as it will look", Modifier.offset(x = x - size / 2, y = y - size / 2).size(size)) }
                 if (earth) Text(fists(e.moonAltitude), Modifier.offset(x = x + 54.dp, y = y - 26.dp).width((412 * u.value - x.value - 54 - 12).coerceIn(80f, 118f).dp), style = type.labelMedium.lifted(), color = skin.ink)
-                else Text(fists(e.moonAltitude), Modifier.offset(y = foot * 0.60f + (if (skin.design == Design.SAAYA) 126.dp else 94.dp)).fillMaxWidth(), style = type.labelMedium.lifted(), color = skin.ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                else Text(fists(e.moonAltitude), Modifier.offset(y = foot * hang + (if (skin.design == Design.SAAYA) 126.dp else 94.dp)).fillMaxWidth().padding(horizontal = 24.dp), style = type.labelMedium.lifted(), color = skin.ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
             Column(Modifier.fillMaxWidth().padding(top = top, start = 22.dp, end = 16.dp)) {
                 TopLine {
@@ -255,10 +261,10 @@ private fun MoonHero(
                 }
                 if (e != null) {
                     val day = e.date.format(pattern("EEEE"))
-                    Text(
+                    Fit(Modifier.padding(top = 8.dp)) { Text(
                         if (clear && e.bestTime != null && e.zone.withAid) "Look ${broad(e.moonAzimuth)} on\n$day, ${clock(e.bestTime, s)}" else "No moon to see\non $day",
-                        Modifier.padding(top = 8.dp), style = type.displaySmall.lifted(), color = skin.ink,
-                    )
+                        style = type.displaySmall.lifted(), color = skin.ink, softWrap = false,
+                    ) }
                     Note(
                         when (e.zone) {
                             Crescent.Zone.A -> "You should see it by eye if the sky is clear"; Crescent.Zone.B -> "You may see it by eye if the sky is very clear"
@@ -279,10 +285,10 @@ private fun MoonHero(
                         Modifier.weight(1f).clip(shape).background(if (on) skin.on else skin.sheet.copy(alpha = 0.92f)).border(1.dp, if (on) Color.Transparent else skin.rim, shape)
                             .clickable(role = Role.Tab) { onPick(i) }.semantics { selected = on }.padding(horizontal = 11.dp, vertical = 10.dp),
                     ) {
-                        Text(d.format(shortDay), style = type.titleSmall, color = if (on) skin.onInk else skin.ink, maxLines = 1)
+                        Fit { Text(d.format(shortDay), style = type.titleSmall, color = if (on) skin.onInk else skin.ink, maxLines = 1, softWrap = false) }
                         Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(11.dp).background(if (on && z != null) skin.sheet else Color.Transparent, CircleShape).padding(1.5.dp).background(z?.let { bandColor(it) } ?: Color.Transparent, CircleShape))
-                            Text(if (z == null) " " else if (z == Crescent.Zone.B) "If very clear" else bandName(z), Modifier.padding(start = 5.dp), style = type.labelSmall, color = if (on) skin.onInk else skin.soft, maxLines = 1)
+                            Fit(Modifier.padding(start = 5.dp)) { Text(if (z == null) " " else if (z == Crescent.Zone.B) "If very clear" else bandName(z), style = type.labelSmall, color = if (on) skin.onInk else skin.soft, maxLines = 1, softWrap = false) }
                         }
                     }
                 }
@@ -319,7 +325,7 @@ private fun MonthHero(m: IslamicMonth, today: LocalDate, disc: Bitmap?) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("${day.hijriDay} ${m.name} ${m.year} AH, month ${m.month} of 12", style = MaterialTheme.typography.bodyMedium, color = LocalScene.current.soft)
-                Text(day.title, style = MaterialTheme.typography.displaySmall, color = LocalScene.current.ink)
+                Whole(Modifier.padding(end = 12.dp)) { Text(day.title, style = MaterialTheme.typography.displaySmall, color = LocalScene.current.ink) }
                 Spacer(Modifier.height(4.dp))
                 Text(
                     when {
@@ -394,7 +400,7 @@ private fun YearCard(
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Islamic year $year AH", style = MaterialTheme.typography.titleLarge)
+                Text("Islamic year $year AH", Modifier.even(), style = MaterialTheme.typography.titleLarge)
                 val ready = months.takeIf { it.size == 12 && it.first().year == year }
                 Text(
                     if (ready == null) " " else "${ready.first().start.format(tinyDay)} to ${ready.last().let { it.start.plusDays(it.days - 1L) }.format(tinyDay)}",
@@ -406,8 +412,15 @@ private fun YearCard(
             IconButton(enabled = year > running.year - 1, onClick = { onYear(year - 1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Year ${year - 1}") }
             IconButton(enabled = year < running.year + 5, onClick = { onYear(year + 1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Year ${year + 1}") }
         }
-        // Twelve blank places hold the height while a year is worked out.
-        (0 until 12).chunked(3).forEach { row ->
+        // Twelve blank places hold the height while a year is worked out. The longest name decides the size of all twelve, and
+        // letters too large for three in a row stand two in a row.
+        val named = MaterialTheme.typography.labelLarge.copy(fontSize = 13.5.sp, letterSpacing = 0.sp); val measurer = rememberTextMeasurer()
+        androidx.compose.foundation.layout.BoxWithConstraints {
+            val longest = HijriCalendar.names.maxOf { measurer.measure(it, named, softWrap = false).size.width }
+            val wide = constraints.maxWidth; val sides = with(androidx.compose.ui.platform.LocalDensity.current) { 18.dp.toPx() }
+            fun share(n: Int) = (wide / n - sides) / longest
+            val across = if (share(3) > 0.86f) 3 else 2; val face = named.copy(fontSize = named.fontSize * share(across).coerceAtMost(1f))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { (0 until 12).chunked(across).forEach { row ->
             Row(Modifier.drawBehind { drawLine(rule, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx()) }.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 row.forEach { i ->
                     val m = months.getOrNull(i)
@@ -420,21 +433,18 @@ private fun YearCard(
                             .border(2.dp, if (now) JantriGold else Color.Transparent, RoundedCornerShape(6.dp))
                             .clickable(enabled = m != null, role = Role.Button) { m?.let(onPick) }
                             .semantics { this.selected = on }
-                            .padding(horizontal = 8.dp, vertical = 7.dp),
+                            .padding(horizontal = 7.dp, vertical = 7.dp),
                     ) {
                         Row {
                             Text("${i + 1}", style = MaterialTheme.typography.bodySmall, color = text.copy(alpha = 0.7f), modifier = Modifier.weight(1f))
                             if (now) Text("Now", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = if (on) scheme.onPrimary else scheme.primary)
                         }
-                        Text(
-                            HijriCalendar.names[i], maxLines = 1, overflow = TextOverflow.Ellipsis, color = text,
-                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.5.sp, letterSpacing = 0.sp),
-                        )
+                        Text(HijriCalendar.names[i], maxLines = 1, softWrap = false, color = text, style = face)
                         Text(m?.start?.format(tinyDay) ?: " ", style = MaterialTheme.typography.bodySmall, maxLines = 1, color = text.copy(alpha = 0.75f))
                     }
                 }
             }
-        }
+        } } }
         Text(
             "Muharram is the 1st month and Dhul Hijjah the 12th. Dates are each month's first day. Tap one for its moon.",
             style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
@@ -559,7 +569,7 @@ private fun EveningTab(
         }
         Column(Modifier.padding(10.dp)) {
             Text("Evening ${index + 1}", style = MaterialTheme.typography.labelSmall, color = LocalScene.current.soft)
-            Text(date.format(shortDay), style = MaterialTheme.typography.titleMedium, color = LocalScene.current.ink, maxLines = 1)
+            Fit { Text(date.format(shortDay), style = MaterialTheme.typography.titleMedium, color = LocalScene.current.ink, maxLines = 1, softWrap = false) }
             if (local != null) Text(
                 bandName(local.zone), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
                 color = bandInk(local.zone), minLines = 2,
@@ -709,7 +719,7 @@ private fun MonthsCard(s: Settings, list: List<IslamicMonth>, selected: IslamicM
                     .padding(horizontal = 6.dp, vertical = 12.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("${m.month}. ${m.name}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Whole(Modifier.weight(1f).padding(end = 10.dp)) { Text("${m.month}. ${m.name}", style = MaterialTheme.typography.titleMedium) }
                     Text(m.start.format(midDay), style = MaterialTheme.typography.titleMedium, color = if (s.fadePast && m.start.plusDays(m.days.toLong()) <= today) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary)
                 }
                 Text(

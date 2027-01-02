@@ -273,7 +273,7 @@ private fun TownName(name: String) = BoxWithConstraints(Modifier.fillMaxWidth(),
     val measurer = rememberTextMeasurer(); val room = constraints.maxWidth; val base = MaterialTheme.typography.displaySmall.lifted(); val heavy = LocalSkin.current.heavy
     fun of(size: Int) = base.copy(fontSize = size.sp, lineHeight = (size * 1.12f).sp, fontWeight = heavy, letterSpacing = (-size * 0.02f).sp)
     val size = remember(name, room, base) { (44 downTo 28 step 2).firstOrNull { measurer.measure(name, of(it), maxLines = 1, softWrap = false).size.width <= room } ?: 28 }
-    Text(name, Modifier.even().semantics { heading() }, style = of(size), color = LocalSkin.current.ink, textAlign = TextAlign.Center)
+    Whole { Text(name, Modifier.even().semantics { heading() }, style = of(size), color = LocalSkin.current.ink, textAlign = TextAlign.Center) }
 }
 
 /** One long rounded bar to press. */

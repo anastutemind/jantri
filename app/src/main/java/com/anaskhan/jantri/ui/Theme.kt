@@ -1,6 +1,7 @@
 package com.anaskhan.jantri.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -190,5 +191,8 @@ internal fun lettersOf(d: Design) = when (d) { Design.ZAMEEN -> EarthType; Desig
 fun JantriTheme(dark: Boolean = isSystemInDarkTheme(), design: Design = Design.ZAMEEN, content: @Composable () -> Unit) {
     val skin = skinOf(design, dark); val scheme = remember(skin) { skin.scheme() }; val scene = remember(skin) { skin.scene() }
     val type = lettersOf(design)
-    CompositionLocalProvider(LocalScene provides scene, LocalSkin provides skin) { MaterialTheme(colorScheme = scheme, typography = type, content = content) }
+    CompositionLocalProvider(LocalScene provides scene, LocalSkin provides skin) { MaterialTheme(colorScheme = scheme, typography = type) {
+        // Pop-ups and whole pages alike: words that name no colour of their own take the design's, never plain black.
+        CompositionLocalProvider(LocalContentColor provides scheme.onSurface, content = content)
+    } }
 }

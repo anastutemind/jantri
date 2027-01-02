@@ -2,6 +2,7 @@ package com.anaskhan.jantri.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -92,10 +93,10 @@ fun HomeScreen(
                 Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = onOpenSettings, modifier = Modifier.weight(1f)) { Text("Adjust times", maxLines = 1) }
-                FilledTonalButton(onClick = LocalPrint.current, modifier = Modifier.weight(1f)) { Text("Print jantri", maxLines = 1) }
+                FilledTonalButton(onClick = onOpenSettings, modifier = Modifier.weight(1f)) { Fit { Text("Adjust times", maxLines = 1, softWrap = false) } }
+                FilledTonalButton(onClick = LocalPrint.current, modifier = Modifier.weight(1f)) { Fit { Text("Print jantri", maxLines = 1, softWrap = false) } }
             }
-            FilledTonalButton(onClick = onOpenSky, modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) { Text("The sun and moon now", maxLines = 1) }
+            FilledTonalButton(onClick = onOpenSky, modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) { Fit { Text("The sun and moon now", maxLines = 1, softWrap = false) } }
         }
         Choice(listOf("Makruh times", "Day and night"), part, Modifier.fillMaxWidth().padding(vertical = 6.dp)) { part = it }
         if (part == 0) AvoidCard(settings, times, now.hour * 60 + now.minute) else LightCard(settings, times, now.hour * 60 + now.minute)
@@ -195,10 +196,10 @@ private fun NextDays(s: Settings, today: LocalDate, onOpenMoon: () -> Unit) {
             val away = ChronoUnit.DAYS.between(today, k.date)
             Row(Modifier.fillMaxWidth().clickable(onClick = onOpenMoon).padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                 val wait = if (k.night) away - 1 else away; val soft = MaterialTheme.colorScheme.onSurfaceVariant
-                if (wait <= 1) Text(if (wait <= 0) "Today" else "Tomorrow", Modifier.width(108.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                if (wait <= 1) Box(Modifier.width(108.dp)) { Fit { Text(if (wait <= 0) "Today" else "Tomorrow", softWrap = false, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary) } }
                 else {
-                    Text("$wait", Modifier.width(66.dp), style = figures(34f).copy(shadow = null, textAlign = androidx.compose.ui.text.style.TextAlign.End), color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
-                    Text("days\nto go", Modifier.width(42.dp).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall, color = soft)
+                    Box(Modifier.width(66.dp), contentAlignment = Alignment.CenterEnd) { Fit { Text("$wait", style = figures(34f).copy(shadow = null), color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false) } }
+                    Whole(Modifier.width(42.dp).padding(start = 8.dp)) { Text("days\nto go", style = MaterialTheme.typography.bodySmall, color = soft) }
                 }
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Text(if (k.hijriDay == 1 && k.title == "First fast") "Ramadan begins" else k.title, style = MaterialTheme.typography.titleMedium)

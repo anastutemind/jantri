@@ -427,6 +427,14 @@ fun DrawScope.today(d: WidgetDay) {
         drawImage(picture, dstSize = IntSize(right.roundToInt(), foot.roundToInt()), filterQuality = FilterQuality.Medium, blendMode = if (dark) androidx.compose.ui.graphics.BlendMode.Screen else androidx.compose.ui.graphics.BlendMode.SrcOver)
         val p = eye.spot(s.lat, s.lng).let { Offset((it[0] / k).toFloat(), (it[1] / k).toFloat()) }
         if (!dark) drawCircle(skin.ink.copy(alpha = 0.85f), (spot * 1.35f).d, p); drawCircle((if (dark) Color.White else skin.ink).copy(alpha = 0.28f), (spot * 2.1f).d, p); drawCircle(Color.White, spot.d, p)
-        if (name) s.placeName.substringBefore(',').let { n -> val w = wide(n, 12.5f, true); val px = p.x / 1f.d; val right2 = px + 13 + w < size.width / 1f.d - 12; say(n, if (right2) px + 13 else px - 13, p.y / 1f.d + 4.5f, 12.5f, Color.White, true, if (right2) At.LEFT else At.RIGHT, on = GROUND) }
+        if (name) s.placeName.substringBefore(',').let { n -> 
+            val w = wide(n, 12.5f, true); val px = p.x / 1f.d; val py = p.y / 1f.d; val end = size.width / 1f.d - 12
+            when {
+                px + 13 + w < end -> say(n, px + 13, py + 4.5f, 12.5f, Color.White, true, on = GROUND)
+                px - 13 - w > 12 -> say(n, px - 13, py + 4.5f, 12.5f, Color.White, true, At.RIGHT, on = GROUND)
+                // No room on either side: over the town.
+                else -> say(n, px.coerceIn(12 + w / 2, maxOf(12 + w / 2, end - w / 2)), py - 13, 12.5f, Color.White, true, At.MIDDLE, max = end - 12, on = GROUND)
+            }
+        }
     }
 }

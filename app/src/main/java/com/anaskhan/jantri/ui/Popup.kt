@@ -76,6 +76,7 @@ internal fun Modifier.even(): Modifier = layout { words, limits ->
     var wide = limits.maxWidth
     if (limits.hasBoundedWidth && words.maxIntrinsicWidth(Constraints.Infinity) > wide) {
         val tall = words.minIntrinsicHeight(wide); var low = if (tall > 4 * 24.dp.roundToPx()) (wide * 0.86f).toInt() else wide / 2
+        low = low.coerceAtLeast(minOf(wide, words.minIntrinsicWidth(Constraints.Infinity) - 1)) // never narrower than its longest word
         while (wide - low > 2) { val mid = (low + wide) / 2; if (words.minIntrinsicHeight(mid) > tall) low = mid else wide = mid }
     }
     val p = words.measure(if (wide == limits.maxWidth) limits else limits.copy(minWidth = 0, maxWidth = wide)); layout(p.width.coerceIn(limits.minWidth, limits.maxWidth), p.height) { p.place(0, 0) }
