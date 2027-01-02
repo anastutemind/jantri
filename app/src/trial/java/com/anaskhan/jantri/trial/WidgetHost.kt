@@ -19,7 +19,10 @@ class WidgetHost : Activity() {
     override fun onStop() { super.onStop(); host.stopListening() }
 
     /** What the widgets say to someone who can't see them, written to the log: a running counter keeps the usual tool from reading the screen. */
-    private val tell = object : Runnable { override fun run() { fun all(v: android.view.View): List<String> = listOfNotNull(v.contentDescription?.toString()) + if (v is android.view.ViewGroup) (0 until v.childCount).flatMap { all(v.getChildAt(it)) } else emptyList(); Log.i("WidgetHost", "WORDS " + all(window.decorView).joinToString(" | ")); window.decorView.postDelayed(this, 4000) } }
+    private fun words(v: android.view.View): List<String> = listOfNotNull(v.contentDescription?.toString()) + (if (v is android.view.ViewGroup) (0 until v.childCount).flatMap { words(v.getChildAt(it)) } else emptyList())
+    private val tell = object : Runnable {
+        override fun run() { Log.i("WidgetHost", "WORDS " + words(window.decorView).joinToString(" | ")); window.decorView.postDelayed(this, 4000) }
+    }
     override fun onResume() { super.onResume(); window.decorView.removeCallbacks(tell); window.decorView.postDelayed(tell, 2000) }
     override fun onPause() { super.onPause(); window.decorView.removeCallbacks(tell) }
 
