@@ -246,8 +246,24 @@ fun DrawScope.today(d: WidgetDay) {
         }
     }
 
+    /** A card on a narrow home screen can be more than twice as high as it is wide. Then the counter is large, and the makruh times have a line each. */
+    private fun long(H: Float) = H >= 680
+    /** How much more the counter and the makruh times take then. */
+    private val deep = 58f; private val lines = 46f
+
+    /** The makruh times under each other, the first line standing on [y]. It is 84 high. */
+    private fun DrawScope.heldLong(d: WidgetDay, x: Float, X: Float, y: Float) {
+        drawRoundRect(skin.red, Offset(x.d, (y - 10f).d), Size(11f.d, 11f.d), CornerRadius(2.8f.d)); say("Makruh ${d.dayName}".trim(), x + 18, y, 14.5f, skin.red, true)
+        listOf("After sunrise", "Midday", "Before sunset").forEachIndexed { i, name ->
+            val z = d.makruh[i]; val on = z.holds(d.minute); val line = y + 25 + 24 * i; say(if (on) "$name, now" else name, x, line, 14.5f, if (on) skin.red else skin.soft, on); say(Moments.span(z, s), X, line, 14.5f, if (on) skin.red else skin.ink, true, At.RIGHT)
+        }
+    }
+
     /** The counter beside the name of what it runs to. */
-    private fun DrawScope.counter(d: WidgetDay, x: Float, X: Float, y: Float) { say(d.next.label, x, y - 4, 13.5f, skin.accent, true, max = X - x - 128); count(d.next.at, X, y, 32f, At.RIGHT) }
+    private fun DrawScope.counter(d: WidgetDay, x: Float, X: Float, y: Float, long: Boolean = false) {
+        if (long) { say(d.next.label, x, y - 2, 16f, skin.accent, true, max = X - x - 90); say(d.full(d.of(d.mark).minute), X, y - 2, 16f, skin.accent, true, At.RIGHT); count(d.next.at, x - 3, y + 51, 62f) }
+        else { say(d.next.label, x, y - 4, 13.5f, skin.accent, true, max = X - x - 128); count(d.next.at, X, y, 32f, At.RIGHT) }
+    }
 
     /** Tasbih: the day on one string, read down. What has passed stands over the line that marks now. */
     private fun DrawScope.string(d: WidgetDay, W: Float, H: Float) {
@@ -262,10 +278,10 @@ fun DrawScope.today(d: WidgetDay) {
         }
         val start = if (gone.isEmpty()) 110f else 111f; val toNow = if (gone.isEmpty()) 0f else 22f; val foot = H - (if (rows.last().large) 37 else 31); val need = start + toNow + rows.sumOf { it.gap.toDouble() }.toFloat(); val low = start + toNow + rows.sumOf { it.least.toDouble() }.toFloat()
         // With room over, the lines move apart evenly; without it, they close up evenly.
-        val less = if (need > foot) ((foot - low) / (need - low)).coerceIn(0f, 1f) else 1f; val free = (rows.size - 1 - coming.indices.count { it == 0 }).coerceAtLeast(1); val more = ((foot - need) / free).coerceIn(0f, 15f)
+        val less = if (need > foot) ((foot - low) / (need - low)).coerceIn(0f, 1f) else 1f; val free = (rows.size - 1 - coming.indices.count { it == 0 }).coerceAtLeast(1); val more = ((foot - need) / (free + 0.6f)).coerceIn(0f, 34f); val g = 1 + (more - 9).coerceAtLeast(0f) * 0.008f
         var y = start; var now = if (gone.isEmpty()) start else 0f; rows.forEachIndexed { i, b -> if (i == gone.size) { if (gone.isNotEmpty()) y += toNow + more * 0.3f; now = y }; y += b.least + (b.gap - b.least) * less + (if (i == 0 || i == gone.size) 0f else more); b.y = y }
         val tight = ((H - 31 - start) / 354f).coerceAtMost(1f)
-        fun r(b: Bit) = if (b.large) 21.5f else if (b.past) 9.2f else 13f.coerceAtMost((rows.zipWithNext { p, q -> if (!q.past && !q.large && !p.large) q.y - p.y else 99f }.min() * 0.44f).coerceAtLeast(10f)) * tight
+        fun r(b: Bit) = g * if (b.large) 21.5f else if (b.past) 9.2f else 13f.coerceAtMost((rows.zipWithNext { p, q -> if (!q.past && !q.large && !p.large) q.y - p.y else 99f }.min() * 0.44f).coerceAtLeast(10f)) * tight
         rows.forEach { b -> if (b.z != null) decode(res, R.drawable.shade_clay)?.let { shadow(it, Offset(cx.d, b.y.d), 56f.d, dusk * 0.8f) } else decode(res, R.drawable.shade_stone)?.let { shadow(it, Offset(cx.d, b.y.d), (r(b) * 9.565f).d, dusk * if (b.past) 0.75f else 0.92f) } }
         // One small bead for every ten minutes still to go, five at most, over whatever comes next.
         val next = rows[gone.size]; val left = ((java.time.Duration.between(d.at.atZone(s.zone), d.next.at).seconds + 599) / 600).toInt().coerceIn(0, 5); val seat = next.y - if (next.z != null) 8f else r(next) * 1.34f; val seeds = (0 until left).map { seat - 9.5f * (it + 0.5f) }.filter { it - 5 > now + 7 }
@@ -283,7 +299,7 @@ fun DrawScope.today(d: WidgetDay) {
                 val live = b.z.holds(d.minute); val name = if (live) "Makruh now" else "Makruh"; val span = Moments.span(b.z, s); say(name, x, b.y + 4.2f, 12f, skin.red, true); say(span, X, b.y + 4.2f, 12f, skin.red, true, At.RIGHT)
                 drawLine(skin.red.copy(alpha = 0.7f), Offset((x + wide(name, 12f, true) + 6).d, b.y.d), Offset((X - wide(span, 12f, true) - 6).d, b.y.d), 0.9f.d, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.6f.d, 2.6f.d)))
             } else b.m?.let { m ->
-                val size = if (b.large) 21f else if (b.past) 13.2f else 15.5f; val ink = if (b.large) skin.accent else if (b.past) gone(skin) else skin.ink
+                val size = g * if (b.large) 21f else if (b.past) 13.2f else 15.5f; val ink = if (b.large) skin.accent else if (b.past) gone(skin) else skin.ink
                 say(m.mark.label, x, b.y + size * 0.35f, size, ink, b.large); say(d.time(m.minute), X, b.y + size * 0.35f, size * 1.05f, ink, true, At.RIGHT)
             }
         }
@@ -291,8 +307,8 @@ fun DrawScope.today(d: WidgetDay) {
 
     /** Zameen: the Earth at this minute, and the times on a sheet before it. */
     private fun DrawScope.globe(d: WidgetDay, W: Float, H: Float) {
-        sky(from = 130f); val top = H - 188; val r = W * 0.675f; val arch = 158f + (H - 500).coerceIn(-30f, 60f) * 0.3f; earth(d, W / 2 + 10, arch + r, r, 9f, 4.2f, you = ((top + 128) / 2 + 42 - arch - r) / r, name = true, high = H)
-        head(d, EDGE, W - EDGE); counter(d, EDGE, W - EDGE, 122f)
+        sky(from = 130f); val top = H - 188; val r = W * 0.675f; val long = long(H); val arch = 158f + (H - 500).coerceIn(-30f, 60f) * 0.3f + if (long) deep - 8 else 0f; earth(d, W / 2 + 10, arch + r, r, 9f, 4.2f, you = ((top + 128) / 2 + 42 - arch - r) / r, name = true, high = H)
+        head(d, EDGE, W - EDGE); counter(d, EDGE, W - EDGE, 122f, long)
         drawRoundRect(if (dark) Color(0xE6090E1A) else Color(0xF0FBFCFE), Offset(10f.d, top.d), Size((W - 20).d, (H - top - 10).d), CornerRadius(18f.d))
         fun cell(m: Moment, c: Float, y: Float, w: Float) {
             val on = m.mark == d.mark; val past = d.past(m); if (on) drawRoundRect(skin.key, Offset((c - w / 2 + 2).d, (y - 18).d), Size((w - 4).d, 44f.d), CornerRadius(12f.d))
@@ -306,7 +322,7 @@ fun DrawScope.today(d: WidgetDay) {
     private fun DrawScope.flight(d: WidgetDay, W: Float, H: Float) {
         ground(); val st = stairs(d.at, d.next.label, s); val im = decode(res, (if (dark) darkStairs else lightStairs)[st.now - 1]) ?: return; val px = im.width / 412f
         // The stairs keep their shape and stand against the right edge; to the left they run on, the picture turned over and over.
-        val top = 156f; val pitch = ((H - top - 70) / STEPS).coerceAtMost(46f); val k = pitch / PITCH; val from = W - 408 * k; val deep = HEAD - TREAD * 1.1f
+        val long = long(H); val room = ((H - 156 - 70 - 46 * STEPS - deep + 18 - lines) / 3).coerceAtLeast(0f); val top = 156f + if (long) deep - 18 + room else 0f; val pitch = ((H - top - 70) / STEPS).coerceAtMost(46f); val k = pitch / PITCH; val from = W - 408 * k; val deep = HEAD - TREAD * 1.1f
         fun wide(u0: Float, u1: Float) = ((u1 - u0) * k).d.roundToInt()
         fun strip(a: Float, b: Float, y0: Float, y1: Float) {
             fun piece(u0: Float, u1: Float, x0: Int, flip: Boolean) = withTransform({ if (flip) { translate(left = x0 * 2f + wide(u0, u1) + 2); scale(-1f, 1f, Offset.Zero) } }) {
@@ -317,17 +333,17 @@ fun DrawScope.today(d: WidgetDay) {
         val face = top - TREAD * 1.1f * k; strip(0f, deep, 0f, face); strip(deep, HEAD + PITCH * STEPS, face, top + pitch * STEPS); strip(HEAD + PITCH * STEPS, 892f, top + pitch * STEPS, H + 1)
         val edge = stepEdges(st.now); val left = edge[st.now - 1]; val rest = left + BALL + 3 + (edge[st.now] - left - 2 * BALL - 5) * st.along(d.at.hour * 60f + d.at.minute, d.at.toLocalDate()); val c = Offset((from + (rest - 4) * k).d, (top + pitch * st.now - SEAT * k).d)
         decode(res, R.drawable.zeena_cast)?.let { put(it, c, (BALL * CAST * k).d, alpha = if (dark) 0.66f else 0.55f) }; decode(res, if (dark) R.drawable.zeena_ball else R.drawable.zeena_ball_light)?.let { put(it, c, (BALL * 2.08f * k).d) }
-        head(d, EDGE, W - EDGE); say(d.next.label, EDGE, 109f, 13.5f, skin.accent, true, max = W - 2 * EDGE); count(d.next.at, EDGE - 1, 138f, 31f)
+        head(d, EDGE, W - EDGE); if (long) counter(d, EDGE, W - EDGE, 122f + room * 0.3f, true) else { say(d.next.label, EDGE, 109f, 13.5f, skin.accent, true, max = W - 2 * EDGE); count(d.next.at, EDGE - 1, 138f, 31f) }
         st.steps.forEachIndexed { i, q ->
             val on = i == st.next; val y = top + pitch * (i + 0.5f); val size = (pitch * 0.43f).coerceIn(13f, 17f) * if (on) 1.12f else 1f; val ink = if (on) CREAM else if (i < st.now) skin.ink.copy(alpha = 0.78f) else skin.ink; val X = minOf(from + (edge[i] - 4) * k - 12, W - EDGE)
             val t = d.time(q.m.minute); say(q.m.mark.label, EDGE, y + size * 0.35f, size, ink, on, max = X - EDGE - wide(t, size, true) - 8, plain = true); say(t, X, y + size * 0.35f, size * 1.04f, ink, true, At.RIGHT, plain = true)
         }
-        held(d, EDGE, W - EDGE, top + pitch * STEPS + 18)
+        if (long) heldLong(d, EDGE, W - EDGE, (top + pitch * STEPS + H - 73) / 2 + 4) else held(d, EDGE, W - EDGE, top + pitch * STEPS + 18)
     }
 
     /** Saaya: a pin on a stone dial. Its shadow points to now. */
     private fun DrawScope.plate(d: WidgetDay, W: Float, H: Float) {
-        ground(); head(d, EDGE, W - EDGE); counter(d, EDGE, W - EDGE, 122f); val foot = H - 104; val r = minOf(W / 2 - 34, (foot - 134) / 2 / LEAN); val c = Offset((W / 2).d, (134 + (foot - 134) / 2).d); val m = d.at.hour * 60 + d.at.minute
+        val long = long(H); ground(); head(d, EDGE, W - EDGE); counter(d, EDGE, W - EDGE, 122f, long); val foot = H - 104 - if (long) lines else 0f; val from = 134 + if (long) deep else 0f; val r = minOf(W / 2 - if (long) 24 else 34, (foot - from) / 2 / LEAN); val c = Offset((W / 2).d, (from + (foot - from) / 2).d); val m = d.at.hour * 60 + d.at.minute
         stone(c, r.d, skin, decode(res, if (dark) R.drawable.saaya_dial else R.drawable.saaya_dial_light), m.toFloat(), d.all, d.mark); val f = (r / 119f).coerceIn(0.9f, 1.2f); val small = 11.8f * f; val large = 16f * f
         val tags = d.all.filter { !it.mark.meal }.map { q ->
             val w = maxOf(wide(q.mark.label, small), wide(d.time(q.minute), large, true)) / 2; val h = (small + large) * 0.57f; val dir = dial(q.minute.toFloat(), 1f); var k = r * 0.86f
@@ -339,19 +355,20 @@ fun DrawScope.today(d: WidgetDay) {
         tags.forEach { t -> val mark = dial(t.minute.toFloat(), r * 0.862f); val near = Offset(mark.x.coerceIn(t.at.x - t.half.width - 2, t.at.x + t.half.width + 2), mark.y.coerceIn(t.at.y - t.half.height, t.at.y + t.half.height)); val gap = (mark - near).getDistance(); if (gap > 11) { val u = (mark - near) / gap; drawLine((if (t.mark == d.mark) skin.accent else skin.ink).copy(alpha = 0.5f), at(near + u * 2.5f), at(mark), 0.8f.d) } }
         pin(c, r.d, skin, m.toFloat(), decode(res, if (dark) R.drawable.saaya_pin else R.drawable.saaya_pin_light), decode(res, R.drawable.saaya_cast))
         tags.forEach { t -> val q = d.of(t.mark); val on = t.mark == d.mark; val ink = if (on) skin.accent else if (d.past(q)) skin.ink.copy(alpha = 0.74f) else skin.ink; val x = W / 2 + t.at.x; val y = c.y / 1f.d + t.at.y; say(t.mark.label, x, y - small * 0.18f, small, ink, on, At.MIDDLE); say(d.time(q.minute), x, y + large * 0.80f, large, ink, true, At.MIDDLE) }
-        fast(d, W, H - 84)
+        fast(d, W, H, long)
     }
-    private fun DrawScope.fast(d: WidgetDay, W: Float, y: Float) { pair(d, EDGE, W - EDGE, y, 14f, long = true); rule(EDGE, W - EDGE, y + 11.5f); held(d, EDGE, W - EDGE, y + 32) }
+    /** The fast and the makruh times at the foot of a card [H] high. */
+    private fun DrawScope.fast(d: WidgetDay, W: Float, H: Float, long: Boolean) { val y = H - 84 - if (long) lines else 0f; pair(d, EDGE, W - EDGE, y, 14f, long = true); rule(EDGE, W - EDGE, y + 11.5f); if (long) heldLong(d, EDGE, W - EDGE, y + 35) else held(d, EDGE, W - EDGE, y + 32) }
 
     /** Saahul: every time hangs as high as it is far off. */
     private fun DrawScope.row(d: WidgetDay, W: Float, H: Float) {
-        ground(); head(d, EDGE, W - EDGE); counter(d, EDGE, W - EDGE, 122f); val rail = 137f; shelf(rail, W); val all = d.all.filter { !it.mark.meal }; val cell = (W - 20) / 7; val words = H - 139; val low = words - 30; val h = minOf(50f, cell * 1.05f); fun x(i: Int) = 10 + cell * (i + 0.5f)
+        val long = long(H); ground(); head(d, EDGE, W - EDGE); counter(d, EDGE, W - EDGE, 122f, long); val rail = 137f + if (long) deep else 0f; val up0 = if (long) lines else 0f; shelf(rail, W); val all = d.all.filter { !it.mark.meal }; val cell = (W - 20) / 7; val words = H - 139 - up0; val low = words - 30; val h = if (long) 62f else minOf(50f, cell * 1.05f); fun x(i: Int) = 10 + cell * (i + 0.5f)
         all.forEachIndexed { i, m -> val up = height((m.minute - d.minute).let { if (it <= 0) it + 1440 else it }); hung(clay(), clay(m.mark, dark), Offset(x(i).d, rail.d), Offset(x(i).d, (low - (low - rail - h - 10) * up).d), h.d, dark) }
         all.forEachIndexed { i, m ->
             val on = m.mark == d.mark || (d.mark.meal && m.mark == (if (d.mark == Mark.SEHRI) Mark.FAJR else Mark.MAGHRIB)); val past = d.past(m); if (on) drawRoundRect(skin.key, Offset((x(i) - cell / 2 + 1).d, (words - 17).d), Size((cell - 2).d, 41f.d), CornerRadius(11f.d))
             say(m.mark.label, x(i), words - 2, 11.2f, if (on) skin.onKey else if (past) skin.soft.copy(alpha = 0.85f) else skin.soft, on, At.MIDDLE, cell - 6); say(d.time(m.minute), x(i), words + 16, 15.2f, if (on) skin.onKey else if (past) gone(skin) else skin.ink, true, At.MIDDLE, cell - 8)
         }
-        rule(EDGE, W - EDGE, H - 105); fast(d, W, H - 84)
+        rule(EDGE, W - EDGE, H - 105 - up0); fast(d, W, H, long)
     }
 
     // ---- What the designs are made of
