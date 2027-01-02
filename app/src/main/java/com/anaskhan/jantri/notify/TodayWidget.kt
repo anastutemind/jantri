@@ -67,15 +67,16 @@ abstract class PictureWidget(val kind: WidgetKind) : AppWidgetProvider() {
         if (both && Build.VERSION.SDK_INT >= 31) setIcon(R.id.widget_art, "setImageIcon", Icon.createWithBitmap(day.picture), Icon.createWithBitmap(night.picture)) else setImageViewBitmap(R.id.widget_art, day.picture)
         setContentDescription(R.id.widget_art, kind.words(s, at))
         val dp = context.resources.displayMetrics.density; val to = lazy { WidgetDay(s, at).let { if (kind == WidgetKind.NEXT) it.prayer.second else it.next.at } }
-        listOf(Live.Kind.COUNT to R.id.widget_count, Live.Kind.SMALL to R.id.widget_small, Live.Kind.CLOCK to R.id.widget_clock).forEach { (what, id) ->
-            val i = day.live.indexOfFirst { it.kind == what }; val row = when (what) { Live.Kind.COUNT -> R.id.widget_count_at; Live.Kind.SMALL -> R.id.widget_small_at; Live.Kind.CLOCK -> R.id.widget_clock_at }
-            setViewVisibility(row, View.GONE); val v = day.live.getOrNull(i) ?: return@forEach
+        for ((what, id, ids) in listOf(Triple(Live.Kind.COUNT, R.id.widget_count, R.id.widget_count_at to R.id.widget_count_line), Triple(Live.Kind.SMALL, R.id.widget_small, R.id.widget_small_at to R.id.widget_small_line), Triple(Live.Kind.CLOCK, R.id.widget_clock, R.id.widget_clock_at to R.id.widget_clock_line))) {
+            val i = day.live.indexOfFirst { it.kind == what }; val (row, line) = ids
+            setViewVisibility(row, View.GONE); val v = day.live.getOrNull(i) ?: continue
             // A home screen is seldom exactly as large as it says, and the picture is stretched to what it is. So the line stands in the middle of
             // a box that reaches from the top to twice as far down, as a share of the real height. Going away and coming back has it laid out again.
             setFloat(row, "setWeightSum", h / (2 * v.mid)); setViewVisibility(row, View.VISIBLE)
             val (left, right) = when (v.at) { Live.At.LEFT -> v.x to 0f; Live.At.RIGHT -> 0f to w - v.x; Live.At.MIDDLE -> maxOf(0f, 2 * v.x - w) to maxOf(0f, w - 2 * v.x) }
-            setViewPadding(id, (left * dp).roundToInt(), 0, (right * dp).roundToInt(), 0)
-            setInt(id, "setGravity", Gravity.CENTER_VERTICAL or when (v.at) { Live.At.LEFT -> Gravity.LEFT; Live.At.RIGHT -> Gravity.RIGHT; Live.At.MIDDLE -> Gravity.CENTER_HORIZONTAL }); setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_PX, v.size * dp)
+            setViewPadding(line, (left * dp).roundToInt(), 0, (right * dp).roundToInt(), 0)
+            // Older phones let a home screen say where a row keeps its views, but not where a view keeps its words.
+            setInt(line, "setGravity", Gravity.CENTER_VERTICAL or when (v.at) { Live.At.LEFT -> Gravity.LEFT; Live.At.RIGHT -> Gravity.RIGHT; Live.At.MIDDLE -> Gravity.CENTER_HORIZONTAL }); setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_PX, v.size * dp)
             if (both && Build.VERSION.SDK_INT >= 31) setColorInt(id, "setTextColor", v.ink.toArgb(), night.live[i].ink.toArgb()) else setTextColor(id, v.ink.toArgb())
             if (what == Live.Kind.CLOCK) { val format = if (s.use24Hour) "'Now' HH:mm" else "'Now' h:mm"; setCharSequence(id, "setFormat12Hour", format); setCharSequence(id, "setFormat24Hour", format); setString(id, "setTimeZone", s.zone.id) }
             else { setChronometerCountDown(id, true); setChronometer(id, SystemClock.elapsedRealtime() + ChronoUnit.MILLIS.between(ZonedDateTime.now(s.zone), to.value), if (what == Live.Kind.SMALL) "in %s" else null, true) }

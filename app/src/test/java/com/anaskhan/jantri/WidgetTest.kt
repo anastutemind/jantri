@@ -139,7 +139,8 @@ class WidgetTest {
             val at = LocalDateTime.now(s.zone); val (wide, high) = said; val up = w.views(context(), s.copy(design = d), wide, high, at).apply(context(), FrameLayout(context()))
             val W = (wide * dp).toInt(); val H = (high * real * dp).toInt(); up.measure(View.MeasureSpec.makeMeasureSpec(W, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(H, View.MeasureSpec.EXACTLY)); up.layout(0, 0, W, H)
             val v = WidgetArt(context(), s.copy(design = d)).draw(w.kind, wide, high, at, density = 1f).live.first { it.kind != Live.Kind.CLOCK }; val t = up.findViewById<Chronometer>(if (w is FullWidget) R.id.widget_count else R.id.widget_small)
-            val line = t.top + t.totalPaddingTop + (t.layout.getLineTop(0) + t.layout.getLineBottom(0)) / 2f
+            assertTrue("${w.kind} $d", t.width > 0 && t.height > 0)
+            val line = generateSequence<View>(t) { q -> (q.parent as? View)?.takeIf { it !== up.parent } }.sumOf { it.top } + t.totalPaddingTop + (t.layout.getLineTop(0) + t.layout.getLineBottom(0)) / 2f
             assertEquals("${w.kind} $d $said $real", v.mid / high * H, line, 2 * dp)
         }
     }
