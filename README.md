@@ -69,6 +69,12 @@ A phone that had one of the first two designs, Aasman or Bagh, gets Zameen or Ta
 
 Makruh times are marked with a colour, a pattern and the word, so they never depend on colour alone. The Earth is NASA's Blue Marble and city lights, lit by the app itself under clouds made for it. The beads, stairs, dial, weights and cloth are pictures made for this app. The typefaces, Hanken Grotesk, Space Grotesk, Fraunces, Outfit and Jost, are under the Open Font License.
 
+## The place, and the qibla from it
+
+The Place page shows your town on the design's own object: a globe on the string of beads, the Earth itself, a globe on the step, a map cut into the dial, or a weight hanging over a map on the wall. A town can be searched for, taken from the phone's location, or typed as coordinates.
+
+The qibla compass opens from there and from Today. The bearing is the shortest way over the Earth from true north, and the phone's magnetic north is put right for the place and the year (Android's World Magnetic Model). It counts as faced within 3 degrees. With no compass in the phone, a disturbed one, or no place chosen, it says so and points nowhere. `QiblaTest` holds the bearing to a second way of working it out, and `PlaceAndQiblaPageTest` holds each design to its words.
+
 ## Printing
 
 Settings > Print a jantri makes a CMYK PDF of Ramadan, one month or a whole year, on A4 or 12 × 18 inch paper, in five styles: Tasbih (a bead for each day), Zeena (a step for each day), Zameen (the Earth at the sheet's first iftar), Khajoor (a date palm's leaf over a calendar of weeks) and Naam (the month's own name). Every time and date comes from the same calculation as the app's pages. The beads, stairs, leaf and names are pictures made for this app.

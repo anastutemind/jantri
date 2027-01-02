@@ -128,6 +128,7 @@ class MainActivity : ComponentActivity() {
             }
             // The clock, the battery and the phone's own buttons are dark on a light page and light on a dark one.
             var showSky by rememberSaveable { mutableStateOf(false) }
+            var showQibla by rememberSaveable { mutableStateOf(go == "qibla") }
             DisposableEffect(dark) {
                 val clear = android.graphics.Color.TRANSPARENT; val bars = if (dark) SystemBarStyle.dark(clear) else SystemBarStyle.light(clear, clear)
                 enableEdgeToEdge(bars, bars)
@@ -143,7 +144,7 @@ class MainActivity : ComponentActivity() {
                 if (widgets.isNotEmpty()) com.anaskhan.jantri.ui.WidgetChooser(widgets.map { it.loadLabel(packageManager) }, { widgets = emptyList() }) { i -> place(widgets[i]); widgets = emptyList() }
                 var tab by rememberSaveable { mutableIntStateOf(when (go) { "ramadan" -> 1; "duas" -> 3; else -> 0 }) }
                 var printing by rememberSaveable { mutableStateOf(go == "print") }
-                androidx.compose.runtime.CompositionLocalProvider(com.anaskhan.jantri.ui.LocalPrint provides { printing = true }, com.anaskhan.jantri.ui.LocalWidgets provides remember { com.anaskhan.jantri.notify.WidgetsHere(this@MainActivity) { widgets = widgetsOffered() } }) {
+                androidx.compose.runtime.CompositionLocalProvider(com.anaskhan.jantri.ui.LocalPrint provides { printing = true }, com.anaskhan.jantri.ui.LocalQibla provides { showQibla = true }, com.anaskhan.jantri.ui.LocalWidgets provides remember { com.anaskhan.jantri.notify.WidgetsHere(this@MainActivity) { widgets = widgetsOffered() } }) {
                 // Each tab keeps its place on the page, and Back leads to Today before it leaves the app.
                 val places = rememberSaveableStateHolder()
                 BackHandler(enabled = tab != 0) { tab = 0 }
@@ -189,7 +190,7 @@ class MainActivity : ComponentActivity() {
 
                 // One time opened from Today, by its name and its date.
                 var time by rememberSaveable { mutableStateOf<String?>(null) }
-                fun leave() { printing = false; showSky = false; time = null }
+                fun leave() { printing = false; showSky = false; showQibla = false; time = null }
                 val bars = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + BAR
                 val top = WindowInsets.safeDrawing.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
                 BoxWithConstraints(Modifier.fillMaxSize()) { androidx.compose.runtime.CompositionLocalProvider(
@@ -197,7 +198,7 @@ class MainActivity : ComponentActivity() {
                 ) {
                     Backdrop()
                     val at = time
-                    val over = if (printing) "print" else if (showSky) "sky" else if (at != null) "time" else ""
+                    val over = if (printing) "print" else if (showSky) "sky" else if (showQibla) "qibla" else if (at != null) "time" else ""
                     AnimatedContent(
                         over to tab, Modifier.fillMaxSize(), label = "page",
                         transitionSpec = { (fadeIn(tween(260)) + scaleIn(tween(320), 0.97f)) togetherWith fadeOut(tween(160)) },
@@ -209,6 +210,13 @@ class MainActivity : ComponentActivity() {
                             "sky" -> {
                                 BackHandler { showSky = false }
                                 Column(side.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = bars)) { com.anaskhan.jantri.ui.SkyScreen(settings, { update(it) }, { showSky = false }, top = top) }
+                            }
+                            "qibla" -> {
+                                BackHandler { showQibla = false }
+                                val compass = com.anaskhan.jantri.notify.rememberCompass(settings.lat, settings.lng)
+                                Column(side.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+                                    com.anaskhan.jantri.ui.QiblaPage(settings, compass, { showQibla = false }, { showQibla = false; settingsAt(SettingsPage.PLACE) }, top)
+                                }
                             }
                             "time" -> {
                                 BackHandler { time = null }
@@ -252,12 +260,15 @@ class MainActivity : ComponentActivity() {
                                 }
                                 else -> Box {
                                     val scroll = androidx.compose.runtime.key(page) { rememberScrollState() }
-                                    Column(side.verticalScroll(scroll).padding(top = top, bottom = bars).padding(horizontal = 16.dp)) {
+                                    // The place page paints up to the top edge and down to the bar by itself.
+                                    val whole = page == SettingsPage.PLACE
+                                    Column(side.verticalScroll(scroll).padding(top = if (whole) 0.dp else top, bottom = if (whole) 0.dp else bars).padding(horizontal = 16.dp)) {
                                         SettingsScreen(
                                             settings = settings,
                                             onChange = { update(it) },
                                             page = page, onPage = { page = it },
                                             onRequestNotifications = { askNotifications() },
+                                            onQibla = { showQibla = true }, top = top,
                                         )
                                     }
                                     com.anaskhan.jantri.ui.StatusStrip(top) { scroll.value }

@@ -1,6 +1,7 @@
 package com.anaskhan.jantri.ui
 
 import kotlinx.coroutines.launch
+import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -128,6 +129,12 @@ internal fun nextMark(label: String): Mark = when {
 /** Under an hour the counter needs no nought in front. */
 internal fun short(left: String) = left.removePrefix("0:").let { if (it.length == 5 && it[0] == '0') it.drop(1) else it }
 
+/** The four long months, as calendars shorten them. */
+private fun brief(moon: String) = listOf("Rabi al-Awwal" to "Rabi I", "Rabi al-Thani" to "Rabi II", "Jumada al-Awwal" to "Jumada I", "Jumada al-Thani" to "Jumada II").fold(moon) { s, (long, few) -> s.replace(long, few) }
+
+/** Opens the qibla compass; set once at the top of the app. */
+val LocalQibla = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
+
 /** The day by both calendars, as much of it as fits on the line. */
 @Composable
 internal fun DayText(v: TodayView, style: TextStyle, modifier: Modifier) {
@@ -135,15 +142,27 @@ internal fun DayText(v: TodayView, style: TextStyle, modifier: Modifier) {
     val west = v.now.format(headDate); val moon = v.hijri.substringBeforeLast(' ')
     BoxWithConstraints(modifier, contentAlignment = Alignment.CenterEnd) {
         val room = constraints.maxWidth
-        val text = listOf("$west, $moon", "${west.substringAfter(' ')}, $moon", moon).let { all -> all.firstOrNull { measurer.measure(it, st).size.width <= room } ?: all.last() }
-        Text(text, style = st, color = LocalSkin.current.soft, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        fun fits(s: String, st: TextStyle) = measurer.measure(s, st).size.width <= room
+        val whole = listOf("$west, $moon", "${west.substringAfter(' ')}, $moon").firstOrNull { fits(it, st) }
+        // Too narrow for one line, the two calendars stand one above the other.
+        val low = st.copy(fontSize = st.fontSize * 0.88f, lineHeight = st.fontSize * 1.16f)
+        val cut = androidx.compose.ui.text.style.TextOverflow.Ellipsis; val soft = LocalSkin.current.soft
+        if (whole != null) Text(whole, style = st, color = soft, maxLines = 1, softWrap = false)
+        else androidx.compose.foundation.layout.Column(Modifier.semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.End) {
+            Text(if (fits(west, low)) west else west.substringAfter(' '), style = low, color = soft, maxLines = 1, softWrap = false); Text(if (fits(moon, low)) moon else brief(moon), style = low, color = soft, maxLines = 1, softWrap = false, overflow = cut)
+        }
     }
 }
 /** The first line of Today, the same in every design: the place, the day by both calendars, and the switch. */
 @Composable
 internal fun DayLine(v: TodayView, modifier: Modifier = Modifier) = TopLine(modifier) {
-    CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides LocalSkin.current.ink) { BoxWithConstraints { Box(Modifier.widthIn(max = maxWidth * 0.44f)) { PlaceLine(v.s, v.onChange, plain = true) } } }
+    CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides LocalSkin.current.ink) { BoxWithConstraints { Box(Modifier.widthIn(max = maxWidth * if (maxWidth < 240.dp) 0.37f else 0.44f)) { PlaceLine(v.s, v.onChange, plain = true) } } }
     DayText(v, MaterialTheme.typography.bodyMedium.lifted(), Modifier.weight(1f).padding(start = 10.dp, end = 4.dp))
+    LocalQibla.current?.let { open ->
+        androidx.compose.material3.IconButton(onClick = open, modifier = Modifier.size(44.dp, 48.dp)) {
+            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.Explore, "Qibla", Modifier.size(24.dp), tint = LocalSkin.current.ink)
+        }
+    }
 }
 
 /** What lies behind the Earth: the dark, or a morning sky seen from very high up. */

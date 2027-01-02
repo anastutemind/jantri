@@ -47,6 +47,12 @@ fun Settings.at(context: Context, l: Location) = copy(
     elevationMetres = 0, zoneId = ZoneId.systemDefault().id, placeAsked = true, placeIsGuess = false,
 )
 
+/** A point typed in by hand, named after the nearest town and kept on that town's clock. */
+internal fun Settings.atPoint(context: Context, lat: Double, lng: Double) = copy(placeName = Cities.nameNear(context, lat, lng), lat = lat, lng = lng, placeAsked = true, placeIsGuess = false)
+
+/** The town alone, without its state. A bare point on the map has no name. */
+internal val Settings.town get() = if (placeName.startsWith("Custom") || placeName.first().isDigit() || placeName.startsWith("-")) "Your point" else placeName.substringBefore(",")
+
 /** Finding the phone: what is happening, and the tap that starts it. */
 class Finder(val looking: Boolean, val note: String?, val start: () -> Unit)
 
