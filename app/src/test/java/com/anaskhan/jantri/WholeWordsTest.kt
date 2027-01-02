@@ -66,6 +66,13 @@ class WholeWordsTest {
     private fun texts() = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false)
         .flatMap { n -> mutableListOf<TextLayoutResult>().also { n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(it) } }
 
+    /** Waits for the page's words, some of which are worked out away from the thread that draws. */
+    private fun settle() {
+        rule.waitForIdle(); rule.waitUntil(20_000) { texts().isNotEmpty() }
+        var n = -1; var still = 0
+        while (still < 2) { Thread.sleep(60); rule.waitForIdle(); val m = texts().size; if (m == n) still++ else { n = m; still = 0 } }
+    }
+
     private fun faults(dark: Boolean) = texts().mapNotNull { r ->
         val t = r.layoutInput.text.text; val ink = r.layoutInput.style.color
         val lines = 0 until r.lineCount; val slack = 0.04f * r.size.height + 2
@@ -101,8 +108,7 @@ class WholeWordsTest {
             }
         }
         for (k in sets.indices) for (i in all[k].indices) {
-            rule.runOnIdle { at.value = k to i }; rule.waitForIdle()
-            assertTrue("$design ${all[k][i].first} shows no words", texts().isNotEmpty())
+            rule.runOnIdle { at.value = k to i }; settle()
             faults(sets[k].second).forEach { found += "${all[k][i].first} at ${sets[k].first}: $it" }
         }
         assertEquals(emptyList<String>(), found.distinct())
@@ -147,10 +153,11 @@ class WholeWordsTest {
 
     /** The check itself sees a cut, a broken and a black word. */
     @Test fun `the check finds what it looks for`() {
-        rule.setContent { Box { Column(Modifier.width(60.dp)) {
+        rule.setContent { JantriTheme(dark = true, design = Design.TASBIH) { Box { Column(Modifier.width(60.dp)) {
             Text("Jumada al-Awwal", maxLines = 1, overflow = TextOverflow.Ellipsis); Text("Jumada al-Thani", maxLines = 1, softWrap = false)
             Text("Thiruvananthapuram"); Text("Ink", color = Color.Black); Text("Fine", color = Color.White)
-        } } }
-        assertEquals(listOf("cut: Jumada al-Awwal", "cut: Jumada al-Thani", "broken: Thiruvananthapuram", "black: Ink"), faults(true))
+        } } } }
+        val seen = texts().joinToString { r -> "${r.layoutInput.text.text} ${r.size} of ${r.layoutInput.constraints}, lines ${(0 until r.lineCount).map { r.getLineRight(it) - r.getLineLeft(it) }}" }
+        assertEquals(seen, listOf("cut: Jumada al-Awwal", "cut: Jumada al-Thani", "broken: Thiruvananthapuram", "black: Ink"), faults(true))
     }
 }
