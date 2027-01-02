@@ -60,7 +60,7 @@ if PART in ("one", "two"):
         trouble(d)
 if PART == "moves":
     clear(); night(False); board(fill(B1, "TASBIH", "LIGHT")); a = grab(); time.sleep(4); b = grab(); box = ImageChops.difference(a, b).getbbox(); check("the countdown runs", bool(box), box)
-    words = lambda: [n for n, _ in seen() if "rajab" in n.lower() or "prayer" in n.lower()]
+    words = lambda: (re.findall(r"WORDS (.*)", adb("logcat", "-d", "-v", "raw", "-s", "WidgetHost")) or [""])[-1].split(" | ")
     w = words(); say(w); m = next((re.search(r"Next prayer: (\w+) at (\d+):(\d+) (AM|PM)", x) for x in w if "Next prayer" in x), None)
     check("the next prayer is read out", bool(m))
     if m:
