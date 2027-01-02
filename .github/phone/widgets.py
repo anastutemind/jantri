@@ -61,7 +61,7 @@ if PART in ("one", "two"):
 if PART == "moves":
     clear(); night(False); board(fill(B1, "TASBIH", "LIGHT")); a = grab(); time.sleep(4); b = grab(); box = ImageChops.difference(a, b).getbbox(); check("the countdown runs", bool(box), box)
     words = lambda: (re.findall(r"WORDS (.*)", adb("logcat", "-d", "-v", "raw", "-s", "WidgetHost")) or [""])[-1].split(" | ")
-    w = words(); say(w); m = next((re.search(r"Next prayer: (\w+) at (\d+):(\d+)\s(AM|PM)", x) for x in w if "Next prayer" in x), None)
+    w = words(); say(w); m = next((re.search(r"Next prayer: (\w+) at (\d+):(\d+)\s(AM|PM)", x) for x in w if "Next prayer:" in x), None)
     check("the next prayer is read out", bool(m))
     if m:
         h = int(m[2]) % 12 + (12 if m[4] == "PM" else 0); s = h*3600 + int(m[3])*60 - 40; clock("%02d:%02d:%02d" % (s//3600, s//60 % 60, s % 60)); time.sleep(8); before = words(); pic("before-prayer"); time.sleep(75); after = words(); pic("after-prayer")
