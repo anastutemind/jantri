@@ -107,13 +107,13 @@ class TodayTest {
             val isha = Moments.of(day, late).last().minute; val shown = if (now >= isha) day.plusDays(1) else day; val clock = if (now >= isha) now - 1440 else now
             var above = -1f
             for (m in Moments.of(shown, late)) {
-                // After Isha, and until the first time of the day, the last Isha stands on top too.
-                val b = box(m.mark.label).maxBy { it.center.y }
-                assertTrue("$day $now: ${m.mark} is not under the one before it", b.center.y > above); above = b.center.y
+                // After Isha, and until the first time of the day, the last Isha stands on top too; and the cards further down name some of them again.
+                val all = box(m.mark.label).sortedBy { it.center.y }; val b = all.firstOrNull { it.center.y > above }
+                assertTrue("$day $now: ${m.mark} is not under the one before it, at $above: $all", b != null && b.center.y - above < 700f); above = b!!.center.y
                 assertTrue("$day $now: ${m.mark} is on the wrong side of now", if (m.minute <= clock) b.center.y < mark.center.y else b.center.y > mark.center.y)
                 assertTrue("$day $now: ${m.mark} touches the mark", b.bottom <= mark.top || b.top >= mark.bottom)
             }
-            for (z in AvoidTimes.of(PrayerComputer.compute(shown, late), late)) box(Moments.span(z, late)).forEach { b ->
+            for (z in AvoidTimes.of(PrayerComputer.compute(shown, late), late)) box(Moments.span(z, late)).minBy { it.center.y }.let { b ->
                 assertTrue("$day $now: ${z.title} is on the wrong side of now", if (z.to <= clock) b.center.y < mark.center.y else b.center.y > mark.center.y)
                 assertTrue("$day $now: ${z.title} touches the mark", b.bottom <= mark.top || b.top >= mark.bottom)
             }

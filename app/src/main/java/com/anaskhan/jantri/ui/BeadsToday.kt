@@ -135,6 +135,9 @@ private fun curve(y: Float): Float { val q = 4.46f - y / 100; return 74f + 7f * 
 
 private class Sprites(val stones: List<ImageBitmap?>, val seed: ImageBitmap?, val clay: ImageBitmap?, val cord: ImageBitmap?, val shades: List<ImageBitmap?>)
 
+/** The words of what has passed, quiet but still easy to read on the cloth. */
+private fun gone(skin: Skin) = skin.soft.copy(alpha = if (skin.dark) 0.82f else 0.96f)
+
 /** A stone that has passed steps back into the cloth, though its colour can still be told. */
 private fun faded(by: Float, dark: Boolean): ColorFilter? {
     if (by <= 0f) return null
@@ -266,7 +269,7 @@ internal fun BeadsToday(v: TodayView) {
                 if (m == null) BeadRow(q.q, q.large, q.past, v, y(q.at), pad, z * fit, (42 * firm).coerceAtMost(42f).dp * z, seen) else {
                     val live = m.holds(minute(q.q)); val high = 26.dp * z
                     Row(Modifier.fillMaxWidth().offset(y = y(q.at) - high / 2).height(high).alpha(seen).padding(start = pad, end = 20.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-                        val st = type.bodyMedium.copy(fontSize = (14 * z * fit).sp, lineHeight = (18 * z * fit).sp, fontWeight = FontWeight.Bold); val red = lerp(if (live) skin.redSheet else skin.red, skin.soft.copy(alpha = 0.80f), q.past)
+                        val st = type.bodyMedium.copy(fontSize = (14 * z * fit).sp, lineHeight = (18 * z * fit).sp, fontWeight = FontWeight.Bold); val red = lerp(if (live) skin.redSheet else skin.red, gone(skin), q.past)
                         Text(if (live) "Makruh now" else "Makruh", style = st, color = red, maxLines = 1, softWrap = false)
                         Spacer(Modifier.weight(1f).padding(horizontal = 8.dp).height(2.dp).drawBehind { drawLine(red.copy(alpha = 0.45f), Offset(0f, size.height / 2), Offset(size.width, size.height / 2), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))) })
                         Text(Moments.span(m, s), style = st, color = red, maxLines = 1, softWrap = false)
@@ -292,7 +295,7 @@ internal fun BeadsToday(v: TodayView) {
 
 @Composable
 private fun BeadRow(b: Item, large: Float, past: Float, v: TodayView, at: Dp, pad: Dp, f0: Float, tall: Dp, seen: Float) {
-    val skin = LocalSkin.current; val s = v.s; val m = b.m; val rings = Moments.rings(m.mark, s); val ink = lerp(lerp(skin.ink, skin.soft.copy(alpha = 0.80f), past), skin.accent, large)
+    val skin = LocalSkin.current; val s = v.s; val m = b.m; val rings = Moments.rings(m.mark, s); val ink = lerp(lerp(skin.ink, gone(skin), past), skin.accent, large)
     val time = PrayerComputer.fmt(m.minute, s.use24Hour).substringBefore(' ')
     // The large stone's line keeps to the page, however long its name and large the phone's letters.
     val f = f0 * (1 - large * (1 - (13.6f / (m.mark.label.length + time.length)).coerceAtMost(1f) / LocalDensity.current.fontScale.coerceIn(1f, 1.22f)))
