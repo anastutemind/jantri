@@ -30,7 +30,7 @@ class WidgetHost : Activity() {
             if (fresh) id = host.allocateAppWidgetId()
             if (design.isNotEmpty()) getSharedPreferences("widget_looks", Context.MODE_PRIVATE).edit().putString("$kind $id", "$design $look").commit()
             if (fresh) { if (!m.bindAppWidgetIdIfAllowed(id, who, size)) { Log.e("WidgetHost", "REFUSED $who"); return@forEachIndexed }; kept.edit().putInt(key, id).commit() } else m.updateAppWidgetOptions(id, size)
-            val v = host.createView(applicationContext, id, m.getAppWidgetInfo(id)); v.setPadding(0, 0, 0, 0)
+            val v = host.createView(this, id, m.getAppWidgetInfo(id)); v.setPadding(0, 0, 0, 0); v.addOnLayoutChangeListener { w0, _, _, _, _, _, _, _, _ -> if (w0.paddingLeft != 0) w0.post { w0.setPadding(0, 0, 0, 0) } }
             page.addView(v, FrameLayout.LayoutParams((w.toInt() * dp).toInt(), (h.toInt() * dp).toInt()).apply { leftMargin = (x.toInt() * dp).toInt(); topMargin = (y.toInt() * dp).toInt() })
             Log.i("WidgetHost", "PLACED $kind $id")
         }

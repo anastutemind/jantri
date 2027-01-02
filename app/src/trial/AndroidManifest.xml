@@ -3,6 +3,6 @@
     <uses-permission android:name="android.permission.BIND_APPWIDGET" />
     <application>
         <activity android:name="com.anaskhan.jantri.trial.WidgetHost" android:exported="true" android:launchMode="singleTask"
-            android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize|density|fontScale" android:theme="@android:style/Theme.Material.NoActionBar" />
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|fontScale" android:theme="@android:style/Theme.Material.NoActionBar" />
     </application>
 </manifest>

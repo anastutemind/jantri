@@ -42,7 +42,7 @@ def night(on): sh(f"cmd uimode night {'yes' if on else 'no'}"); time.sleep(4)
 def clock(hm): sh("settings put global auto_time 0"); sh("settings put global auto_time_zone 0"); sh(f"date 0102{hm[:2]}{hm[3:5]}2027.{hm[6:8]}"); time.sleep(3); say("clock", sh("date").strip())
 def start():
     adb("root"); time.sleep(5); subprocess.run(["adb", "wait-for-device"])
-    sh("cmd alarm set-timezone Asia/Kolkata; setprop persist.sys.timezone Asia/Kolkata"); sh("settings put system time_12_24 12"); sh("input keyevent 82"); adb("logcat", "-c")
+    sh("cmd alarm set-timezone Asia/Kolkata; setprop persist.sys.timezone Asia/Kolkata"); sh("settings put system time_12_24 12"); sh("input keyevent 82"); sh("settings put secure immersive_mode_confirmations confirmed"); adb("logcat", "-c")
 def grant(): say("grant", sh(f"appwidget grantbind --package {APP} --user 0").strip())
 D = ["TASBIH", "ZAMEEN", "ZEENA", "SAAYA", "SAAHUL"]
 B1 = "FullWidget,34,20,344,500,{d},{l};NextWidget,34,536,166,166,{d},{l};HijriDateWidget,212,536,166,166,{d},{l}"
