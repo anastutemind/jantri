@@ -1,6 +1,8 @@
 package com.anaskhan.jantri
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -79,7 +81,7 @@ class WholeWordsTest {
         add("today" to { HomeScreen(s, {}, clock = { day.atTime(16, 52, 10) }, ticking = false) })
         add("today, day and night" to { HomeScreen(s, {}, clock = { day.atTime(16, 52, 10) }, ticking = false, first = 1) })
         add("today, a guessed place" to { HomeScreen(s.copy(placeIsGuess = true), {}, clock = { LocalDateTime.of(2027, 2, 20, 17, 40) }, ticking = false) })
-        for (f in 0..1) add("ramadan $f" to { TableScreen(s, {}, LocalDate.of(2027, 2, 20), first = f) })
+        for (f in 0..1) add("ramadan $f" to { Box(Modifier.height(2600.dp)) { TableScreen(s, {}, LocalDate.of(2027, 2, 20), first = f) } })
         for (f in 0..2) add("moon $f" to { MoonScreen(s, day, first = f) })
         for (f in 0..2) add("duas $f" to { DuasScreen(f) })
         add("settings" to { SettingsScreen(s, {}, {}) })
@@ -134,7 +136,7 @@ class WholeWordsTest {
     @Test fun `the longest towns stand whole on Today`() {
         val towns = Cities.all(ApplicationProvider.getApplicationContext()).map { it.label }.distinct().sortedByDescending { it.substringBefore(',').length }.take(12) + "New Delhi, Delhi" + "New York City, United States"
         val at = mutableStateOf(Design.ZAMEEN to 0); val found = ArrayList<String>()
-        rule.setContent { key(at.value) { Stage(true, at.value.first) { HomeScreen(delhi.copy(design = at.value.first, placeName = towns[at.value.second]), {}, clock = { day.atTime(16, 52, 10) }, ticking = false) } } }
+        rule.setContent { key(at.value) { Stage(true, at.value.first) { Column(Modifier.verticalScroll(rememberScrollState())) { HomeScreen(delhi.copy(design = at.value.first, placeName = towns[at.value.second]), {}, clock = { day.atTime(16, 52, 10) }, ticking = false) } } } }
         for (d in Design.entries) for (i in towns.indices) {
             rule.runOnIdle { at.value = d to i }; rule.waitForIdle()
             val name = towns[i].substringBefore(','); assertTrue("$d does not show $name", texts().any { name in it.layoutInput.text.text })
@@ -145,10 +147,10 @@ class WholeWordsTest {
 
     /** The check itself sees a cut, a broken and a black word. */
     @Test fun `the check finds what it looks for`() {
-        rule.setContent { Column(Modifier.width(60.dp)) {
+        rule.setContent { Box { Column(Modifier.width(60.dp)) {
             Text("Jumada al-Awwal", maxLines = 1, overflow = TextOverflow.Ellipsis); Text("Jumada al-Thani", maxLines = 1, softWrap = false)
             Text("Thiruvananthapuram"); Text("Ink", color = Color.Black); Text("Fine", color = Color.White)
-        } }
+        } } }
         assertEquals(listOf("cut: Jumada al-Awwal", "cut: Jumada al-Thani", "broken: Thiruvananthapuram", "black: Ink"), faults(true))
     }
 }
