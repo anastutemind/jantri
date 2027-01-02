@@ -19,15 +19,23 @@
         android:orientation="vertical"
         android:visibility="gone">
 
-        <Chronometer
-            android:id="@+id/widget_count"
+        <LinearLayout
+            android:id="@+id/widget_count_line"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:fontFamily="sans-serif-light"
-            android:includeFontPadding="false"
-            android:letterSpacing="-0.02"
-            android:maxLines="1" />
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <Chronometer
+                android:id="@+id/widget_count"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-light"
+                android:includeFontPadding="false"
+                android:letterSpacing="-0.02"
+                android:maxLines="1" />
+        </LinearLayout>
     </LinearLayout>
 
     <LinearLayout
@@ -37,14 +45,22 @@
         android:orientation="vertical"
         android:visibility="gone">
 
-        <Chronometer
-            android:id="@+id/widget_small"
+        <LinearLayout
+            android:id="@+id/widget_small_line"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:fontFamily="sans-serif-medium"
-            android:includeFontPadding="false"
-            android:maxLines="1" />
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <Chronometer
+                android:id="@+id/widget_small"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1" />
+        </LinearLayout>
     </LinearLayout>
 
     <LinearLayout
@@ -54,14 +70,22 @@
         android:orientation="vertical"
         android:visibility="gone">
 
-        <TextClock
-            android:id="@+id/widget_clock"
+        <LinearLayout
+            android:id="@+id/widget_clock_line"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:fontFamily="sans-serif"
-            android:includeFontPadding="false"
-            android:textStyle="bold"
-            android:maxLines="1" />
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <TextClock
+                android:id="@+id/widget_clock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif"
+                android:includeFontPadding="false"
+                android:textStyle="bold"
+                android:maxLines="1" />
+        </LinearLayout>
     </LinearLayout>
 </FrameLayout>
