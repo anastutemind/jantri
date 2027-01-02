@@ -3,7 +3,8 @@ name: Try on a phone
 # Builds a copy to try on a phone, walks through it on virtual ones, and keeps the copy, the pictures and the films
 # for two weeks. It holds no key and can release nothing, so it is safe on any pull request.
 on:
-  pull_request:
+  push:
+    branches: [tasbih-clear-check]
 
 permissions:
   contents: read
@@ -21,10 +22,10 @@ jobs:
         with:
           persist-credentials: false
 
-      # The app as it is on the branch this goes into, to put the new one over.
+      # The app as everyone has it from Google Play (3.2.1), to put the new one over.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: 61867fa7602ddba496ad7c9d0dca69d928cbf4ed
           path: older
           persist-credentials: false
 
@@ -42,6 +43,19 @@ jobs:
           (cd older && ./gradlew --no-daemon --console=plain assembleTrial)
           cp older/app/build/outputs/apk/trial/app-trial.apk walk/older.apk
 
+      # And the one that testers have now, 3.4.0.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 8babe1be8235caadfe4233292c8bd4d62e1b5c7f
+          path: testers
+          persist-credentials: false
+
+      - name: Build that one too
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          (cd testers && ./gradlew --no-daemon --console=plain assembleTrial)
+          cp testers/app/build/outputs/apk/trial/app-trial.apk walk/testers.apk
+
       - name: Keep the copy to try
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -54,7 +68,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: older-for-the-update-check
-          path: walk/older.apk
+          path: |
+            walk/older.apk
+            walk/testers.apk
           if-no-files-found: error
           retention-days: 1
 
@@ -65,7 +81,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [zameen, tasbih, zeena, saaya, saahul, update]
+        part: [clear, tasbih, zameen, zeena, saaya, saahul, update, update-testers]
+        android: [36]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -77,23 +94,28 @@ jobs:
           merge-multiple: true
 
       - name: Get what compares pictures
-        run: sudo apt-get install -y -q python3-pil > /dev/null
+        run: sudo apt-get update -q > /dev/null; sudo apt-get install -y -q python3-pil poppler-utils ffmpeg > /dev/null
 
       - name: Start a virtual phone
         env:
           ANDROID_AVD_HOME: ${{ runner.temp }}/avd
+          ANDROID: ${{ matrix.android }}
         run: |
           mkdir -p "$ANDROID_AVD_HOME" walk
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
-          yes | "$tools/sdkmanager" --install emulator platform-tools "system-images;android-34;default;x86_64" > /dev/null || true
-          echo no | "$tools/avdmanager" create avd --name phone --package "system-images;android-34;default;x86_64" --device pixel_6
+          # The plain image where there is one, otherwise the one with Google's parts; both let the walk set the clock.
+          "$tools/sdkmanager" --list > images.txt 2> /dev/null || true
+          for kind in default google_apis; do image="system-images;android-$ANDROID;$kind;x86_64"; grep -qF "$image " images.txt && break; done
+          echo "== $image"
+          yes | "$tools/sdkmanager" --install emulator platform-tools "$image" > /dev/null || true
+          echo no | "$tools/avdmanager" create avd --name phone --package "$image" --device pixel_6
           printf 'hw.keyboard=yes\nhw.ramSize=4096\n' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
           bash .github/phone/start.sh apks/jantri-trial.apk
 
       - name: Walk through the app
-        run: PATH="$ANDROID_HOME/platform-tools:$PATH" /usr/bin/python3 -u .github/phone/walk.py apks/jantri-trial.apk walk ${{ matrix.part }} apks/older.apk
+        run: PATH="$ANDROID_HOME/platform-tools:$PATH" /usr/bin/python3 -u .github/phone/walk.py apks/jantri-trial.apk walk ${{ matrix.part }} apks/older.apk apks/testers.apk
 
       - name: Say why the virtual phone stopped
         if: failure()
@@ -103,9 +125,10 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: walk-${{ matrix.part }}
+          name: walk-${{ matrix.part }}-${{ matrix.android }}
           path: |
             walk/*.png
             walk/*.mp4
             walk/*.txt
+            walk/*.pdf
           retention-days: 14
