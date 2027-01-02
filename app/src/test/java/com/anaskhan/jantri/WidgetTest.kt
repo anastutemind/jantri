@@ -3,10 +3,15 @@ package com.anaskhan.jantri
 import android.app.Application
 import android.graphics.Bitmap
 import androidx.test.core.app.ApplicationProvider
+import com.anaskhan.jantri.core.Design
 import com.anaskhan.jantri.core.Look
 import com.anaskhan.jantri.core.PrayerComputer
 import com.anaskhan.jantri.core.Settings
+import com.anaskhan.jantri.notify.MoonWidget
+import com.anaskhan.jantri.notify.NextWidget
 import com.anaskhan.jantri.notify.WidgetArt
+import com.anaskhan.jantri.notify.WidgetLook
+import com.anaskhan.jantri.notify.WidgetLooks
 import com.anaskhan.jantri.notify.WidgetWords
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -55,6 +60,18 @@ class WidgetTest {
     @Test fun `the week moves on after iftar`() {
         val iftar = PrayerComputer.iftar(PrayerComputer.compute(day, s), s)
         assertEquals("27 Dec", WidgetWords.week(s, at(iftar - 1))[0].date); assertEquals("28 Dec", WidgetWords.week(s, at(iftar))[0].date); assertEquals(7, WidgetWords.week(s, at(iftar)).size)
+    }
+
+    @Test fun `a widget keeps the design chosen for it, and goes with the app until one is`() {
+        val context = ApplicationProvider.getApplicationContext<Application>(); val looks = WidgetLooks(context, MoonWidget::class.java); val app = Settings(design = Design.SAAYA, look = Look.LIGHT)
+        assertEquals(null, looks.of(7))
+        looks.keep(7, WidgetLook(Design.TASBIH, Look.DARK)); looks.keep(8, WidgetLook(Design.ZEENA, Look.SYSTEM))
+        looks.of(7)!!.on(app).let { assertEquals(Design.TASBIH, it.design); assertEquals(Look.DARK, it.look); assertEquals(app, it.copy(design = app.design, look = app.look)) }
+        // A new phone hands out the numbers again: what was 8 is now 7.
+        looks.move(intArrayOf(7, 8), intArrayOf(9, 7))
+        assertEquals(Design.TASBIH, looks.of(9)!!.design); assertEquals(Design.ZEENA, looks.of(7)!!.design); assertEquals(null, looks.of(8))
+        assertEquals(null, WidgetLooks(context, NextWidget::class.java).of(7))
+        looks.keep(9, null); looks.forget(intArrayOf(7)); assertEquals(null, looks.of(9)); assertEquals(null, looks.of(7))
     }
 
     @Test fun pictures() {
