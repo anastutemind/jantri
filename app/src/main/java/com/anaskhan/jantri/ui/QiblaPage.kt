@@ -173,7 +173,7 @@ private fun QiblaObject(s: Settings, way: Double, heading: () -> Float, clock: (
             val n = (EARTH * 2 * px).roundToInt().coerceAtMost(1100); val eye = remember(n, s.lat, s.lng) { EarthEye(s.lat, s.lng, (n * R_EARTH / EARTH / 2).toDouble(), n * 0.5, n * 0.5) }; val seen = remember(eye) { Animatable(0f) }
             val art by produceState<ImageBitmap?>(null, eye, dark) { while (true) { value = EarthArt.of(res, n, n, eye).lit(Overhead.at(clock()), emptyList(), emptyList(), 1.5, 1, !dark).asImageBitmap(); kotlinx.coroutines.delay(300_000) } }
             LaunchedEffect(art != null, eye) { if (art != null) seen.animateTo(1f, tween(500)) }
-            val label = letters(14.5f).copy(shadow = androidx.compose.ui.graphics.Shadow(Color(0xE6050C1E), Offset(0f, 1f), 9f))
+            val label = letters(14.5f)
             val kaaba = remember(eye) { eye.spot(Qibla.KAABA_LAT, Qibla.KAABA_LNG) }; val scale = EARTH * 2 * px / n
             Canvas(modifier) {
                 val c = middle(); val h = turning(); val to = way - h; rotate(-h, c) { earth(c, EARTH * 2 * px, art, dark, seen.value) }; val edge = R_EARTH * px
@@ -186,9 +186,16 @@ private fun QiblaObject(s: Settings, way: Double, heading: () -> Float, clock: (
                     if (near) rotate(to.toFloat(), end) { drawRoundRect(Color(0xFF111111), end - Offset(7 * px, 7 * px), Size(14 * px, 14 * px), CornerRadius(2 * px)); drawRoundRect(Color(0xFFFFD9A0), end - Offset(7 * px, 7 * px), Size(14 * px, 14 * px), CornerRadius(2 * px), style = Stroke(2 * px)) }
                     // Names stand beside their marks, on the side away from the line, and off each other.
                     val right = sin(Math.toRadians(to)) < 0.35; val name = measurer.measure("Makkah", label); val sx = if (right) 1 else -1
-                    fun beside(p: Offset, t: androidx.compose.ui.text.TextLayoutResult, side: Int, down: Float) = drawText(t, Color.White, Offset(if (side > 0) p.x + 15 * px else p.x - 15 * px - t.size.width, p.y - t.size.height / 2f + down * px))
-                    beside(if (near) end else round(c, to, edge * 0.80f), name, sx, 0f)
-                    val town = measurer.measure(if (s.town == "Your point") "You" else s.town, label, maxLines = 1); beside(c, town, sx, if (cos(Math.toRadians(to)) > 0) 13f else -13f)
+                    // Each on its own dark slip, since by day the ground under it can be as bright as the letters.
+                    fun beside(p: Offset, t: androidx.compose.ui.text.TextLayoutResult, side: Int, down: Float) {
+                        val o = Offset(when { side > 0 -> p.x + 24 * px; side < 0 -> p.x - 24 * px - t.size.width; else -> p.x - t.size.width / 2f }, p.y - t.size.height / 2f + down * px); val pad = Offset(8 * px, 2.5f * px); val box = Size(t.size.width + 2 * pad.x, t.size.height + 2 * pad.y)
+                        drawRoundRect(Color(0xB3081226), o - pad, box, CornerRadius(box.height / 2)); drawText(t, Color.White, o)
+                    }
+                    // When the line lies on its side, the names go over and under it instead.
+                    val rise = cos(Math.toRadians(to)); val lying = kotlin.math.abs(rise) < 0.7; val spot = if (near) end else round(c, to, edge * 0.80f)
+                    val town = measurer.measure(if (s.town == "Your point") "You" else s.town, label, maxLines = 1)
+                    if (lying) { val inward = (-sin(Math.toRadians(to)) * kotlin.math.abs(rise) * name.size.width * 0.8).toFloat(); beside(spot + Offset(inward, 0f), name, 0, if (rise > 0) -25f else 25f); beside(c, town, 0, if (rise > 0) 28f else -28f) }
+                    else { beside(spot, name, sx, 0f); beside(c, town, sx, if (rise > 0) 17f else -17f) }
                 }
                 drawCircle(Color.White.copy(alpha = 0.5f), 12 * px, c, style = Stroke(2 * px)); drawCircle(Color.White, 7 * px, c)
             }
