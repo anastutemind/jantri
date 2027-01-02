@@ -375,8 +375,12 @@ def light(design):
     spots = {}
     for n, page in enumerate(("today", "ramadan", "moon", "duas", "settings")):
         tab(n, 3)
-        top()
-        spots[page] = next((b for w, b in words() if w.startswith("Switch to light theme")), None)
+        # On a slow phone a pull can fall short and leave the head of the page out of view.
+        for _ in range(3):
+            top()
+            spots[page] = next((b for w, b in words() if w.startswith("Switch to light theme")), None)
+            if spots[page]:
+                break
     print("   the switch stands at", spots, flush=True)
     middles = [((b[0] + b[2]) // 2, (b[1] + b[3]) // 2) for b in spots.values() if b]
     if len(middles) < 5 or max(max(m) - min(m) for m in zip(*middles)) > 6:
