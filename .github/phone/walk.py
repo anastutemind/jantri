@@ -473,8 +473,35 @@ def qibla(design):
     time.sleep(2)
     shot(f"{design}-place-dark")
     small(f"{design}-place-dark")
+    # A town and two months whose names were once cut short.
+    town("New Delhi")
+    tab(0, 4)
+    top()
+    want("the town on Today", "New Delhi")
+    small(f"{design}-today-delhi")
+    tab(2, 6)
+    top()
+    press("Dates", 4)
+    swipe(0.5, 0.8, 0.5, 0.3, 700, 2)
+    want("the longest month", "Jumada al-Awwal")
+    small(f"{design}-moon-dates")
+    top()
+    tab(4, 3)
+    settings_page("Place")
+    town("Panaji")
     press("Back")
     alive(f"{design} place")
+
+
+def town(name):
+    """Picks a town from the place page, which is open."""
+    press("Find your town", 3)
+    press("Search a town")
+    shell(f"input text '{name.replace(' ', '%s')}'")
+    time.sleep(3)
+    x0, y0, x1, y1 = [b for n, b in words() if n.startswith(name)][-1]
+    shell(f"input tap {(x0 + x1) // 2} {(y0 + y1) // 2}")
+    time.sleep(4)
 
 
 def play(design):
