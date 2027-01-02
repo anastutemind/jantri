@@ -20,9 +20,32 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import com.anaskhan.jantri.core.Look
 import com.anaskhan.jantri.core.Settings
-import com.anaskhan.jantri.ui.WidgetPaint
+import com.anaskhan.jantri.ui.Live
+import com.anaskhan.jantri.ui.WidgetFaces
 import com.anaskhan.jantri.ui.skinOf
 import java.time.LocalDateTime
+import kotlin.math.sqrt
+
+/** The widgets there are: the name each goes by, the size in dp it is meant for, and what it says to someone who cannot see it. */
+enum class WidgetKind(val title: String, val w: Int, val h: Int) {
+    NEXT("Next prayer", 166, 166), HIJRI("Hijri date", 166, 166), PRAYERS("Five prayers", 344, 84), TODAY("Today", 344, 166), MONTH("Hijri month", 344, 344), FULL("The whole day", 344, 500),
+    WEEK("Sehri and iftar this week", 344, 220), MOON("Tonight's moon", 166, 166), RAMADAN("Countdown to Ramadan", 166, 166);
+
+    fun words(s: Settings, at: LocalDateTime): String {
+        fun of(m: com.anaskhan.jantri.ui.Moment, d: WidgetDay) = "${m.mark.label} ${d.full(m.minute)}"
+        return when (this) {
+            NEXT -> WidgetDay(s, at).let { d -> "Next prayer: ${d.prayer.first.mark.label} at ${d.full(d.prayer.first.minute)}. ${d.date}." }
+            HIJRI -> WidgetDay(s, at).let { d -> "${d.date}. ${d.west}." }
+            PRAYERS -> WidgetDay(s, at).let { d -> "${d.date}. ${d.all.filter { it.mark in WidgetDay.five }.joinToString(", ") { of(it, d) }}. Next is ${d.prayer.first.mark.label}." }
+            TODAY -> WidgetDay(s, at).let { d -> "${d.date}, ${d.west}. ${d.next.label.removeSuffix(" in")} at ${d.full(d.of(d.mark).minute)}." }
+            MONTH -> WidgetDay(s, at).let { d -> "${d.month.name} ${d.month.year}. Today is the ${d.hijriDay}." + (d.feast?.let { (title, date, far) -> " $title, $date, $far." } ?: "") }
+            FULL -> WidgetDay(s, at).let { d -> "${d.date}, ${d.west}. ${d.all.joinToString(", ") { of(it, d) }}. Makruh ${d.makruh.joinToString(", ") { com.anaskhan.jantri.ui.Moments.span(it, s) }}." }
+            MOON -> WidgetWords.of(s, at).let { t -> "The moon tonight. ${t.date}. ${t.ramadan}." }
+            WEEK -> WidgetWords.week(s, at).joinToString(". ") { "${it.day} ${it.date}: sehri ends ${it.sehri}, iftar ${it.iftar}" }
+            RAMADAN -> WidgetWords.countdown(s, at).let { r -> "${r.top} ${r.big} ${r.under}. ${r.foot}." }
+        }
+    }
+}
 
 /** The pictures the widgets are made of. A home screen can only show a picture, so each is drawn whole. */
 class WidgetArt(private val context: Context, private val s: Settings) {
@@ -31,32 +54,34 @@ class WidgetArt(private val context: Context, private val s: Settings) {
         Look.DARK -> true
         Look.SYSTEM -> context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
     }
-    private val skin = skinOf(s.design, dark)
-    /** The colour of the countdown, which is a live view and not part of the picture. */
-    val accent: Int get() = skin.accent.toArgb()
 
-    private fun paint(d: Float) = WidgetPaint(context.resources, s, skin, TextMeasurer(createFontFamilyResolver(context), Density(d, 1f), LayoutDirection.Ltr, 0))
+    /** What is on or comes next, for the small mark on a notification. */
+    val accent: Int get() = skinOf(s.design, dark).accent.toArgb()
 
-    /** Draws on a [w] by [h] dp card with rounded corners. */
-    private fun card(w: Int, h: Int, draw: DrawScope.(WidgetPaint) -> Unit): Bitmap {
-        // Large widgets on dense screens are drawn a little under full sharpness, to stay inside what a launcher accepts.
-        val d = minOf(context.resources.displayMetrics.density, 1100f / w, 1100f / h); val paint = paint(d)
+    /** One widget's picture, and the counter or clock that has to be laid over it. */
+    internal class Drawn(val picture: Bitmap, val live: List<Live>)
+
+    /**
+     * Draws [kind] on a [w] by [h] dp card with rounded corners. It is one of [of] pictures handed over together. With
+     * [still], the counter is painted into it, for a picture that is only looked at.
+     */
+    internal fun draw(kind: WidgetKind, w: Int, h: Int, at: LocalDateTime, of: Int = 1, still: Boolean = false, density: Float = context.resources.displayMetrics.density): Drawn {
+        // A launcher takes no more than one and a half screens of pictures, so large widgets are drawn a little under full sharpness.
+        val m = context.resources.displayMetrics; val most = 1.2f * m.widthPixels * m.heightPixels / of
+        val d = minOf(density, 2000f / maxOf(w, h), sqrt(most / (w * h)))
         val out = Bitmap.createBitmap((w * d).toInt(), (h * d).toInt(), Bitmap.Config.ARGB_8888); val size = Size(out.width.toFloat(), out.height.toFloat())
+        val paint = WidgetFaces(context.resources, s, skinOf(s.design, dark), TextMeasurer(createFontFamilyResolver(context), Density(d, 1f), LayoutDirection.Ltr, 0), if (still) at else null)
         CanvasDrawScope().draw(Density(d, 1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(out.asImageBitmap()), size) {
-            clipPath(Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), CornerRadius(24 * d))) }) { draw(paint) }
+            clipPath(Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), CornerRadius(24 * d))) }) { paint(kind, paint, at) }
         }
-        return out
+        return Drawn(out, paint.live)
     }
 
-    /** How wide a word comes out, for what is placed after it. */
-    fun wide(text: String, size: Float) = paint(2f).wide(text, size)
-
-    fun today(w: Int, h: Int, at: LocalDateTime, t: WidgetWords): Bitmap = card(w, h) { with(it) { today(at, t) } }
-    fun prayers(w: Int, h: Int, at: LocalDateTime, t: WidgetWords): Bitmap = card(w, h) { with(it) { prayers(at, t) } }
-    fun next(w: Int, h: Int, at: LocalDateTime, t: WidgetWords): Bitmap = card(w, h) { with(it) { next(at, t) } }
-    fun week(w: Int, h: Int, days: List<WidgetWords.Companion.Fast>): Bitmap = card(w, h) { with(it) { week(days) } }
-    fun ramadan(w: Int, h: Int, r: WidgetWords.Companion.Count): Bitmap = card(w, h) { with(it) { ramadan(r) } }
-    fun moon(w: Int, h: Int, at: LocalDateTime, t: WidgetWords): Bitmap = card(w, h) { with(it) { moon(at, t) } }
-
-    companion object { const val TALL = WidgetPaint.TALL }
+    private fun DrawScope.paint(kind: WidgetKind, p: WidgetFaces, at: LocalDateTime) = with(p) {
+        when (kind) {
+            WidgetKind.NEXT -> next(WidgetDay(s, at)); WidgetKind.HIJRI -> hijri(WidgetDay(s, at)); WidgetKind.PRAYERS -> prayers(WidgetDay(s, at))
+            WidgetKind.TODAY -> today(WidgetDay(s, at)); WidgetKind.MONTH -> month(WidgetDay(s, at)); WidgetKind.FULL -> full(WidgetDay(s, at))
+            WidgetKind.WEEK -> week(WidgetWords.week(s, at)); WidgetKind.MOON -> moon(at, WidgetWords.of(s, at)); WidgetKind.RAMADAN -> ramadan(WidgetWords.countdown(s, at))
+        }
+    }
 }

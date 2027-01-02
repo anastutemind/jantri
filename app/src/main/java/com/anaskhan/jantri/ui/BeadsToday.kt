@@ -136,10 +136,10 @@ private fun curve(y: Float): Float { val q = 4.46f - y / 100; return 74f + 7f * 
 private class Sprites(val stones: List<ImageBitmap?>, val seed: ImageBitmap?, val clay: ImageBitmap?, val cord: ImageBitmap?, val shades: List<ImageBitmap?>)
 
 /** The words of what has passed, quiet but still easy to read on the cloth. */
-private fun gone(skin: Skin) = skin.soft.copy(alpha = if (skin.dark) 0.82f else 0.96f)
+internal fun gone(skin: Skin) = skin.soft.copy(alpha = if (skin.dark) 0.82f else 0.96f)
 
 /** A stone that has passed steps back into the cloth, though its colour can still be told. */
-private fun faded(by: Float, dark: Boolean): ColorFilter? {
+internal fun faded(by: Float, dark: Boolean): ColorFilter? {
     if (by <= 0f) return null
     val grey = ColorMatrix().apply { setToSaturation(1 - 0.18f * by) }; val (k, add) = if (dark) (1 - 0.36f * by) to 0f else (1 - 0.42f * by) to 92f * by
     for (row in 0..2) { for (c in 0..2) grey[row, c] *= k; grey[row, 4] = add }

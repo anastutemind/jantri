@@ -26,7 +26,12 @@ class WidgetLooks(context: Context, private val kind: Class<*>) {
     /** Null puts the widget back with the app. */
     fun keep(id: Int, choice: WidgetLook?) = prefs.edit().apply { if (choice == null) remove(key(id)) else putString(key(id), "${choice.design.name} ${choice.look.name}") }.apply()
 
-    fun forget(ids: IntArray) = prefs.edit().apply { ids.forEach { remove(key(it)) } }.apply()
+    /** A widget was drawn: the first time is remembered. */
+    fun met(id: Int, now: Long = System.currentTimeMillis()) { if (!prefs.contains("${key(id)} since")) prefs.edit().putLong("${key(id)} since", now).apply() }
+    /** Whether the widget is only now being put on the home screen, rather than changed there later. */
+    fun fresh(id: Int, now: Long = System.currentTimeMillis()) = now - prefs.getLong("${key(id)} since", now) < 15_000
+
+    fun forget(ids: IntArray) = prefs.edit().apply { ids.forEach { remove(key(it)); remove("${key(it)} since") } }.apply()
 
     /** On a new phone the widgets come back under other numbers. */
     fun move(old: IntArray, new: IntArray) {

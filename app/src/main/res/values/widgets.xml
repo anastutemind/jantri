@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="today_widget">The sky over your place, with a countdown to sehri or iftar</string>
+    <string name="full_widget">The whole day: both calendars, every prayer time, a counter to the next, and the makruh times</string>
+    <string name="today_widget">The Islamic date, a counter to what comes next, sehri, iftar and the makruh time</string>
+    <string name="next_widget">The next prayer, its time and how long to it</string>
     <string name="prayers_widget">All five prayer times, with the next one marked</string>
+    <string name="hijri_widget">The Islamic date, with the other date under it</string>
+    <string name="month_widget">The Islamic month, each day with its other date, and the special nights marked</string>
     <string name="moon_widget">Tonight\'s moon and the days left until Ramadan</string>
-    <string name="next_widget">The next prayer and its time</string>
     <string name="week_widget">When sehri ends and iftar begins on the coming days</string>
     <string name="ramadan_widget">Days left to Ramadan, and the day of the fast during it</string>
 </resources>

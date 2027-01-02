@@ -1,33 +1,38 @@
 package com.anaskhan.jantri.notify
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
 import android.widget.RemoteViews
+import androidx.compose.ui.graphics.toArgb
 import com.anaskhan.jantri.MainActivity
 import com.anaskhan.jantri.R
 import com.anaskhan.jantri.core.Design
 import com.anaskhan.jantri.core.Look
 import com.anaskhan.jantri.core.Settings
 import com.anaskhan.jantri.core.Store
+import com.anaskhan.jantri.ui.EarthArt
+import com.anaskhan.jantri.ui.Live
 import java.time.LocalDateTime
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.Executors
+import kotlin.math.roundToInt
 
-/** Shared by all of Jantri's widgets: each only says what it looks like at its size. */
-abstract class PictureWidget : AppWidgetProvider() {
-    protected abstract fun views(context: Context, s: Settings, w: Int, h: Int): RemoteViews
-
+/** Shared by all of Jantri's widgets: each only says which it is. */
+abstract class PictureWidget(val kind: WidgetKind) : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = later(context) { show(it, manager, ids) }
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) = later(context) { show(it, manager, intArrayOf(id)) }
 
@@ -40,88 +45,97 @@ abstract class PictureWidget : AppWidgetProvider() {
         worker.execute { try { work(context.applicationContext) } finally { wait?.finish() } }
     }
 
-    private fun show(context: Context, manager: AppWidgetManager, ids: IntArray, s: Settings = Store(context).load()) {
-        val looks = WidgetLooks(context, javaClass)
+    private fun show(context: Context, manager: AppWidgetManager, ids: IntArray, s: Settings = Store(context).load()) = synchronized(worker) {
+        val looks = WidgetLooks(context, javaClass); val at = LocalDateTime.now(s.zone)
         for (id in ids) runCatching {
-            val o = manager.getAppWidgetOptions(id)
-            // Upright, a widget is as narrow and as tall as it gets.
-            val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: 320
-            val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 150
-            manager.updateAppWidget(id, views(context, looks.of(id)?.on(s) ?: s, w, h))
+            looks.met(id); val (w, h) = room(manager.getAppWidgetOptions(id)); manager.updateAppWidget(id, views(context, looks.of(id)?.on(s) ?: s, w, h, at))
         }
+        WidgetTurn.set(context, s, at)
     }
 
-    /** The live countdown can only have the lettering its layout was made with, so each lettering has a layout. */
-    private fun layout(s: Settings) = when (s.design) { Design.ZAMEEN -> R.layout.today_widget; Design.TASBIH -> R.layout.today_widget_beads; Design.SAAYA -> R.layout.today_widget_dial; Design.ZEENA, Design.SAAHUL -> R.layout.today_widget_stairs }
+    /** Upright, a widget is as narrow and as tall as it gets. */
+    internal fun room(o: Bundle): Pair<Int, Int> =
+        (o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: kind.w) to (o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: kind.h)
 
-    protected fun picture(context: Context, s: Settings, words: String, draw: WidgetArt.() -> Bitmap) = RemoteViews(context.packageName, layout(s)).apply {
+    /** The live views can only have the lettering their layout was made with, so each design has a layout. */
+    private fun layout(s: Settings) = when (s.design) { Design.ZAMEEN -> R.layout.today_widget; Design.TASBIH -> R.layout.today_widget_beads; Design.SAAYA -> R.layout.today_widget_dial; Design.ZEENA -> R.layout.today_widget_stairs; Design.SAAHUL -> R.layout.today_widget_weights }
+
+    internal fun views(context: Context, s: Settings, w: Int, h: Int, at: LocalDateTime) = RemoteViews(context.packageName, layout(s)).apply {
         // The home screen is given both and turns with the phone by itself; before Android 12 it can only be given one.
-        if (s.look == Look.SYSTEM && Build.VERSION.SDK_INT >= 31) setIcon(R.id.widget_art, "setImageIcon", Icon.createWithBitmap(WidgetArt(context, s.copy(look = Look.LIGHT)).draw()), Icon.createWithBitmap(WidgetArt(context, s.copy(look = Look.DARK)).draw()))
-        else setImageViewBitmap(R.id.widget_art, WidgetArt(context, s).draw())
-        setContentDescription(R.id.widget_art, words)
-        setViewVisibility(R.id.widget_count, View.GONE)
+        val both = s.look == Look.SYSTEM && Build.VERSION.SDK_INT >= 31
+        val (day, night) = if (both) WidgetArt(context, s.copy(look = Look.LIGHT)).draw(kind, w, h, at, of = 2) to WidgetArt(context, s.copy(look = Look.DARK)).draw(kind, w, h, at, of = 2) else WidgetArt(context, s).draw(kind, w, h, at).let { it to it }
+        if (both && Build.VERSION.SDK_INT >= 31) setIcon(R.id.widget_art, "setImageIcon", Icon.createWithBitmap(day.picture), Icon.createWithBitmap(night.picture)) else setImageViewBitmap(R.id.widget_art, day.picture)
+        setContentDescription(R.id.widget_art, kind.words(s, at))
+        val dp = context.resources.displayMetrics.density; val to = lazy { WidgetDay(s, at).let { if (kind == WidgetKind.NEXT) it.prayer.second else it.next.at } }
+        listOf(Live.Kind.COUNT to R.id.widget_count, Live.Kind.SMALL to R.id.widget_small, Live.Kind.CLOCK to R.id.widget_clock).forEach { (what, id) ->
+            val i = day.live.indexOfFirst { it.kind == what }; setViewVisibility(id, if (i < 0) View.GONE else View.VISIBLE); val v = day.live.getOrNull(i) ?: return@forEach
+            // Each lies right across the widget, and its padding puts the line where the picture has left room for it.
+            val (left, right) = when (v.at) { Live.At.LEFT -> v.x to 0f; Live.At.RIGHT -> 0f to w - v.x; Live.At.MIDDLE -> maxOf(0f, 2 * v.x - w) to maxOf(0f, w - 2 * v.x) }
+            setViewPadding(id, (left * dp).roundToInt(), (v.top * dp).roundToInt(), (right * dp).roundToInt(), 0)
+            setInt(id, "setGravity", when (v.at) { Live.At.LEFT -> Gravity.LEFT; Live.At.RIGHT -> Gravity.RIGHT; Live.At.MIDDLE -> Gravity.CENTER_HORIZONTAL }); setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_PX, v.size * dp)
+            if (both && Build.VERSION.SDK_INT >= 31) setColorInt(id, "setTextColor", v.ink.toArgb(), night.live[i].ink.toArgb()) else setTextColor(id, v.ink.toArgb())
+            if (what == Live.Kind.CLOCK) { val format = if (s.use24Hour) "'Now' HH:mm" else "'Now' h:mm"; setCharSequence(id, "setFormat12Hour", format); setCharSequence(id, "setFormat24Hour", format); setString(id, "setTimeZone", s.zone.id) }
+            else { setChronometerCountDown(id, true); setChronometer(id, SystemClock.elapsedRealtime() + ChronoUnit.MILLIS.between(ZonedDateTime.now(s.zone), to.value), if (what == Live.Kind.SMALL) "in %s" else null, true) }
+        }
         setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(context, 1, Intent(context, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
     }
 
     companion object {
         private val worker = Executors.newSingleThreadExecutor()
-        private val all get() = listOf(TodayWidget(), PrayersWidget(), MoonWidget(), NextWidget(), WeekWidget(), RamadanWidget())
+        /** Every kind there is, in the order they are offered. */
+        val all by lazy { listOf(FullWidget(), TodayWidget(), NextWidget(), PrayersWidget(), HijriDateWidget(), HijriMonthWidget(), MoonWidget(), WeekWidget(), RamadanWidget()) }
+
+        fun ids(context: Context, kind: PictureWidget): IntArray = AppWidgetManager.getInstance(context)?.getAppWidgetIds(ComponentName(context, kind.javaClass)) ?: IntArray(0)
+
+        /** Which of them the widget numbered [id] is, or null if it is not one of this app's. */
+        fun of(context: Context, id: Int): PictureWidget? = AppWidgetManager.getInstance(context)?.getAppWidgetInfo(id)?.provider?.let { p -> all.find { p.packageName == context.packageName && p.className == it.javaClass.name } }
+
+        /** Draws one widget, in the look just chosen for it. */
+        fun redraw(context: Context, kind: PictureWidget, id: Int) { val app = context.applicationContext; worker.execute { AppWidgetManager.getInstance(app)?.let { kind.show(app, it, intArrayOf(id)) } } }
 
         fun refresh(context: Context, s: Settings) {
             val manager = AppWidgetManager.getInstance(context) ?: return
-            for (kind in all) manager.getAppWidgetIds(ComponentName(context, kind.javaClass)).takeIf { it.isNotEmpty() }?.let { kind.show(context, manager, it, s) }
+            for (kind in all) ids(context, kind).takeIf { it.isNotEmpty() }?.let { kind.show(context, manager, it, s) }
+            // The maps of the Earth are large, and nobody needs them until the next time.
+            EarthArt.Maps.drop()
         }
+
+        /** [refresh] away from the screen's own thread, and [done] when it is finished. */
+        fun later(context: Context, done: () -> Unit = {}) { val app = context.applicationContext; worker.execute { try { refresh(app, Store(app).load()) } finally { done() } } }
     }
 }
 
-/** The sky now, and the time to the next of sehri and iftar. */
-class TodayWidget : PictureWidget() {
-    override fun views(context: Context, s: Settings, w: Int, h: Int): RemoteViews {
-        val at = LocalDateTime.now(s.zone); val t = WidgetWords.of(s, at)
-        return picture(context, s, "${t.date}, ${t.place}. ${t.first} ${t.firstTime}. ${t.second} ${t.secondTime}.") { today(w, h, at, t) }.apply {
-            if (h >= WidgetArt.TALL) {
-                setViewVisibility(R.id.widget_count, View.VISIBLE)
-                setChronometer(R.id.widget_count, SystemClock.elapsedRealtime() + ChronoUnit.MILLIS.between(ZonedDateTime.now(s.zone), t.firstAt), "in %s", true)
-                setChronometerCountDown(R.id.widget_count, true)
-                if (s.look == Look.SYSTEM && Build.VERSION.SDK_INT >= 31) setColorInt(R.id.widget_count, "setTextColor", WidgetArt(context, s.copy(look = Look.LIGHT)).accent, WidgetArt(context, s.copy(look = Look.DARK)).accent)
-                else setTextColor(R.id.widget_count, WidgetArt(context, s).accent)
-                setViewPadding(R.id.widget_count, ((18 + WidgetArt(context, s).wide(t.first, 14f) + 5) * context.resources.displayMetrics.density).toInt(), 0, 0, 0)
-            }
+/** The day, the counter to the next time, the fast and the makruh time. */
+class TodayWidget : PictureWidget(WidgetKind.TODAY)
+class PrayersWidget : PictureWidget(WidgetKind.PRAYERS)
+class MoonWidget : PictureWidget(WidgetKind.MOON)
+class NextWidget : PictureWidget(WidgetKind.NEXT)
+class WeekWidget : PictureWidget(WidgetKind.WEEK)
+class RamadanWidget : PictureWidget(WidgetKind.RAMADAN)
+class HijriDateWidget : PictureWidget(WidgetKind.HIJRI)
+class HijriMonthWidget : PictureWidget(WidgetKind.MONTH)
+class FullWidget : PictureWidget(WidgetKind.FULL)
+
+/**
+ * Draws the widgets again when something on them changes: a time comes, a makruh stretch begins or ends, the Islamic day
+ * turns at maghrib or the other one at midnight. In between it does so every quarter of an hour, for what moves with the
+ * day, like a shadow or the Earth. It never wakes a sleeping phone; what is due then is drawn as soon as the phone wakes.
+ */
+class WidgetTurn : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) { val wait = goAsync(); PictureWidget.later(context) { wait?.finish() } }
+
+    companion object {
+        private const val EVERY = 15L
+
+        /** When to draw again, seen from [at]. */
+        fun after(s: Settings, at: LocalDateTime): LocalDateTime = minOf(WidgetDay.turn(s, at), at.plusMinutes(EVERY))
+
+        fun set(context: Context, s: Settings, at: LocalDateTime) {
+            val am = context.getSystemService(AlarmManager::class.java) ?: return
+            val pi = PendingIntent.getBroadcast(context, 0, Intent(context, WidgetTurn::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            // A moment after the minute has begun, so that the time has really come.
+            val due = after(s, at).atZone(s.zone).toInstant().toEpochMilli() + 400
+            runCatching { if (Scheduler.canScheduleExact(context)) am.setExact(AlarmManager.RTC, due, pi) else am.setWindow(AlarmManager.RTC, due, 10 * 60 * 1000L, pi) }
         }
-    }
-}
-
-class PrayersWidget : PictureWidget() {
-    override fun views(context: Context, s: Settings, w: Int, h: Int): RemoteViews {
-        val at = LocalDateTime.now(s.zone); val t = WidgetWords.of(s, at)
-        return picture(context, s, "${t.date}. " + t.prayers.joinToString(", ") { "${it.first} ${it.second}" } + ". Next is ${t.prayers[t.next].first}.") { prayers(w, h, at, t) }
-    }
-}
-
-class MoonWidget : PictureWidget() {
-    override fun views(context: Context, s: Settings, w: Int, h: Int): RemoteViews {
-        val at = LocalDateTime.now(s.zone); val t = WidgetWords.of(s, at)
-        return picture(context, s, "The moon tonight. ${t.date}. ${t.ramadan}.") { moon(w, h, at, t) }
-    }
-}
-
-class NextWidget : PictureWidget() {
-    override fun views(context: Context, s: Settings, w: Int, h: Int): RemoteViews {
-        val at = LocalDateTime.now(s.zone); val t = WidgetWords.of(s, at); val (name, time) = t.prayers[t.next]
-        return picture(context, s, "Next prayer: $name at $time. ${t.date}.") { next(w, h, at, t) }
-    }
-}
-
-class WeekWidget : PictureWidget() {
-    override fun views(context: Context, s: Settings, w: Int, h: Int): RemoteViews {
-        val days = WidgetWords.week(s, LocalDateTime.now(s.zone))
-        return picture(context, s, days.joinToString(". ") { "${it.day} ${it.date}: sehri ends ${it.sehri}, iftar ${it.iftar}" }) { week(w, h, days) }
-    }
-}
-
-class RamadanWidget : PictureWidget() {
-    override fun views(context: Context, s: Settings, w: Int, h: Int): RemoteViews {
-        val r = WidgetWords.countdown(s, LocalDateTime.now(s.zone))
-        return picture(context, s, "${r.top} ${r.big} ${r.under}. ${r.foot}.") { ramadan(w, h, r) }
     }
 }

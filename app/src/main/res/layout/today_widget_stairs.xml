@@ -11,16 +11,25 @@
         android:importantForAccessibility="yes"
         android:scaleType="fitXY" />
 
-    <!-- Counts down by itself, beside the words it belongs to, so the widget never has to be redrawn for it. -->
+    <!-- These go on by themselves, over the place the picture leaves for them, so the widget never has to be redrawn for them. -->
     <Chronometer
         android:id="@+id/widget_count"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom|start"
-        android:layout_marginBottom="76.4dp"
-        android:fontFamily="@font/outfit_medium"
-        android:textColor="#FFEBC873"
+        android:fontFamily="@font/outfit_semibold"
+        android:fontFeatureSettings="lnum, tnum"
         android:includeFontPadding="false"
-        android:textSize="14dp"
+        android:letterSpacing="-0.02"
+        android:maxLines="1"
+        android:visibility="gone" />
+
+    <Chronometer
+        android:id="@+id/widget_small"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fontFamily="@font/outfit_medium"
+        android:fontFeatureSettings="lnum, tnum"
+        android:includeFontPadding="false"
+        android:maxLines="1"
         android:visibility="gone" />
 </FrameLayout>

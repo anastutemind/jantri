@@ -56,11 +56,11 @@ import java.time.LocalDate
 import kotlin.math.roundToInt
 
 /** The stairs with the ball on step nought, one, two and so on, each with the step after it in clay red. */
-private val lightStairs = intArrayOf(R.drawable.zeena_1_light, R.drawable.zeena_2_light, R.drawable.zeena_3_light, R.drawable.zeena_4_light, R.drawable.zeena_5_light, R.drawable.zeena_6_light)
-private val darkStairs = intArrayOf(R.drawable.zeena_1, R.drawable.zeena_2, R.drawable.zeena_3, R.drawable.zeena_4, R.drawable.zeena_5, R.drawable.zeena_6)
+internal val lightStairs = intArrayOf(R.drawable.zeena_1_light, R.drawable.zeena_2_light, R.drawable.zeena_3_light, R.drawable.zeena_4_light, R.drawable.zeena_5_light, R.drawable.zeena_6_light)
+internal val darkStairs = intArrayOf(R.drawable.zeena_1, R.drawable.zeena_2, R.drawable.zeena_3, R.drawable.zeena_4, R.drawable.zeena_5, R.drawable.zeena_6)
 
 /** The pictures are 412 by 892. The first step's face begins at [HEAD], each face is [PITCH] high, and a step's top is [TREAD] deep. */
-private const val HEAD = 262f; private const val PITCH = 57f; private const val TREAD = 29f; private const val STEPS = 9
+internal const val HEAD = 262f; internal const val PITCH = 57f; internal const val TREAD = 29f; internal const val STEPS = 9
 /** How far out each step stands, when the ball is on step [now]. */
 internal fun stepEdges(now: Int): FloatArray {
     val e = FloatArray(STEPS); e[0] = 178f
@@ -68,21 +68,21 @@ internal fun stepEdges(now: Int): FloatArray {
     e[STEPS - 1] = 412f; return e
 }
 /** The ball: half its width, and how far its middle stands above the front edge of the step it is on. */
-private const val BALL = 21.5f; private const val SEAT = 33.5f
+internal const val BALL = 21.5f; internal const val SEAT = 33.5f
 /** The painted ribs that stand for the makruh minutes take this much of a step. */
 private const val RIBS = 30f
 
-private class Step(val m: Moment, val date: LocalDate)
+internal class Step(val m: Moment, val date: LocalDate)
 
 /** The day as stairs: which times, in which order, and the step the ball is on. After Isha the stairs begin with Isha, and the morning follows. */
-private class Stairs(val steps: List<Step>, val now: Int) {
+internal class Stairs(val steps: List<Step>, val now: Int) {
     /** The step in red is the time the counter runs to. Sunrise is no such time, so from the step of Fajr that is Dhuhr. */
     val next get() = if (steps[now].m.mark == Mark.FAJR) now + 2 else now + 1
 }
 
-private fun stairs(v: TodayView): Stairs {
-    val today = v.now.toLocalDate(); val minute = v.now.hour * 60 + v.now.minute; val mark = nextMark(v.label)
-    fun day(d: LocalDate) = Moments.of(d, v.s).map { Step(it, d) }
+internal fun stairs(now: java.time.LocalDateTime, label: String, s: com.anaskhan.jantri.core.Settings): Stairs {
+    val today = now.toLocalDate(); val minute = now.hour * 60 + now.minute; val mark = nextMark(label)
+    fun day(d: LocalDate) = Moments.of(d, s).map { Step(it, d) }
     if (mark == Mark.TAHAJJUD) {
         val first = if (minute < day(today).first().m.minute) today else today.plusDays(1)
         return Stairs(day(first.minusDays(1)).takeLast(2) + day(first).dropLast(2), 1)
@@ -92,14 +92,14 @@ private fun stairs(v: TodayView): Stairs {
     // On a fast the counter runs straight to iftar, so its step comes before Maghrib's.
     val a = all.indexOfFirst { it.m.mark == Mark.MAGHRIB }; if (mark == Mark.IFTAR && minute < all[a].m.minute) all.add(a, all.removeAt(a + 1))
     val at = all.indexOfFirst { it.m.mark == mark }
-    val now = if (mark == Mark.DHUHR && minute < all[at - 1].m.minute) at - 2 else (at - 1).coerceIn(0, STEPS - 2)
+    val on = if (mark == Mark.DHUHR && minute < all[at - 1].m.minute) at - 2 else (at - 1).coerceIn(0, STEPS - 2)
     // The ball never stands on the top step, where it would cover the countdown: the evening before goes above it.
     // Nor is the coming time ever the lowest step, whose colour would run on under the makruh line and the tabs: the night's first step goes below it.
-    return when { now == 0 -> Stairs(listOf(day(d.minusDays(1)).last()) + all.dropLast(1), 1); now > STEPS - 3 -> Stairs(all.drop(1) + day(d.plusDays(1)).first(), now - 1); else -> Stairs(all, now) }
+    return when { on == 0 -> Stairs(listOf(day(d.minusDays(1)).last()) + all.dropLast(1), 1); on > STEPS - 3 -> Stairs(all.drop(1) + day(d.plusDays(1)).first(), on - 1); else -> Stairs(all, on) }
 }
 
 /** Where along its step the ball is, nought to one: slower over the painted ribs, which are drawn wider than those minutes are. */
-private fun Stairs.along(minute: Float, date: LocalDate): Float {
+internal fun Stairs.along(minute: Float, date: LocalDate): Float {
     val a = steps[now]; val b = steps[now + 1]; fun at(s: Step, m: Int) = m + (s.date.toEpochDay() - date.toEpochDay()) * 1440f
     val from = at(a, a.m.minute); val to = at(b, b.m.minute).coerceAtLeast(from + 1); return ((minute - from) / (to - from)).coerceIn(0f, 1f)
 }
@@ -108,7 +108,7 @@ private fun Stairs.along(minute: Float, date: LocalDate): Float {
 internal fun StairsToday(v: TodayView) {
     val s = v.s; val skin = LocalSkin.current; val type = MaterialTheme.typography; val scale = LocalDensity.current.fontScale.coerceAtLeast(1f); val page = page(); val play = LocalPlay.current
     val res = LocalContext.current.resources; val today = v.now.toLocalDate(); val minute = v.now.hour * 60 + v.now.minute + v.now.second / 60f
-    val st = remember(v.label, today, s, minute.toInt()) { stairs(v) }; val here = st.steps[st.now].let { it.date.toEpochDay() * 9 + it.m.mark.ordinal }.toInt()
+    val st = remember(v.label, today, s, minute.toInt()) { stairs(v.now.toLocalDateTime(), v.label, s) }; val here = st.steps[st.now].let { it.date.toEpochDay() * 9 + it.m.mark.ordinal }.toInt()
     // The picture follows the ball, not the clock: it changes when the ball has landed.
     var shown by remember { mutableStateOf(st) }; var key by remember { mutableIntStateOf(here) }
     val stay = here == key; if (stay && shown !== st) shown = st
@@ -180,7 +180,7 @@ internal fun StairsToday(v: TodayView) {
 }
 
 /** How much wider than the ball the picture of its shadow is. */
-private const val CAST = 7.4f
+internal const val CAST = 7.4f
 
 /** One leg of the ball's way: it is at [x] on step [y] at second [at], having risen [up] steps on the way, and lands [loud]. */
 private class Hop(val x: Float, val y: Float, val up: Float, val at: Float, val loud: Float)

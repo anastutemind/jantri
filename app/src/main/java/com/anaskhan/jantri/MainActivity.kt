@@ -83,10 +83,9 @@ private val tabs = listOf(
 
 class MainActivity : ComponentActivity() {
 
-    /** Lets one of this app's widgets be chosen, and asks the home screen to take it. */
     /** The widgets to choose from, or nothing where the phone cannot place one for the person. */
     private fun widgetsOffered(): List<android.appwidget.AppWidgetProviderInfo> {
-        val widgets = getSystemService(android.appwidget.AppWidgetManager::class.java); val all = widgets.getInstalledProvidersForPackage(packageName, null)
+        val widgets = getSystemService(android.appwidget.AppWidgetManager::class.java); val all = com.anaskhan.jantri.notify.PictureWidget.all.map { it.javaClass.name }.let { order -> widgets.getInstalledProvidersForPackage(packageName, null).sortedBy { order.indexOf(it.provider.className) } }
         if (!widgets.isRequestPinAppWidgetSupported || all.isEmpty()) byHand()
         return if (widgets.isRequestPinAppWidgetSupported) all else emptyList()
     }
@@ -144,7 +143,7 @@ class MainActivity : ComponentActivity() {
                 if (widgets.isNotEmpty()) com.anaskhan.jantri.ui.WidgetChooser(widgets.map { it.loadLabel(packageManager) }, { widgets = emptyList() }) { i -> place(widgets[i]); widgets = emptyList() }
                 var tab by rememberSaveable { mutableIntStateOf(when (go) { "ramadan" -> 1; "duas" -> 3; else -> 0 }) }
                 var printing by rememberSaveable { mutableStateOf(go == "print") }
-                androidx.compose.runtime.CompositionLocalProvider(com.anaskhan.jantri.ui.LocalPrint provides { printing = true }) {
+                androidx.compose.runtime.CompositionLocalProvider(com.anaskhan.jantri.ui.LocalPrint provides { printing = true }, com.anaskhan.jantri.ui.LocalWidgets provides remember { com.anaskhan.jantri.notify.WidgetsHere(this@MainActivity) { widgets = widgetsOffered() } }) {
                 // Each tab keeps its place on the page, and Back leads to Today before it leaves the app.
                 val places = rememberSaveableStateHolder()
                 BackHandler(enabled = tab != 0) { tab = 0 }

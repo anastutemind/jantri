@@ -99,9 +99,9 @@ object Scheduler {
     }
 
     @Synchronized
-    fun scheduleNext(context: Context, settings: Settings) {
+    fun scheduleNext(context: Context, settings: Settings, draw: Boolean = true) {
         Notifications.ensureChannels(context)
-        PictureWidget.refresh(context, settings)
+        if (draw) PictureWidget.refresh(context, settings)
         val am = context.getSystemService(AlarmManager::class.java) ?: return
         val zone = settings.zone
         val now = LocalDateTime.now(zone)
@@ -174,8 +174,8 @@ object Scheduler {
         }
     }
 
-    fun rescheduleFromSettings(context: Context) {
+    fun rescheduleFromSettings(context: Context, draw: Boolean = true) {
         val s = Store(context).load()
-        scheduleNext(context, s)
+        scheduleNext(context, s, draw)
     }
 }
