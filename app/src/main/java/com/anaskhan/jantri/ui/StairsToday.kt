@@ -216,12 +216,18 @@ private fun StepRow(q: Step, next: Boolean, past: Boolean, v: TodayView, modifie
     val skin = LocalSkin.current; val s = v.s; val m = q.m; val rings = Moments.rings(m.mark, s); val ink = if (next) Color(0xFFFFF6EC) else skin.ink; val density = LocalDensity.current
     val time = PrayerComputer.fmt(m.minute, s.use24Hour).substringBefore(' ')
     // A narrow step keeps its name, bell and time apart, whatever the size of the letters.
-    val need = (m.mark.label.length * 9.4f + time.length * 10.4f) * f * density.fontScale + 18 + end.value + 40; val g = f * (wide.value / need).coerceAtMost(1f)
-    val name = MaterialTheme.typography.titleMedium.copy(fontSize = ((if (next) 20f else 17f) * g).sp, lineHeight = (26 * g).sp, fontWeight = if (next) FontWeight.Bold else FontWeight.Medium)
+    val face = MaterialTheme.typography.titleMedium; val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    fun label(g: Float) = face.copy(fontSize = ((if (next) 20f else 17f) * g).sp, lineHeight = (26 * g).sp, fontWeight = if (next) FontWeight.Bold else FontWeight.Medium)
+    fun clock(g: Float) = label(g).copy(fontSize = ((if (next) 24f else 19f) * g).sp, fontWeight = if (next) FontWeight.Bold else FontWeight.SemiBold, fontFeatureSettings = "tnum")
+    val g = remember(time, wide, end, f, next, density, face) {
+        fun w(s: String, st: androidx.compose.ui.text.TextStyle) = measurer.measure(s, st, softWrap = false, maxLines = 1).size.width / density.density
+        f * ((wide - end).value - 20 - (if (rings != null) 38 else 0) - 8).div(w(m.mark.label, label(f)) + w(time, clock(f))).coerceIn(0.3f, 1f)
+    }
+    val name = label(g)
     Row(modifier.clickable(role = Role.Button, onClickLabel = "Open ${m.mark.label}") { v.onOpen(m.mark, q.date) }.padding(start = 20.dp, end = end), verticalAlignment = Alignment.CenterVertically) {
         Text(m.mark.label, style = name, color = ink, maxLines = 1, softWrap = false)
         if (rings != null) PlainBell(rings, m.mark.label, ink, (17 * f * density.fontScale.coerceAtMost(1.18f)).dp, Modifier.width(38.dp).fillMaxHeight()) { v.onChange(Moments.ring(m.mark, !rings, s)) }
         Spacer(Modifier.weight(1f))
-        Text(time, style = name.copy(fontSize = ((if (next) 24f else 19f) * g).sp, fontWeight = if (next) FontWeight.Bold else FontWeight.SemiBold, fontFeatureSettings = "tnum"), color = ink, maxLines = 1, softWrap = false)
+        Text(time, style = clock(g), color = ink, maxLines = 1, softWrap = false)
     }
 }
