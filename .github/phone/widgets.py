@@ -86,9 +86,11 @@ if PART == "update":
 if PART == "launcher":
     night(False)
     for name in ("The whole day", "Next prayer"):
-        sh(f"am start -W -n {APP}/com.anaskhan.jantri.MainActivity --es go widget"); time.sleep(12); pic(f"add-{name[:3]}-list"); press(name); time.sleep(4); pic(f"add-{name[:3]}-ask"); press("Add to home screen", "Add automatically", "Add"); time.sleep(8); pic(f"add-{name[:3]}-then")
+        sh(f"am start -W -n {APP}/com.anaskhan.jantri.MainActivity --es go widget"); time.sleep(12)
+        if name == "The whole day": press("Not now"); time.sleep(3)
+        pic(f"add-{name[:3]}-list"); press(name); time.sleep(4); pic(f"add-{name[:3]}-ask"); press("Add to home screen", "Add automatically", "Add"); time.sleep(8); pic(f"add-{name[:3]}-then")
         if any(n.startswith("Widget design") for n, _ in seen()): press("Zameen"); press("Add widget", "Save")
         sh("input keyevent 3"); time.sleep(6); pic(f"home-{name[:3]}")
     say([n for n, _ in seen()]); sh("input swipe 900 1200 150 1200 250"); time.sleep(3); pic("home-next-page"); say([n for n, _ in seen()])
-    press("Next prayer", hold=True); pic("held"); say([n for n, _ in seen()]); trouble("launcher")
+    sh(f"am start -W -n {APP}/com.anaskhan.jantri.MainActivity"); time.sleep(6); press("Settings"); [sh("input swipe 500 1900 500 500 300") for _ in range(6)]; time.sleep(3); pic("settings-end"); press("The whole day", wait=7); pic("settings-open"); sh("input keyevent 3"); time.sleep(3); press("Next prayer", hold=True); pic("held"); say([n for n, _ in seen()]); trouble("launcher")
 say("RESULT", "all right" if not bad else f"{len(bad)} BAD: {bad}"); sys.exit(1 if bad else 0)
