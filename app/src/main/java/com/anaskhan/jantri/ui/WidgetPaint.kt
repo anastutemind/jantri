@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -36,9 +37,10 @@ import kotlin.math.sin
 
 /**
  * A piece of a widget that moves by itself on the home screen, so it is a view of its own over the picture: the counter,
- * in large figures or small words, or the clock. [x] and [top] say where its line is, in dp, and [at] which end of it is at [x].
+ * in large figures or small words, or the clock. [x] and [mid] say where the middle of its figures is, in dp, and [at]
+ * which end of it is at [x].
  */
-internal class Live(val kind: Kind, val x: Float, val top: Float, val size: Float, val at: At, val ink: Color) {
+internal class Live(val kind: Kind, val x: Float, val mid: Float, val size: Float, val at: At, val ink: Color) {
     enum class Kind { COUNT, SMALL, CLOCK }
     enum class At { LEFT, MIDDLE, RIGHT }
 }
@@ -55,8 +57,16 @@ internal open class WidgetPaint(protected val res: Resources, protected val s: S
 
     private val lift = if (skin.design == Design.ZAMEEN) skin.lift else null
     private fun style(size: Float, strong: Boolean) = TextStyle(fontFamily = type.titleMedium.fontFamily, fontSize = (size * zoom).sp, fontWeight = if (strong) type.titleMedium.fontWeight else FontWeight.Medium, fontFeatureSettings = "lnum, tnum", shadow = lift)
-    /** The large figures of the design, as its layout has them. */
+    /** The large figures of the design. */
     private fun figure(size: Float) = TextStyle(fontFamily = if (skin.design == Design.TASBIH) Fraunces else type.titleMedium.fontFamily, fontWeight = if (skin.design == Design.TASBIH) FontWeight.SemiBold else skin.light, fontSize = (size * zoom).sp, letterSpacing = (TIGHT * size * zoom).sp, fontFeatureSettings = "lnum, tnum")
+    /**
+     * What moves by itself. A home screen gives its views none of an app's own letters, only the phone's, so these are
+     * the phone's wherever they are shown, and the layouts say the same.
+     */
+    private fun run(kind: Live.Kind, size: Float) = TextStyle(
+        fontFamily = if (kind == Live.Kind.COUNT && skin.design == Design.TASBIH) FontFamily.Serif else FontFamily.SansSerif, fontSize = (size * zoom).sp, letterSpacing = (if (kind == Live.Kind.COUNT) TIGHT * size * zoom else 0f).sp,
+        fontWeight = when (kind) { Live.Kind.COUNT -> when (skin.design) { Design.ZEENA -> FontWeight.Medium; Design.TASBIH, Design.SAAYA -> FontWeight.Normal; else -> FontWeight.Light }; Live.Kind.SMALL -> FontWeight.Medium; Live.Kind.CLOCK -> FontWeight.Bold },
+    )
     /** How wide a word comes out, for what is placed beside it. */
     protected fun wide(text: String, size: Float, strong: Boolean = false): Float = measurer.measure(text, style(size, strong), softWrap = false, maxLines = 1).let { it.size.width / it.layoutInput.density.density / zoom }
 
@@ -72,17 +82,17 @@ internal open class WidgetPaint(protected val res: Resources, protected val s: S
 
     /** The counter to [to], in the design's large figures. */
     protected fun DrawScope.count(to: ZonedDateTime, x: Float, y: Float, size: Float, at: Live.At = Live.At.LEFT) {
-        over(Live.Kind.COUNT, x, y, size, at, skin.ink, figure(size)); if (still != null) big(left(to), x, y, size, skin.ink, at)
+        over(Live.Kind.COUNT, x, y, size, at, skin.ink); if (still != null) line(left(to), x, y, skin.ink, at, 9999f, size) { run(Live.Kind.COUNT, it) }
     }
-    /** The counter in the lettering of the words around it. */
+    /** The counter in small words. */
     protected fun DrawScope.small(to: ZonedDateTime, x: Float, y: Float, size: Float, color: Color, at: Live.At) {
-        over(Live.Kind.SMALL, x, y, size, at, color, style(size, false)); if (still != null) say("in " + left(to), x, y, size, color, at = at)
+        over(Live.Kind.SMALL, x, y, size, at, color); if (still != null) line("in " + left(to), x, y, color, at, 9999f, size) { run(Live.Kind.SMALL, it) }
     }
     /** The time now. */
     protected fun DrawScope.clock(x: Float, y: Float, size: Float, color: Color) {
-        over(Live.Kind.CLOCK, x, y, size, Live.At.MIDDLE, color, style(size, true)); if (still != null) say("Now " + PrayerComputer.fmt(still.hour * 60 + still.minute, s.use24Hour).substringBefore(' '), x, y, size, color, true, Live.At.MIDDLE, plain = true)
+        over(Live.Kind.CLOCK, x, y, size, Live.At.MIDDLE, color); if (still != null) line("Now " + PrayerComputer.fmt(still.hour * 60 + still.minute, s.use24Hour).substringBefore(' '), x, y, color, Live.At.MIDDLE, 9999f, size) { run(Live.Kind.CLOCK, it) }
     }
-    private fun over(kind: Live.Kind, x: Float, y: Float, size: Float, at: Live.At, ink: Color, face: TextStyle) { val t = measurer.measure("0:00", face); live += Live(kind, x * zoom, y * zoom - t.firstBaseline / t.layoutInput.density.density, size * zoom, at, ink) }
+    private fun over(kind: Live.Kind, x: Float, y: Float, size: Float, at: Live.At, ink: Color) { live += Live(kind, x * zoom, (y - size * 0.355f) * zoom, size * zoom, at, ink) }
     private fun left(to: ZonedDateTime): String { val n = ChronoUnit.SECONDS.between(still!!.atZone(s.zone), to).coerceAtLeast(0); return if (n >= 3600) "%d:%02d:%02d".format(Locale.ENGLISH, n / 3600, n / 60 % 60, n % 60) else "%02d:%02d".format(Locale.ENGLISH, n / 60, n % 60) }
 
     protected val Float.d get() = this * scale
@@ -161,10 +171,10 @@ internal open class WidgetPaint(protected val res: Resources, protected val s: S
 
     /** The moon as it is tonight. */
     fun DrawScope.moon(at: LocalDateTime, t: WidgetWords) = sheet { W, H ->
-        ground(); val side = minOf(W - 34, H - 64).coerceAtLeast(40f); val c = Offset(size.width / 2, (12 + side / 2).d); val r = side.d / 2
+        ground(); val side = minOf(W - 34, H - 64).coerceAtLeast(40f); val over = (H - 64 - side).coerceAtLeast(0f); val foot = H - over * 0.42f; val c = Offset(size.width / 2, (12 + side / 2 + over * 0.42f).d); val r = side.d / 2
         if (skin.design != Design.ZAMEEN || !dark) { drawCircle(Brush.radialGradient(0.80f to Color.Black.copy(alpha = if (dark) 0.50f else 0.24f), 1f to Color.Transparent, center = c + Offset(r * 0.10f, r * 0.14f), radius = r * 1.18f), r * 1.18f, c + Offset(r * 0.10f, r * 0.14f)) }
         put(moon(at, (r * 2).roundToInt().coerceIn(120, 480)), c, r * 2)
-        say(t.date, W / 2, H - 31, 15.5f, skin.ink, true, Live.At.MIDDLE, W - 20); say(t.ramadan, W / 2, H - 13, 13f, skin.accent, at = Live.At.MIDDLE, max = W - 20)
+        say(t.date, W / 2, foot - 31, 15.5f, skin.ink, true, Live.At.MIDDLE, W - 20); say(t.ramadan, W / 2, foot - 13, 13f, skin.accent, at = Live.At.MIDDLE, max = W - 20)
     }
 
     companion object {

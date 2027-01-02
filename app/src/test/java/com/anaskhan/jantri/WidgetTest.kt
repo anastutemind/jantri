@@ -100,19 +100,19 @@ class WidgetTest {
             val bright = light(b); assertTrue("$name $bright", if (l == Look.LIGHT) bright > 0.45 else bright < 0.42)
             val live = drawn.live.map { it.kind }; assertEquals(name, live.distinct(), live)
             assertEquals(name, when (k) { WidgetKind.NEXT -> listOf(Live.Kind.SMALL); WidgetKind.TODAY -> listOf(Live.Kind.COUNT); WidgetKind.FULL -> if (d == Design.TASBIH) listOf(Live.Kind.CLOCK, Live.Kind.COUNT) else listOf(Live.Kind.COUNT); else -> emptyList() }, live)
-            for (v in drawn.live) assertTrue("$name ${v.x} ${v.top}", v.x in 0f..k.w.toFloat() && v.top > 0 && v.top + v.size < k.h)
+            for (v in drawn.live) assertTrue("$name ${v.x} ${v.mid}", v.x in 0f..k.w.toFloat() && v.mid > v.size / 2 && v.mid + v.size / 2 < k.h)
         }
     }
 
     @Test fun `every size a widget can be pulled to`() {
         val sizes = mapOf(
             WidgetKind.NEXT to listOf(110 to 100, 110 to 230, 250 to 110, 400 to 300), WidgetKind.HIJRI to listOf(110 to 100, 110 to 230, 250 to 110, 400 to 300), WidgetKind.PRAYERS to listOf(220 to 50, 344 to 110, 344 to 160, 300 to 280, 600 to 90),
-            WidgetKind.TODAY to listOf(180 to 60, 180 to 180, 344 to 90, 300 to 140, 344 to 260, 600 to 300), WidgetKind.MONTH to listOf(250 to 230, 344 to 500, 600 to 400), WidgetKind.FULL to listOf(250 to 320, 280 to 400, 400 to 700, 800 to 600),
+            WidgetKind.TODAY to listOf(180 to 60, 180 to 180, 344 to 90, 300 to 140, 344 to 260, 600 to 300), WidgetKind.MONTH to listOf(250 to 230, 344 to 500, 600 to 400), WidgetKind.FULL to listOf(250 to 320, 280 to 400, 300 to 720, 400 to 700, 800 to 600),
             WidgetKind.WEEK to listOf(220 to 110, 344 to 300), WidgetKind.MOON to listOf(110 to 110, 300 to 200), WidgetKind.RAMADAN to listOf(110 to 100, 300 to 200),
         )
         for (d in Design.entries) for ((k, all) in sizes) for ((w, h) in all) {
             val drawn = WidgetArt(context(), panjim.copy(design = d, look = Look.DARK)).draw(k, w, h, morning, density = 1.5f)
-            for (v in drawn.live) assertTrue("$k $d $w $h: ${v.x} ${v.top} ${v.size}", v.x in 0f..w.toFloat() && v.top >= 0 && v.top + v.size <= h)
+            for (v in drawn.live) assertTrue("$k $d $w $h: ${v.x} ${v.mid} ${v.size}", v.x in 0f..w.toFloat() && v.mid >= v.size / 2 && v.mid + v.size / 2 <= h)
         }
     }
 
@@ -122,13 +122,25 @@ class WidgetTest {
         for ((w, h) in listOf(344 to 500, 411 to 700, 800 to 800)) for (of in 1..2) { val b = WidgetArt(context(), panjim.copy(look = Look.DARK)).draw(WidgetKind.FULL, w, h, morning, of).picture; assertTrue("$w $h $of: ${b.width} ${b.height}", b.width.toLong() * b.height * of < most && maxOf(b.width, b.height) <= 2000) }
     }
 
-    /** What the home screen is given can be put up there, in every design, also when it has to turn with the phone by itself. */
-    @Test fun `the home screen can put up every widget`() {
+    /** What the home screen is given can be put up there, in every design, also when it has to turn with the phone by itself, on an old phone as on a new one. */
+    @Config(sdk = [26, 34]) @Test fun `the home screen can put up every widget`() {
         for (d in Design.entries) for (l in Look.entries) for (w in listOf(FullWidget(), NextWidget(), HijriMonthWidget())) {
             val s = panjim.copy(design = d, look = l); val up = w.views(context(), s, w.kind.w, w.kind.h, LocalDateTime.now(s.zone)).apply(context(), FrameLayout(context())); val name = "${w.kind} $d $l"
-            assertEquals(name, if (w is FullWidget) View.VISIBLE else View.GONE, up.findViewById<View>(R.id.widget_count).visibility); assertEquals(name, if (w is NextWidget) View.VISIBLE else View.GONE, up.findViewById<View>(R.id.widget_small).visibility)
+            assertEquals(name, if (w is FullWidget) View.VISIBLE else View.GONE, up.findViewById<View>(R.id.widget_count_at).visibility); assertEquals(name, if (w is NextWidget) View.VISIBLE else View.GONE, up.findViewById<View>(R.id.widget_small_at).visibility)
             assertTrue(name, up.findViewById<View>(R.id.widget_art).contentDescription.isNotBlank())
             if (w is FullWidget) assertTrue(name, up.findViewById<Chronometer>(R.id.widget_count).isCountDown)
+        }
+    }
+
+    /** A home screen is often a little lower or higher than it says, and stretches the picture to fit. The counter has to go with it. */
+    @Test fun `the counter stays in its place when the home screen is not as high as it said`() {
+        val dp = context().resources.displayMetrics.density; val s = panjim.copy(look = Look.LIGHT)
+        for (d in Design.entries) for (w in listOf(FullWidget(), NextWidget())) for (said in listOf(w.kind.w to w.kind.h, 300 to 727)) for (real in listOf(0.94f, 1f, 1.05f)) {
+            val at = LocalDateTime.now(s.zone); val (wide, high) = said; val up = w.views(context(), s.copy(design = d), wide, high, at).apply(context(), FrameLayout(context()))
+            val W = (wide * dp).toInt(); val H = (high * real * dp).toInt(); up.measure(View.MeasureSpec.makeMeasureSpec(W, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(H, View.MeasureSpec.EXACTLY)); up.layout(0, 0, W, H)
+            val v = WidgetArt(context(), s.copy(design = d)).draw(w.kind, wide, high, at, density = 1f).live.first { it.kind != Live.Kind.CLOCK }; val t = up.findViewById<Chronometer>(if (w is FullWidget) R.id.widget_count else R.id.widget_small)
+            val line = t.top + t.totalPaddingTop + (t.layout.getLineTop(0) + t.layout.getLineBottom(0)) / 2f
+            assertEquals("${w.kind} $d $said $real", v.mid / high * H, line, 2 * dp)
         }
     }
 

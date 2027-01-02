@@ -57,7 +57,7 @@ abstract class PictureWidget(val kind: WidgetKind) : AppWidgetProvider() {
     internal fun room(o: Bundle): Pair<Int, Int> =
         (o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: kind.w) to (o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: kind.h)
 
-    /** The live views can only have the lettering their layout was made with, so each design has a layout. */
+    /** A home screen can't change the lettering of a view, only a layout can, so each design has a layout. It can only name the phone's own letters: an app's are left out there. */
     private fun layout(s: Settings) = when (s.design) { Design.ZAMEEN -> R.layout.today_widget; Design.TASBIH -> R.layout.today_widget_beads; Design.SAAYA -> R.layout.today_widget_dial; Design.ZEENA -> R.layout.today_widget_stairs; Design.SAAHUL -> R.layout.today_widget_weights }
 
     internal fun views(context: Context, s: Settings, w: Int, h: Int, at: LocalDateTime) = RemoteViews(context.packageName, layout(s)).apply {
@@ -68,11 +68,14 @@ abstract class PictureWidget(val kind: WidgetKind) : AppWidgetProvider() {
         setContentDescription(R.id.widget_art, kind.words(s, at))
         val dp = context.resources.displayMetrics.density; val to = lazy { WidgetDay(s, at).let { if (kind == WidgetKind.NEXT) it.prayer.second else it.next.at } }
         listOf(Live.Kind.COUNT to R.id.widget_count, Live.Kind.SMALL to R.id.widget_small, Live.Kind.CLOCK to R.id.widget_clock).forEach { (what, id) ->
-            val i = day.live.indexOfFirst { it.kind == what }; setViewVisibility(id, if (i < 0) View.GONE else View.VISIBLE); val v = day.live.getOrNull(i) ?: return@forEach
-            // Each lies right across the widget, and its padding puts the line where the picture has left room for it.
+            val i = day.live.indexOfFirst { it.kind == what }; val row = when (what) { Live.Kind.COUNT -> R.id.widget_count_at; Live.Kind.SMALL -> R.id.widget_small_at; Live.Kind.CLOCK -> R.id.widget_clock_at }
+            setViewVisibility(row, View.GONE); val v = day.live.getOrNull(i) ?: return@forEach
+            // A home screen is seldom exactly as large as it says, and the picture is stretched to what it is. So the line stands in the middle of
+            // a box that reaches from the top to twice as far down, as a share of the real height. Going away and coming back has it laid out again.
+            setFloat(row, "setWeightSum", h / (2 * v.mid)); setViewVisibility(row, View.VISIBLE)
             val (left, right) = when (v.at) { Live.At.LEFT -> v.x to 0f; Live.At.RIGHT -> 0f to w - v.x; Live.At.MIDDLE -> maxOf(0f, 2 * v.x - w) to maxOf(0f, w - 2 * v.x) }
-            setViewPadding(id, (left * dp).roundToInt(), (v.top * dp).roundToInt(), (right * dp).roundToInt(), 0)
-            setInt(id, "setGravity", when (v.at) { Live.At.LEFT -> Gravity.LEFT; Live.At.RIGHT -> Gravity.RIGHT; Live.At.MIDDLE -> Gravity.CENTER_HORIZONTAL }); setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_PX, v.size * dp)
+            setViewPadding(id, (left * dp).roundToInt(), 0, (right * dp).roundToInt(), 0)
+            setInt(id, "setGravity", Gravity.CENTER_VERTICAL or when (v.at) { Live.At.LEFT -> Gravity.LEFT; Live.At.RIGHT -> Gravity.RIGHT; Live.At.MIDDLE -> Gravity.CENTER_HORIZONTAL }); setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_PX, v.size * dp)
             if (both && Build.VERSION.SDK_INT >= 31) setColorInt(id, "setTextColor", v.ink.toArgb(), night.live[i].ink.toArgb()) else setTextColor(id, v.ink.toArgb())
             if (what == Live.Kind.CLOCK) { val format = if (s.use24Hour) "'Now' HH:mm" else "'Now' h:mm"; setCharSequence(id, "setFormat12Hour", format); setCharSequence(id, "setFormat24Hour", format); setString(id, "setTimeZone", s.zone.id) }
             else { setChronometerCountDown(id, true); setChronometer(id, SystemClock.elapsedRealtime() + ChronoUnit.MILLIS.between(ZonedDateTime.now(s.zone), to.value), if (what == Live.Kind.SMALL) "in %s" else null, true) }
