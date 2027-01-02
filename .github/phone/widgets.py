@@ -63,9 +63,11 @@ if PART == "moves":
     words = lambda: (re.findall(r"WORDS (.*)", adb("logcat", "-d", "-v", "raw", "-s", "WidgetHost")) or [""])[-1].split(" | ")
     w = words(); say(w); m = next((re.search(r"Next prayer: (\w+) at (\d+):(\d+)\s(AM|PM)", x) for x in w if "Next prayer:" in x), None)
     check("the next prayer is read out", bool(m))
-    if m:
-        h = int(m[2]) % 12 + (12 if m[4] == "PM" else 0); s = h*3600 + int(m[3])*60 - 40; clock("%02d:%02d:%02d" % (s//3600, s//60 % 60, s % 60)); time.sleep(8); before = words(); pic("before-prayer"); time.sleep(75); after = words(); pic("after-prayer")
-        say(before); say(after); check("it moves on by itself when the prayer comes", m[1] in " ".join(before) and f"Next prayer: {m[1]}" not in " ".join(after) and "Next prayer" in " ".join(after))
+    for leave in ("default", "allow"):
+        sh(f"appops set {APP} SCHEDULE_EXACT_ALARM {leave}"); w = words(); m = next((re.search(r"Next prayer: (\w+) at (\d+):(\d+)\s(AM|PM)", x) for x in w if "Next prayer:" in x), None)
+        if not m: check("a next prayer to wait for", False); break
+        h = int(m[2]) % 12 + (12 if m[4] == "PM" else 0); s = h*3600 + int(m[3])*60 - 40; clock("%02d:%02d:%02d" % (s//3600, s//60 % 60, s % 60)); time.sleep(8); before = words(); pic("before-prayer"); say(sh(f"dumpsys alarm | grep -A4 WidgetTurn | head -12")); time.sleep(45); after = words(); pic("after-prayer" if leave == "default" else "after-prayer-exact")
+        say(sh("date").strip(), before); say(after); check(f"it moves on by itself when the prayer comes ({leave})", m[1] in " ".join(before) and f"Next prayer: {m[1]}" not in " ".join(after) and "Next prayer" in " ".join(after))
     clock("23:59:25"); time.sleep(8); before = words(); time.sleep(80); after = words(); say(before); say(after); check("the day turns at midnight", "2 January" in " ".join(before) and "3 January" in " ".join(after)); pic("after-midnight")
     clock("09:41:00"); time.sleep(6); night(False)
     say("-- design page"); wid = re.findall(r"PLACED NextWidget (\d+)", adb("logcat", "-d"))[-1:]; say(wid)
